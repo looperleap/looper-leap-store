@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function ProductCard({product:p}){return <Link className="product-card" href={'/product/'+p.slug}><div className="product-image">{p.image_url?<img src={p.image_url} alt={p.name}/>:<div className="placeholder">LOOPER LEAP</div>}{p.mrp>p.sale_price&&<b className="discount">{Math.round((1-p.sale_price/p.mrp)*100)}% OFF</b>}</div><div className="product-info"><small>{p.category}</small><h3>{p.name}</h3><b>₹{Number(p.sale_price||p.mrp||0).toLocaleString('en-IN')}</b> {p.mrp>p.sale_price&&<del>₹{p.mrp}</del>}</div></Link>}

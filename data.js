@@ -1,0 +1,4 @@
+import {supabaseAdmin} from './supabase';
+const demo=[{id:'demo1',name:'Soft Cotton Everyday Set',slug:'soft-cotton-everyday-set',category:'Baby',description:'Comfortable everyday clothing for little adventures.',mrp:799,sale_price:599,stock_qty:20,sizes:['0-3M','3-6M','6-9M'],is_featured:true},{id:'demo2',name:'Kids Playwear Set',slug:'kids-playwear-set',category:'Kids',description:'Easy-to-wear comfort for playtime.',mrp:999,sale_price:749,stock_qty:15,sizes:['2-3Y','3-4Y','4-5Y'],is_featured:true}];
+export async function getProducts(){if(supabaseAdmin){const {data,error}=await supabaseAdmin.from('products').select('*').eq('is_active',true).order('created_at',{ascending:false});if(!error&&data)return data;}return demo;}
+export async function getProduct(slug){return (await getProducts()).find(p=>p.slug===slug)||null;}
