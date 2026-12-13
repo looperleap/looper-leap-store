@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 export default function Checkout() {
@@ -14,8 +15,24 @@ export default function Checkout() {
     pincode: ''
   });
 
+  const [items, setItems] = useState([]);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    try {
+      setItems(JSON.parse(localStorage.getItem('looper-cart') || '[]'));
+    } catch {
+      setItems([]);
+    }
+  }, []);
+
+  const total = items.reduce(
+    (sum, p) =>
+      sum + Number(p.sale_price || p.mrp || 0) * Number(p.quantity || 1),
+    0
+  );
 
   function update(e) {
     setForm({
@@ -26,27 +43,16 @@ export default function Checkout() {
 
   async function placeOrder(e) {
     e.preventDefault();
-
     setMessage('');
+
+    if (!items.length) {
+      setMessage('Your shopping bag is empty.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const items = JSON.parse(
-        localStorage.getItem('looper-cart') || '[]'
-      );
-
-      if (!items.length) {
-        setMessage('Your shopping bag is empty.');
-        setLoading(false);
-        return;
-      }
-
-      const total = items.reduce(
-        (sum, p) =>
-          sum + Number(p.sale_price || p.mrp) * Number(p.quantity),
-        0
-      );
-
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: {
@@ -60,7 +66,7 @@ export default function Checkout() {
           city: form.city,
           state: form.state,
           pincode: form.pincode,
-          items: items,
+          items,
           total_amount: total,
           payment_method: 'COD'
         })
@@ -73,142 +79,263 @@ export default function Checkout() {
       }
 
       localStorage.removeItem('looper-cart');
+      setItems([]);
+      setSuccess(true);
 
       setMessage(
-        'Order placed successfully! Order ID: ' +
-        (result.order?.id || 'Confirmed')
+        `Your order has been placed successfully! Order ID: ${result.order?.id || 'Confirmed'}`
       );
-
-      setForm({
-        name: '',
-        phone: '',
-        email: '',
-        address: '',
-        city: '',
-        state: '',
-        pincode: ''
-      });
 
     } catch (error) {
       setMessage(error.message || 'Something went wrong.');
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   return (
-    <main>
-      <header>
-        <Link className="logo" href="/">
-          LOOPER <i>LEAP</i>
+    <main className="kids-store">
+
+      <div className="kids-announcement">
+        🌈 LOOPER LEAP — Little Style. Big Smile! 🐰
+      </div>
+
+      <header className="kids-header">
+        <Link href="/" className="kids-logo">
+          🐰 <span className="logo-blue">LOOPER</span>{' '}
+          <span className="logo-yellow">LEAP</span>
         </Link>
 
-        <Link href="/cart">Shopping Bag</Link>
+        <nav className="kids-nav">
+          <Link href="/">Home</Link>
+          <Link href="/shop">Shop</Link>
+          <Link href="/cart">Cart 🛍️</Link>
+        </nav>
       </header>
 
       <section className="section">
-        <h1>Checkout</h1>
 
-        <p>Enter your delivery details below.</p>
-
-        <form onSubmit={placeOrder}>
-
-          <p>
-            <input
-              type="text"
-              name="name"
-              placeholder="Full Name"
-              value={form.name}
-              onChange={update}
-              required
-            />
+        <div style={{ textAlign: 'center', marginBottom: 30 }}>
+          <h1 style={{ color: '#48a8ef', fontSize: 40 }}>
+            Checkout 💛
+          </h1>
+          <p className="muted">
+            Just a few details and your little one's favourites are on their way!
           </p>
+        </div>
 
-          <p>
-            <input
-              type="tel"
-              name="phone"
-              placeholder="Mobile Number"
-              value={form.phone}
-              onChange={update}
-              required
-              pattern="[0-9]{10}"
-              maxLength="10"
-            />
-          </p>
+        {success ? (
+          <div style={{
+            maxWidth: 650,
+            margin: 'auto',
+            padding: 40,
+            textAlign: 'center',
+            background: '#eafff2',
+            borderRadius: 25
+          }}>
+            <div style={{ fontSize: 75 }}>🎉🐰</div>
+            <h2>Order Placed Successfully!</h2>
+            <p>{message}</p>
+            <Link href="/shop" className="kids-button">
+              Continue Shopping
+            </Link>
+          </div>
+        ) : items.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: 40 }}>
+            <h2>Your shopping bag is empty! 🛍️</h2>
+            <Link href="/shop" className="kids-button">
+              Explore Shop
+            </Link>
+          </div>
+        ) : (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr) minmax(250px, 320px)',
+            gap: 25,
+            alignItems: 'start'
+          }}>
 
-          <p>
-            <input
-              type="email"
-              name="email"
-              placeholder="Email Address"
-              value={form.email}
-              onChange={update}
-            />
-          </p>
+            <form
+              onSubmit={placeOrder}
+              style={{
+                background: '#fff',
+                padding: 25,
+                borderRadius: 22,
+                boxShadow: '0 4px 20px #0000000a'
+              }}
+            >
+              <h2>🚚 Delivery Details</h2>
 
-          <p>
-            <textarea
-              name="address"
-              placeholder="Full Delivery Address"
-              value={form.address}
-              onChange={update}
-              required
-            />
-          </p>
+              <input
+                type="text"
+                name="name"
+                placeholder="Full Name"
+                value={form.name}
+                onChange={update}
+                required
+                style={inputStyle}
+              />
 
-          <p>
-            <input
-              type="text"
-              name="city"
-              placeholder="City"
-              value={form.city}
-              onChange={update}
-              required
-            />
-          </p>
+              <input
+                type="tel"
+                name="phone"
+                placeholder="10 Digit Mobile Number"
+                value={form.phone}
+                onChange={update}
+                required
+                pattern="[0-9]{10}"
+                maxLength={10}
+                style={inputStyle}
+              />
 
-          <p>
-            <input
-              type="text"
-              name="state"
-              placeholder="State"
-              value={form.state}
-              onChange={update}
-              required
-            />
-          </p>
+              <input
+                type="email"
+                name="email"
+                placeholder="Email Address (Optional)"
+                value={form.email}
+                onChange={update}
+                style={inputStyle}
+              />
 
-          <p>
-            <input
-              type="text"
-              name="pincode"
-              placeholder="PIN Code"
-              value={form.pincode}
-              onChange={update}
-              required
-              pattern="[0-9]{6}"
-              maxLength="6"
-            />
-          </p>
+              <textarea
+                name="address"
+                placeholder="Full Delivery Address"
+                value={form.address}
+                onChange={update}
+                required
+                rows={4}
+                style={inputStyle}
+              />
 
-          <h3>Payment Method</h3>
+              <input
+                type="text"
+                name="city"
+                placeholder="City"
+                value={form.city}
+                onChange={update}
+                required
+                style={inputStyle}
+              />
 
-          <p>Cash on Delivery (COD)</p>
+              <input
+                type="text"
+                name="state"
+                placeholder="State"
+                value={form.state}
+                onChange={update}
+                required
+                style={inputStyle}
+              />
 
-          <button
-            className="button"
-            type="submit"
-            disabled={loading}
-          >
-            {loading ? 'Placing Order...' : 'Place Order'}
-          </button>
+              <input
+                type="text"
+                name="pincode"
+                placeholder="6 Digit PIN Code"
+                value={form.pincode}
+                onChange={update}
+                required
+                pattern="[0-9]{6}"
+                maxLength={6}
+                style={inputStyle}
+              />
 
-        </form>
+              <h3>💵 Payment Method</h3>
 
-        {message && <p>{message}</p>}
+              <div style={{
+                padding: 15,
+                background: '#fff5c9',
+                borderRadius: 15,
+                marginBottom: 20,
+                fontWeight: 800
+              }}>
+                ✓ Cash on Delivery (COD)
+              </div>
+
+              <button
+                type="submit"
+                className="kids-button"
+                disabled={loading}
+                style={{
+                  width: '100%',
+                  border: 0,
+                  cursor: loading ? 'not-allowed' : 'pointer',
+                  opacity: loading ? 0.6 : 1
+                }}
+              >
+                {loading ? 'Placing Your Order...' : 'Place My Order 🎁'}
+              </button>
+
+              {message && (
+                <p style={{ color: '#d9534f', marginTop: 15 }}>
+                  {message}
+                </p>
+              )}
+            </form>
+
+            <aside style={{
+              padding: 25,
+              background: '#eaf7ff',
+              borderRadius: 22
+            }}>
+              <h2>Order Summary 🛍️</h2>
+
+              {items.map((item, index) => (
+                <div key={`${item.id || item.slug || item.name}-${index}`} style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  margin: '15px 0'
+                }}>
+                  <span>
+                    {item.name} × {item.quantity || 1}
+                  </span>
+                  <strong>
+                    ₹{(
+                      Number(item.sale_price || item.mrp || 0) *
+                      Number(item.quantity || 1)
+                    ).toLocaleString('en-IN')}
+                  </strong>
+                </div>
+              ))}
+
+              <hr />
+
+              <h2 style={{ color: '#239b70' }}>
+                Total: ₹{total.toLocaleString('en-IN')}
+              </h2>
+
+              <Link
+                href="/cart"
+                style={{ display: 'block', marginTop: 15 }}
+              >
+                ← Back to Shopping Bag
+              </Link>
+            </aside>
+
+          </div>
+        )}
 
       </section>
+
+      <footer className="kids-footer">
+        <div className="footer-logo">
+          🐰 <span>LOOPER</span> <strong>LEAP</strong>
+        </div>
+        <p>Little Style. Big Smile.</p>
+        <small>© 2026 LOOPER LEAP. All Rights Reserved.</small>
+      </footer>
+
     </main>
   );
-        }
+}
+
+const inputStyle = {
+  display: 'block',
+  width: '100%',
+  padding: 14,
+  marginBottom: 15,
+  border: '2px solid #dff3ff',
+  borderRadius: 12,
+  fontSize: 15,
+  boxSizing: 'border-box'
+};
