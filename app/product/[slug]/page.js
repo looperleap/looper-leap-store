@@ -1,33 +1,28 @@
 
 import Link from 'next/link';
-import { getProducts } from '@/lib/data';
-import ProductCard from '@/components/ProductCard';
+import { notFound } from 'next/navigation';
+import { getProduct } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Shop({ searchParams }) {
-  const products = await getProducts();
+export default async function ProductPage({ params }) {
+  const { slug } = params;
+  const product = await getProduct(slug);
 
-  const category = searchParams?.category || 'All';
-  const search = searchParams?.search || '';
+  if (!product) {
+    notFound();
+  }
 
-  const categories = ['All', 'Baby', 'Kids', 'Girls', 'Boys'];
-
-  const filteredProducts = products.filter((product) => {
-    const matchesCategory =
-      category === 'All' || product.category === category;
-
-    const matchesSearch =
-      product.name.toLowerCase().includes(search.toLowerCase());
-
-    return matchesCategory && matchesSearch;
-  });
+  const price = Number(product.sale_price || product.mrp || 0);
+  const mrp = Number(product.mrp || price);
+  const discount = mrp > price
+    ? Math.round(((mrp - price) / mrp) * 100)
+    : 0;
 
   return (
     <main className="kids-store">
-
       <div className="kids-announcement">
-        🌈 Welcome to LOOPER LEAP — Little Style. Big Smile! 🐰
+        🌈 LOOPER LEAP — Little Style. Big Smile! 🐰
       </div>
 
       <header className="kids-header">
@@ -41,136 +36,142 @@ export default async function Shop({ searchParams }) {
           <Link href="/shop">Shop</Link>
           <Link href="/cart">Cart 🛍️</Link>
         </nav>
-
-        <div className="kids-actions">
-          <Link href="/account">👤 Account</Link>
-        </div>
       </header>
 
-      <section style={{
-        textAlign: 'center',
-        padding: '65px 20px',
-        background: 'linear-gradient(120deg,#dff4ff,#fff0e9,#fff5c9)'
-      }}>
-        <span style={{fontWeight: 900, color: '#e99b36'}}>
-          🌈 LITTLE FASHION WORLD
-        </span>
-
-        <h1 style={{
-          fontSize: 'clamp(35px,5vw,55px)',
-          color: '#48a8ef',
-          fontWeight: 1000,
-          margin: '15px 0'
-        }}>
-          Shop Little Favourites 💛
-        </h1>
-
-        <p>
-          Cute outfits, happy adventures and everyday comfort.
-        </p>
-      </section>
-
       <section className="section">
-
-        <div style={{textAlign:'center', marginBottom:30}}>
-          <h2>Find Their Favourite Style! 🐰</h2>
-          <p className="muted">Explore our little collection.</p>
-        </div>
-
-        <form
-          action="/shop"
-          method="GET"
-          style={{
-            maxWidth:450,
-            margin:'0 auto 30px',
-            display:'flex',
-            gap:10
-          }}
-        >
-          <input
-            type="search"
-            name="search"
-            placeholder="🔍 Search cute outfits..."
-            defaultValue={search}
-            style={{
-              flex:1,
-              minWidth:0,
-              padding:14,
-              borderRadius:25,
-              border:'2px solid #dff3ff'
-            }}
-          />
-
-          <button className="kids-button" type="submit">
-            Search
-          </button>
-        </form>
+        <p className="muted">
+          <Link href="/">Home</Link> /{' '}
+          <Link href="/shop">Shop</Link> / {product.name}
+        </p>
 
         <div style={{
-          display:'flex',
-          justifyContent:'center',
-          gap:12,
-          flexWrap:'wrap',
-          marginBottom:35
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))',
+          gap: 35,
+          alignItems: 'center',
+          marginTop: 25
         }}>
-          {categories.map((item) => (
-            <Link
-              key={item}
-              href={item === 'All' ? '/shop' : `/shop?category=${item}`}
-              style={{
-                background: category === item ? '#ffca35' : '#dff3ff',
-                padding:'12px 22px',
-                borderRadius:30,
-                fontWeight:900
-              }}
-            >
-              {item === 'All' ? '🌈 All' : item}
-            </Link>
-          ))}
-        </div>
+          <div style={{
+            background: '#eaf7ff',
+            borderRadius: 28,
+            minHeight: 350,
+            display: 'grid',
+            placeItems: 'center',
+            overflow: 'hidden'
+          }}>
+            {product.image_url ? (
+              <img
+                src={product.image_url}
+                alt={product.name}
+                style={{
+                  width: '100%',
+                  height: 400,
+                  objectFit: 'contain'
+                }}
+              />
+            ) : (
+              <span style={{ fontSize: 120 }}>🐰</span>
+            )}
+          </div>
 
-        <div className="kids-product-grid">
-          {filteredProducts.length > 0 ? (
-            filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))
-          ) : (
-            <div style={{
-              gridColumn:'1/-1',
-              textAlign:'center',
-              padding:50,
-              background:'#fff0e9',
-              borderRadius:25
+          <div>
+            <span style={{ color: '#e99b36', fontWeight: 900 }}>
+              🌈 {product.category || 'Kids Collection'}
+            </span>
+
+            <h1 style={{
+              fontSize: 'clamp(30px,5vw,46px)',
+              color: '#48a8ef',
+              margin: '15px 0'
             }}>
-              <div style={{fontSize:65}}>🐰</div>
-              <h2>No products found!</h2>
-              <p>Try another category or search.</p>
+              {product.name}
+            </h1>
+
+            <p>{product.description || 'Cute style and everyday comfort for little adventures.'}</p>
+
+            <div style={{ margin: '25px 0' }}>
+              <strong style={{ fontSize: 30, color: '#239b70' }}>
+                ₹{price}
+              </strong>
+
+              {mrp > price && (
+                <span style={{
+                  marginLeft: 12,
+                  textDecoration: 'line-through',
+                  color: '#888'
+                }}>
+                  ₹{mrp}
+                </span>
+              )}
+
+              {discount > 0 && (
+                <span style={{
+                  marginLeft: 10,
+                  color: '#e58a27',
+                  fontWeight: 800
+                }}>
+                  {discount}% OFF
+                </span>
+              )}
+            </div>
+
+            {product.sizes?.length > 0 && (
+              <div style={{ marginBottom: 22 }}>
+                <h3>Available Sizes</h3>
+                <div style={{
+                  display: 'flex',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  marginTop: 10
+                }}>
+                  {product.sizes.map((size) => (
+                    <span key={size} style={{
+                      padding: '10px 16px',
+                      background: '#eaf7ff',
+                      borderRadius: 20,
+                      fontWeight: 800
+                    }}>
+                      {size}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <p style={{
+              color: product.stock_qty > 0 ? '#239b70' : '#d9534f',
+              fontWeight: 800
+            }}>
+              {product.stock_qty > 0
+                ? `In Stock (${product.stock_qty} available)`
+                : 'Currently Out of Stock'}
+            </p>
+
+            <div style={{
+              display: 'flex',
+              gap: 12,
+              flexWrap: 'wrap',
+              marginTop: 25
+            }}>
+              <Link href="/cart" className="kids-button">
+                View Cart 🛍️
+              </Link>
+
               <Link href="/shop" className="kids-button">
-                View All Products
+                Continue Shopping
               </Link>
             </div>
-          )}
+          </div>
         </div>
-
       </section>
 
       <footer className="kids-footer">
         <div className="footer-logo">
-          🐰 <span>LOOPER</span>{' '}
-          <strong>LEAP</strong>
+          🐰 <span>LOOPER</span> <strong>LEAP</strong>
         </div>
-
         <p>Little Style. Big Smile.</p>
-
-        <div className="footer-links">
-          <Link href="/">Home</Link>
-          <Link href="/shop">Shop</Link>
-          <Link href="/cart">Cart</Link>
-        </div>
-
         <small>© 2026 LOOPER LEAP. All Rights Reserved.</small>
       </footer>
-
     </main>
   );
 }
