@@ -5,10 +5,10 @@ import ProductCard from '@/components/ProductCard';
 export const dynamic = 'force-dynamic';
 
 const departments = [
-  { name: 'Baby', note: 'Soft starts & tiny wonders', href: '/shop?category=Baby', image: 'https://cdn.shopify.com/s/files/1/0663/9887/9909/files/MERINO_KNIT_CARDIGAN_Thyme-Web-hover.jpg?height=1250&width=1250', tone: 'rose' },
-  { name: 'Girls', note: 'Colourful days, lovely details', href: '/shop?category=Girls', image: 'https://images.unsplash.com/photo-1759313560222-b73784cd42f6?auto=format&fit=crop&w=1200&q=85', tone: 'lavender' },
-  { name: 'Boys', note: 'Ready for every little adventure', href: '/shop?category=Boys', image: 'https://images.unsplash.com/photo-1759313560181-de61e7235355?auto=format&fit=crop&w=1200&q=85', tone: 'blue' },
-  { name: 'Maternity', note: 'Comfort for your changing days', href: '/shop?category=Maternity', image: 'https://images.unsplash.com/photo-1753197273965-b937f6eae799?auto=format&fit=crop&w=1200&q=85', tone: 'sage' },
+  { name: 'Baby', note: 'Soft starts & tiny wonders', href: '/shop?category=Baby', image: 'https://www.atoddlerthing.com/cdn/shop/files/35_9f69fcc2-8df9-4143-b600-0c58da5e2f4e.png?v=1744893266', tone: 'rose' },
+  { name: 'Girls', note: 'Colourful days, lovely details', href: '/shop?category=Girls', image: 'https://liandli.in/cdn/shop/files/LIEWG114_1_-min_800x.jpg?v=1695201528', tone: 'lavender' },
+  { name: 'Boys', note: 'Ready for every little adventure', href: '/shop?category=Boys', image: 'https://www.jeyachandran.com/cdn/shop/files/8_d01e9f69-9358-41d5-aa38-0974485e5a73.jpg?v=1763987312&width=1946', tone: 'blue' },
+  { name: 'Maternity', note: 'Comfort for your changing days', href: '/shop?category=Maternity', image: 'https://i.zoomtventertainment.com/media/sneha1.png', tone: 'sage' },
 ];
 const categories = ['Frocks & Dresses', 'Tops & T-shirts', 'Shirts', 'Pants & Jeans', 'Shorts', 'Ethnic Wear', 'Nightwear', 'Winter Wear', 'Party Wear', 'Matching Sets'];
 
@@ -33,7 +33,7 @@ export default async function Home() {
           <div className="ll-trust"><span>♡ Gentle everyday comfort</span><span>✦ Made for little adventures</span></div>
         </div>
         <div className="ll-hero-visual">
-          <div className="ll-photo-frame"><img src="https://images.unsplash.com/photo-1759313560222-b73784cd42f6?auto=format&fit=crop&w=1400&q=90" alt="Little girl wearing a colourful kids dress" /></div>
+          <div className="ll-photo-frame"><img src="https://www.minimaana.com/cdn/shop/articles/DSC_5469_4096x2724.jpg?v=1732729653" alt="Little girl wearing a colourful kids dress" /></div>
           <div className="ll-orbit ll-orbit-one" /><div className="ll-orbit ll-orbit-two" />
           <div className="ll-gold-seal"><small>THE</small><strong>LOOPER<br/>LEAP</strong><small>PLAY EDITION</small><span>✦</span></div>
           <div className="ll-image-caption">LITTLE STYLE. <b>BIG SMILE.</b></div>
@@ -51,7 +51,13 @@ export default async function Home() {
       <section className="ll-featured"><div className="ll-section-head"><div><span className="ll-overline">LOVED FOR A REASON</span><h2>Little <em>favourites.</em></h2></div><Link href="/shop">Shop all pieces ↗</Link></div>{featured.length ? <div className="ll-product-grid">{featured.map((product) => <ProductCard key={product.id} product={product}/>)}</div> : <div className="ll-empty-products"><span>✦</span><h3>Lovely things are on their way.</h3><p>Our newest little favourites will appear here soon.</p><Link href="/shop">Explore the shop ↗</Link></div>}</section>
 
       <section className="ll-promise"><div className="ll-promise-mark">LL</div><div><span className="ll-overline">A LITTLE MORE LOVE IN EVERY DETAIL</span><h2>Made for movement.<br/><em>Remembered for moments.</em></h2></div><p>From first steps to big leaps, discover pieces made to feel as good as they look.</p><Link href="/shop" className="ll-primary">Shop LOOPER LEAP ↗</Link></section>
-      <footer className="ll-footer"><Link className="ll-wordmark" href="/">LOOPER <span>LEAP</span><i>®</i></Link><p>Little style. Big smile.</p><div><Link href="/policies/returns">Returns</Link><Link href="/contact">Contact</Link><Link href="/account">My account</Link><Link href="/admin">Admin</Link></div><small>© {new Date().getFullYear()} LOOPER LEAP. Made for little moments.</small></footer>
+      <footer className="ll-footer">
+        <div className="ll-footer-brand"><Link className="ll-wordmark" href="/">LOOPER <span>LEAP</span><i>®</i></Link><p>LITTLE STYLE. BIG SMILE.</p><small>JOYFUL CLOTHING FOR LITTLE LEAPS.</small></div>
+        <div className="ll-footer-column"><h3>SHOP</h3><Link href="/shop">SHOP ALL</Link><Link href="/shop?category=Baby">BABY</Link><Link href="/shop?category=Girls">GIRLS</Link><Link href="/shop?category=Boys">BOYS</Link><Link href="/shop?category=Maternity">MATERNITY</Link></div>
+        <div className="ll-footer-column"><h3>HELP & SUPPORT</h3><Link href="/contact">CUSTOMER SUPPORT</Link><Link href="/policies/returns">RETURNS & EXCHANGES</Link><Link href="/policies/returns">SHIPPING & DELIVERY</Link><Link href="/contact">CONTACT US</Link></div>
+        <div className="ll-footer-column"><h3>MY ACCOUNT</h3><Link href="/account">ACCOUNT LOGIN</Link><Link href="/account">MY ORDERS</Link><Link href="/cart">SHOPPING BAG</Link><Link href="/admin">ADMIN LOGIN</Link></div>
+        <small className="ll-footer-copy">© {new Date().getFullYear()} LOOPER LEAP. MADE FOR LITTLE MOMENTS.</small>
+      </footer>
     </main>
   );
 }

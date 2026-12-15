@@ -658,3 +658,38 @@ footer,
 .ll-promise-mark{border-color:#e7bd43;color:#168fc8}
 .ll-footer{font-family:'Nunito',Arial,sans-serif}
 @media(max-width:640px){.ll-hero h1{font-size:49px}}
+
+
+/* Bigger uppercase retail typography and bold matte brand wordmark */
+.ll-home{text-transform:uppercase}
+.ll-wordmark{font-size:clamp(34px,3.2vw,48px)!important;line-height:1!important;font-family:'Fredoka','Nunito',sans-serif!important;font-weight:700!important;letter-spacing:-.055em!important;text-transform:uppercase;color:#168fc8!important;text-shadow:none!important}
+.ll-wordmark span{color:#f2c331!important}
+.ll-wordmark i{font-size:11px}
+.ll-header{min-height:96px}
+.ll-header nav{gap:clamp(18px,2.5vw,38px);font-size:clamp(14px,1.2vw,17px)!important;font-weight:900!important;text-transform:uppercase}
+.ll-header-actions{font-size:14px!important;font-weight:900!important;text-transform:uppercase;gap:22px}
+.ll-announcement{font-size:12px!important;letter-spacing:.09em}
+.ll-overline{font-size:12px!important}
+.ll-hero h1{font-size:clamp(48px,6.2vw,82px)!important;text-transform:uppercase}
+.ll-hero-copy>p{font-size:14px!important;text-transform:none}
+.ll-primary,.ll-underlink{font-size:13px!important;text-transform:uppercase}
+.ll-trust{font-size:11px!important;font-weight:900}
+.ll-section-head h2,.ll-category-band h2,.ll-promise h2{font-size:clamp(34px,4vw,54px)!important;text-transform:uppercase}
+.ll-section-head>a{font-size:13px!important;font-weight:900;text-transform:uppercase}
+.ll-dept-copy h3{font-size:clamp(24px,2.4vw,34px)!important;text-transform:uppercase}
+.ll-dept-copy p{font-size:12px!important;text-transform:uppercase}
+.ll-dept-copy>span{font-size:12px!important}
+.ll-category-pills a{font-size:13px!important;text-transform:uppercase}
+.ll-empty-products h3{font-size:26px!important;text-transform:uppercase}
+.ll-empty-products p{font-size:13px!important;text-transform:uppercase}
+.ll-footer{display:grid!important;grid-template-columns:1.5fr 1fr 1.3fr 1fr;align-items:start;gap:35px;padding-top:58px!important;padding-bottom:34px!important}
+.ll-footer-brand .ll-wordmark{display:inline-block;margin-bottom:18px}
+.ll-footer-brand p{font:900 15px 'Nunito',Arial,sans-serif!important;color:#168fc8!important;font-style:normal!important}
+.ll-footer-brand>small{font:800 11px 'Nunito',Arial,sans-serif!important;color:#788795!important}
+.ll-footer-column{display:flex;flex-direction:column;gap:13px}
+.ll-footer-column h3{font:900 15px 'Nunito',Arial,sans-serif;color:#168fc8;margin:0 0 7px;letter-spacing:.08em}
+.ll-footer-column a{font:800 13px 'Nunito',Arial,sans-serif;color:#35495d}
+.ll-footer-column a:hover{color:#d4a927}
+.ll-footer-copy{grid-column:1/-1!important;flex-basis:auto!important;font-size:11px!important;font-weight:800!important}
+@media(max-width:900px){.ll-footer{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ll-header nav{gap:15px}}
+@media(max-width:640px){.ll-wordmark{font-size:31px!important}.ll-header{min-height:80px}.ll-header nav{font-size:12px!important;gap:10px}.ll-header-actions{font-size:12px!important}.ll-hero h1{font-size:43px!important}.ll-footer{grid-template-columns:1fr 1fr!important;gap:28px 16px;padding:40px 20px!important}.ll-footer-brand{grid-column:1/-1}.ll-footer-column h3{font-size:13px}.ll-footer-column a{font-size:11px}.ll-footer-copy{font-size:9px!important}}
