@@ -10,7 +10,7 @@ export default async function Shop({ searchParams }) {
   const category = searchParams?.category || 'All';
   const search = searchParams?.search || '';
 
-  const categories = ['All', 'Baby', 'Kids', 'Girls', 'Boys'];
+  const categories = ['All', 'Baby', 'Girls', 'Boys', 'Maternity'];
 
   const filteredProducts = products.filter((product) => {
     const matchesCategory =
@@ -26,7 +26,7 @@ export default async function Shop({ searchParams }) {
     <main className="kids-store">
 
       <div className="kids-announcement">
-        🌈 Welcome to LOOPER LEAP — Little Style. Big Smile! 🐰
+        🧶 LOOPER LEAP — LITTLE KNITS. BIG SMILES! 💛
       </div>
 
       <header className="kids-header">
@@ -52,7 +52,7 @@ export default async function Shop({ searchParams }) {
         background: 'linear-gradient(120deg,#dff4ff,#fff0e9,#fff5c9)'
       }}>
         <span style={{fontWeight: 900, color: '#e99b36'}}>
-          🌈 LITTLE FASHION WORLD
+          🧶 THE LITTLE KNITWEAR WORLD
         </span>
 
         <h1 style={{
@@ -61,19 +61,19 @@ export default async function Shop({ searchParams }) {
           fontWeight: 1000,
           margin: '15px 0'
         }}>
-          Shop Little Favourites 💛
+          SHOP LITTLE KNITS 💛
         </h1>
 
         <p>
-          Cute outfits, happy adventures and everyday comfort.
+          SOFT, COLOURFUL KNITWEAR FOR BABY, BOYS, GIRLS AND MATERNITY.
         </p>
       </section>
 
       <section className="section">
 
         <div style={{textAlign:'center', marginBottom:30}}>
-          <h2>Find Their Favourite Style! 🐰</h2>
-          <p className="muted">Explore our little collection.</p>
+          <h2>FIND THEIR FAVOURITE KNITS! 🧶</h2>
+          <p className="muted">KNITWEAR ONLY. MADE FOR LITTLE LEAPS.</p>
         </div>
 
         <form
@@ -89,7 +89,7 @@ export default async function Shop({ searchParams }) {
           <input
             type="search"
             name="search"
-            placeholder="🔍 Search cute outfits..."
+            placeholder="🔍 SEARCH KNITWEAR..."
             defaultValue={search}
             style={{
               flex:1,
@@ -142,8 +142,8 @@ export default async function Shop({ searchParams }) {
               borderRadius:25
             }}>
               <div style={{fontSize:65}}>🐰</div>
-              <h2>No products found!</h2>
-              <p>Try another category or search.</p>
+              <h2>NO KNITWEAR FOUND!</h2>
+              <p>TRY ANOTHER KNITWEAR CATEGORY OR SEARCH.</p>
               <Link href="/shop" className="kids-button">
                 View All Products
               </Link>
