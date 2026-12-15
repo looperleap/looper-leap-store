@@ -622,3 +622,39 @@ footer,
 .ll-footer{padding:40px clamp(22px,8vw,124px) 28px;background:#fbf8f2;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}.ll-footer p{font:italic 14px Georgia,serif;color:#9a8b74}.ll-footer>div{display:flex;gap:22px;font:11px Arial,sans-serif}.ll-footer>small{flex-basis:100%;border-top:1px solid var(--ll-line);padding-top:18px;color:#999187;font:9px Arial,sans-serif;letter-spacing:.08em}
 @media(max-width:900px){.ll-hero{grid-template-columns:1fr 1fr;padding-top:55px;min-height:570px}.ll-photo-frame{height:390px}.ll-orbit{width:390px;height:390px}.ll-orbit-two{width:440px;height:440px}.ll-dept-image{height:270px}.ll-promise{grid-template-columns:75px 1fr}.ll-promise p{grid-column:2}.ll-promise .ll-primary{grid-column:2;justify-self:start}}
 @media(max-width:640px){.ll-announcement{font-size:8px;gap:8px}.ll-header{height:auto;min-height:70px;padding:15px 18px;flex-wrap:wrap}.ll-wordmark{font-size:22px}.ll-header nav{order:3;flex-basis:100%;justify-content:space-between;gap:9px;font-size:10px;padding:5px 0}.ll-header-actions{gap:12px;font-size:10px}.ll-hero{display:flex;flex-direction:column;align-items:stretch;padding:55px 22px 62px;gap:25px}.ll-hero h1{font-size:51px}.ll-hero-visual{height:350px}.ll-photo-frame{height:320px;width:70%}.ll-orbit{width:320px;height:320px}.ll-orbit-two{width:350px;height:350px}.ll-gold-seal{width:92px;height:92px;right:3%;top:8%}.ll-gold-seal strong{font-size:12px}.ll-image-caption{bottom:0}.ll-trust{margin-top:30px;gap:13px}.ll-hero-index{bottom:17px}.ll-departments,.ll-featured{padding:58px 20px}.ll-section-head{align-items:start;flex-direction:column;margin-bottom:25px}.ll-department-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}.ll-dept-image{height:245px}.ll-dept-copy h3{font-size:20px}.ll-dept-copy p{font-size:9px}.ll-category-band{grid-template-columns:1fr;gap:25px;padding:55px 20px}.ll-category-pills{gap:8px}.ll-category-pills a{font-size:10px;padding:11px}.ll-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ll-promise{grid-template-columns:1fr;padding:48px 22px;gap:17px}.ll-promise p,.ll-promise .ll-primary{grid-column:auto}.ll-footer{padding:35px 20px}.ll-footer>div{width:100%;flex-wrap:wrap;gap:15px}}
+
+
+/* Brand correction: playful LOOPER LEAP blue + sunshine yellow identity */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;500;600;700;800;900&display=swap');
+.ll-home{font-family:'Nunito',Arial,sans-serif;--ll-blue:#2196d2;--ll-yellow:#ffd34f;--ll-ink:#253b57;--ll-gold:#c5a36b}
+.ll-wordmark{font-family:'Fredoka','Nunito',sans-serif!important;font-weight:700!important;letter-spacing:-.045em!important;color:#1598d2!important;text-shadow:0 1px 0 #ffffff}
+.ll-wordmark span{color:#f5c52f!important}
+.ll-wordmark i{color:#1598d2}
+.ll-header nav,.ll-header-actions{font-family:'Nunito',Arial,sans-serif;font-weight:800}
+.ll-hero h1{font-family:'Fredoka','Nunito',sans-serif;font-weight:600;letter-spacing:-.035em;line-height:1.02;color:#178fc9}
+.ll-hero h1 em{color:#f0bd2e;font-style:normal;font-weight:600}
+.ll-hero-copy>p{font-family:'Nunito',Arial,sans-serif;font-weight:600;color:#68798b}
+.ll-overline{font-family:'Nunito',Arial,sans-serif;color:#218fbe;font-weight:900;letter-spacing:.13em}
+.ll-overline>span{background:#f0c13b}
+.ll-announcement{background:#eaf6fb;color:#23617d;font-family:'Nunito',Arial,sans-serif;font-weight:900}
+.ll-announcement b{color:#f0bd2e}
+.ll-primary{background:#f5c746;border-color:#d8aa27;color:#253b57!important;border-radius:28px;font-family:'Nunito',Arial,sans-serif;font-weight:900;box-shadow:inset 0 1px 0 #fff4c7,0 5px 16px #d7ad3d30}
+.ll-primary:hover{background:#ffda69}
+.ll-underlink{font-family:'Nunito',Arial,sans-serif;color:#168fc8;border-color:#f0c13b}
+.ll-bag{border-color:#f0c13b;color:#168fc8!important;border-radius:24px;font-family:'Nunito',Arial,sans-serif;font-weight:900}
+.ll-bag span{color:#f0bd2e}
+.ll-gold-seal{background:linear-gradient(145deg,#ffe58c,#d7b66e 52%,#fff0bd);color:#fffdf5;border-color:#fff7dd}
+.ll-dept-copy h3,.ll-section-head h2,.ll-category-band h2,.ll-promise h2{font-family:'Fredoka','Nunito',sans-serif;font-weight:500}
+.ll-section-head h2 em,.ll-category-band h2 em,.ll-promise h2 em{color:#f0bd2e;font-style:normal}
+.ll-category-band{background:#eef7fa;border-color:#dcecf1}
+.ll-category-pills a{font-family:'Nunito',Arial,sans-serif;font-weight:800;border-radius:22px;background:#fff}
+.ll-category-pills a:hover{border-color:#e9bd38;color:#168fc8}
+.ll-dept-copy>span{font-family:'Nunito',Arial,sans-serif;font-weight:900;color:#188fca}
+.ll-promise{background:#e5f4fa;color:#21415b;border-top:1px solid #d5eaf2;border-bottom:1px solid #d5eaf2}
+.ll-promise .ll-overline{color:#168fc8}
+.ll-promise h2{color:#21415b}
+.ll-promise h2 em{color:#e9b72d}
+.ll-promise p{color:#5c7180}
+.ll-promise-mark{border-color:#e7bd43;color:#168fc8}
+.ll-footer{font-family:'Nunito',Arial,sans-serif}
+@media(max-width:640px){.ll-hero h1{font-size:49px}}
