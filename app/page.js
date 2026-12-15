@@ -5,10 +5,10 @@ import ProductCard from '@/components/ProductCard';
 export const dynamic = 'force-dynamic';
 
 const departments = [
-  { name: 'Baby', note: 'Soft starts & tiny wonders', href: '/shop?category=Baby', image: 'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=1000&q=85', tone: 'rose' },
-  { name: 'Girls', note: 'Colourful days, lovely details', href: '/shop?category=Girls', image: 'https://images.unsplash.com/photo-1503919005314-30d93d07d823?auto=format&fit=crop&w=1000&q=85', tone: 'lavender' },
-  { name: 'Boys', note: 'Ready for every little adventure', href: '/shop?category=Boys', image: 'https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=1000&q=85', tone: 'blue' },
-  { name: 'Maternity', note: 'Comfort for your changing days', href: '/shop?category=Maternity', image: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=1000&q=85', tone: 'sage' },
+  { name: 'Baby', note: 'Soft starts & tiny wonders', href: '/shop?category=Baby', image: 'https://cdn.shopify.com/s/files/1/0663/9887/9909/files/MERINO_KNIT_CARDIGAN_Thyme-Web-hover.jpg?height=1250&width=1250', tone: 'rose' },
+  { name: 'Girls', note: 'Colourful days, lovely details', href: '/shop?category=Girls', image: 'https://images.unsplash.com/photo-1759313560222-b73784cd42f6?auto=format&fit=crop&w=1200&q=85', tone: 'lavender' },
+  { name: 'Boys', note: 'Ready for every little adventure', href: '/shop?category=Boys', image: 'https://images.unsplash.com/photo-1759313560181-de61e7235355?auto=format&fit=crop&w=1200&q=85', tone: 'blue' },
+  { name: 'Maternity', note: 'Comfort for your changing days', href: '/shop?category=Maternity', image: 'https://images.unsplash.com/photo-1753197273965-b937f6eae799?auto=format&fit=crop&w=1200&q=85', tone: 'sage' },
 ];
 const categories = ['Frocks & Dresses', 'Tops & T-shirts', 'Shirts', 'Pants & Jeans', 'Shorts', 'Ethnic Wear', 'Nightwear', 'Winter Wear', 'Party Wear', 'Matching Sets'];
 
@@ -33,7 +33,7 @@ export default async function Home() {
           <div className="ll-trust"><span>♡ Gentle everyday comfort</span><span>✦ Made for little adventures</span></div>
         </div>
         <div className="ll-hero-visual">
-          <div className="ll-photo-frame"><img src="https://images.unsplash.com/photo-1503919005314-30d93d07d823?auto=format&fit=crop&w=1300&q=90" alt="Child enjoying a bright, playful day" /></div>
+          <div className="ll-photo-frame"><img src="https://images.unsplash.com/photo-1759313560222-b73784cd42f6?auto=format&fit=crop&w=1400&q=90" alt="Little girl wearing a colourful kids dress" /></div>
           <div className="ll-orbit ll-orbit-one" /><div className="ll-orbit ll-orbit-two" />
           <div className="ll-gold-seal"><small>THE</small><strong>LOOPER<br/>LEAP</strong><small>PLAY EDITION</small><span>✦</span></div>
           <div className="ll-image-caption">LITTLE STYLE. <b>BIG SMILE.</b></div>
@@ -43,7 +43,7 @@ export default async function Home() {
 
       <section className="ll-departments">
         <div className="ll-section-head"><div><span className="ll-overline">A WORLD OF LITTLE POSSIBILITIES</span><h2>Find their <em>happy place.</em></h2></div><Link href="/shop">Discover all departments ↗</Link></div>
-        <div className="ll-department-grid">{departments.map((item, index) => <Link href={item.href} key={item.name} className={'ll-department ll-'+item.tone}><div className="ll-dept-image"><img src={item.image} alt="" loading="lazy"/><span className="ll-dept-number">0{index+1}</span><span className="ll-dept-arrow">↗</span></div><div className="ll-dept-copy"><div><h3>{item.name}</h3><p>{item.note}</p></div><span>EXPLORE</span></div></Link>)}</div>
+        <div className="ll-department-grid">{departments.map((item, index) => <Link href={item.href} key={item.name} className={'ll-department ll-'+item.tone}><div className="ll-dept-image"><img src={item.image} alt={item.name + " clothing collection"} loading="lazy"/><span className="ll-dept-number">0{index+1}</span><span className="ll-dept-arrow">↗</span></div><div className="ll-dept-copy"><div><h3>{item.name}</h3><p>{item.note}</p></div><span>EXPLORE</span></div></Link>)}</div>
       </section>
 
       <section className="ll-category-band"><div><span className="ll-overline">THE LITTLE WARDROBE</span><h2>Everyday favourites,<br/><em>one lovely layer at a time.</em></h2></div><div className="ll-category-pills">{categories.map((category) => <Link href={'/shop?category='+encodeURIComponent(category)} key={category}>{category}<span>↗</span></Link>)}</div></section>
