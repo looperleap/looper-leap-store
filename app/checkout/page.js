@@ -28,6 +28,11 @@ export default function Checkout() {
   useEffect(() => {
     const countryMatch = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
     if (countryMatch && ['IN', 'AE', 'SA'].includes(decodeURIComponent(countryMatch[1]))) setCountry(decodeURIComponent(countryMatch[1]));
+    const syncCountry = () => {
+      const current = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
+      setCountry(current && ['IN', 'AE', 'SA'].includes(decodeURIComponent(current[1])) ? decodeURIComponent(current[1]) : 'IN');
+    };
+    window.addEventListener('ll-country-change', syncCountry);
     let active = true;
     try {
       const supabase = getSupabaseBrowserClient();
@@ -45,7 +50,7 @@ export default function Checkout() {
     } catch {
       setItems([]);
     }
-    return () => { active = false; };
+    return () => { active = false; window.removeEventListener('ll-country-change', syncCountry); };
   }, []);
 
   const total = items.reduce(
