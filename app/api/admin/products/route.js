@@ -105,3 +105,60 @@ export async function POST(request) {
     return NextResponse.json({ error: error.message || 'Product save failed' }, { status: 500 });
   }
 }
+
+export async function DELETE(request) {
+  if (!authorized(request)) {
+    return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
+  }
+  if (!supabaseAdmin) {
+    return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
+  }
+
+  try {
+    const body = await request.json();
+    const slug = String(body.slug || '').trim();
+    if (!slug) return NextResponse.json({ error: 'Product slug is required.' }, { status: 400 });
+
+    const { data: product, error: readError } = await supabaseAdmin
+      .from('products')
+      .select('id,slug,image_url,image_urls')
+      .eq('slug', slug)
+      .single();
+    if (readError || !product) {
+      return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    }
+
+    const marker = '/storage/v1/object/public/product-images/';
+    const imageUrls = [...new Set([
+      ...(Array.isArray(product.image_urls) ? product.image_urls : []),
+      product.image_url
+    ].filter(Boolean))];
+    const storagePaths = imageUrls.map((url) => {
+      const index = url.indexOf(marker);
+      if (index < 0) return null;
+      try {
+        return decodeURIComponent(url.slice(index + marker.length));
+      } catch {
+        return null;
+      }
+    }).filter(Boolean);
+
+    const { error: deleteError } = await supabaseAdmin
+      .from('products')
+      .delete()
+      .eq('id', product.id);
+    if (deleteError) return databaseErrorResponse(deleteError);
+
+    let storageWarning = null;
+    if (storagePaths.length) {
+      const { error: storageError } = await supabaseAdmin.storage
+        .from('product-images')
+        .remove(storagePaths);
+      if (storageError) storageWarning = 'Product deleted, but some stored images could not be removed.';
+    }
+
+    return NextResponse.json({ success: true, deletedSlug: slug, warning: storageWarning });
+  } catch (error) {
+    return NextResponse.json({ error: error.message || 'Product delete failed.' }, { status: 500 });
+  }
+}
