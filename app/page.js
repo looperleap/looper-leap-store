@@ -10,8 +10,13 @@ const departments = [
   { name: 'Baby', href: '/shop?category=Baby', note: 'SOFTNESS FOR LITTLE ONES', image: 'baby' },
   { name: 'Boys', href: '/shop?category=Boys', note: 'EVERYDAY STYLE, MADE TO MOVE', image: 'boys' },
   { name: 'Girls', href: '/shop?category=Girls', note: 'PLAYFUL EVERYDAY FAVOURITES', image: 'girls' },
-  { name: 'Nightwear', href: '/shop?category=Nightwear', note: 'COMFORT FROM DAY TO DREAMS', image: 'nightwear' }
+  { name: 'Nightwear', href: '/shop?style=Nightwear', note: 'COMFORT FROM DAY TO DREAMS', image: 'nightwear', terms: ['nightwear', 'night suit', 'sleepwear', 'pyjama', 'pajama'] }
 ];
+
+function productText(product) {
+  return [product.name, product.description, product.material, product.fabric, product.product_type, product.type, product.category,
+    Array.isArray(product.tags) ? product.tags.join(' ') : product.tags].filter(Boolean).join(' ').toLowerCase();
+}
 
 export default async function Home() {
   const products = await getProducts();
@@ -29,8 +34,7 @@ export default async function Home() {
           <h1>Little comfort.<br /><em>Big personality.</em></h1>
           <p>Thoughtfully made everyday clothing for little ones. Discover soft essentials, playful sets and considered details from LOOPER LEAP.</p>
           <Link href="/shop" className="ll-global-hero-cta">EXPLORE THE COLLECTION <span>↗</span></Link>
-          <div className="ll-global-hero-note"><span>THE LEADER OF ELITE</span><i /> EVERYDAY COMFORT, THOUGHTFULLY MADE
-          </div>
+          <div className="ll-global-hero-note"><span>THE LEADER OF ELITE</span><i /> EVERYDAY COMFORT, THOUGHTFULLY MADE</div>
         </div>
         <div className="ll-global-hero-art">
           <div className="ll-global-hero-frame">
@@ -47,7 +51,12 @@ export default async function Home() {
         </div>
         <div className="ll-global-category-grid">
           {departments.map((department, index) => {
-            const product = products.find((item) => item.category === department.name && (item.image_urls?.length || item.image_url));
+            const product = products.find((item) => {
+              const matchesDepartment = department.name === 'Nightwear'
+                ? department.terms.some(term => productText(item).includes(term))
+                : item.category === department.name;
+              return matchesDepartment && (item.image_urls?.length || item.image_url);
+            });
             const image = product?.image_urls?.[0] || product?.image_url;
             return <Link href={department.href} className="ll-global-category-card" key={department.name}>
               <div className={'ll-global-category-image ll-global-' + department.image}>
