@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getProducts } from '@/lib/data';
 import StoreHeader from '@/components/StoreHeader';
+import BrandWordmark from '@/components/BrandWordmark';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,7 @@ export default async function Home() {
       <footer className="ll-directory-footer">
         <div className="ll-footer-top">
           <div className="ll-footer-signup"><span className="ll-footer-kicker">THE LOOPER LEAP LETTER</span><h2>Little updates.<br/><em>Lovely everyday style.</em></h2><p>Discover new collections, product stories and updates from LOOPER LEAP.</p><Link href="/shop" className="ll-footer-cta">EXPLORE THE COLLECTIONS ↗</Link></div>
-          <div className="ll-footer-brand-panel"><Link className="ll-footer-wordmark" href="/"><img className="ll-footer-neon-wordmark" src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" /></Link><p>THE LEADER OF ELITE.</p><small>EVERYDAY COMFORT, THOUGHTFULLY MADE.</small></div>
+          <div className="ll-footer-brand-panel"><Link className="ll-footer-wordmark" href="/"><BrandWordmark /></Link><p>THE LEADER OF ELITE.</p><small>EVERYDAY COMFORT, THOUGHTFULLY MADE.</small></div>
         </div>
         <div className="ll-footer-directory">
           <div><h3>SHOP</h3>{departments.map(item => <Link key={item.name} href={item.href}>{item.name}</Link>)}<Link href="/shop">Shop all</Link></div>
@@ -44,7 +45,7 @@ export default async function Home() {
           <div><h3>ABOUT LOOPER LEAP</h3><Link href="/contact">Our story & contact</Link><Link href="/contact">Get in touch</Link></div>
           <div><h3>HELP</h3><Link href="/contact">Contact us</Link><Link href="/policies/returns">Shipping information</Link><Link href="/policies/returns">Returns & exchanges</Link><Link href="/account">My account</Link></div>
         </div>
-        <div className="ll-footer-bottom"><Link href="/" className="ll-footer-bottom-brand"><img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" /></Link><span>© {new Date().getFullYear()}. ALL RIGHTS RESERVED.</span><div><Link href="/policies/returns">PRIVACY & POLICIES</Link><Link href="/policies/returns">TERMS & CONDITIONS</Link></div></div>
+        <div className="ll-footer-bottom"><Link href="/" className="ll-footer-bottom-brand"><BrandWordmark /></Link><span>© {new Date().getFullYear()}. ALL RIGHTS RESERVED.</span><div><Link href="/policies/returns">PRIVACY & POLICIES</Link><Link href="/policies/returns">TERMS & CONDITIONS</Link></div></div>
       </footer>
     </main>
   );
