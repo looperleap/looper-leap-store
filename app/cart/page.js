@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import BrandWordmark from '@/components/BrandWordmark';
 
 export default function Cart() {
   const [items, setItems] = useState([]);
@@ -53,7 +54,7 @@ export default function Cart() {
 
       <header className="kids-header">
         <Link href="/" className="kids-logo">
-          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
+          <BrandWordmark />
         </Link>
 
         <nav className="kids-nav">
@@ -207,7 +208,7 @@ export default function Cart() {
 
       <footer className="kids-footer">
         <div className="footer-logo">
-          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
+          <BrandWordmark />
         </div>
         <p>Little Style. Big Smile.</p>
         <small>© 2026. All Rights Reserved.</small>

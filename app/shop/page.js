@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getProducts } from '@/lib/data';
 import ProductCard from '@/components/ProductCard';
 import StoreHeader from '@/components/StoreHeader';
+import BrandWordmark from '@/components/BrandWordmark';
 
 export const dynamic = 'force-dynamic';
 
@@ -233,7 +234,7 @@ export default async function Shop({ searchParams }) {
 
       <footer className="kids-footer">
         <div className="footer-logo">
-          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
+          <BrandWordmark />
         </div>
         <p>Little Style. Big Smile.</p>
         <div className="footer-links">

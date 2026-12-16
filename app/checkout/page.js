@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import BrandWordmark from '@/components/BrandWordmark';
 
 export default function Checkout() {
   const [form, setForm] = useState({
@@ -102,7 +103,7 @@ export default function Checkout() {
 
       <header className="kids-header">
         <Link href="/" className="kids-logo">
-          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
+          <BrandWordmark />
         </Link>
 
         <nav className="kids-nav">
@@ -318,7 +319,7 @@ export default function Checkout() {
 
       <footer className="kids-footer">
         <div className="footer-logo">
-          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
+          <BrandWordmark />
         </div>
         <p>Little Style. Big Smile.</p>
         <small>© 2026. All Rights Reserved.</small>
