@@ -27,8 +27,8 @@ export default function ProductPurchase({ product }) {
       setMessage('Please select a size.');
       return;
     }
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) {
-      setMessage('Please enter a quantity between 1 and 99.');
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+      setMessage('Please enter a quantity between 1 and 20.');
       return;
     }
 
@@ -47,7 +47,7 @@ export default function ProductPurchase({ product }) {
     const existingIndex = cart.findIndex(p => p.id === item.id && p.size === item.size);
     if (existingIndex >= 0) {
       const newQuantity = Number(cart[existingIndex].quantity || 0) + quantity;
-      if (newQuantity > 99) { setMessage('Maximum 99 items per product.'); return; }
+      if (newQuantity > 20) { setMessage('Maximum 20 items per product size.'); return; }
       cart[existingIndex] = { ...cart[existingIndex], quantity: newQuantity };
     } else cart.push(item);
 
@@ -88,7 +88,7 @@ export default function ProductPurchase({ product }) {
       )}
       <div style={{ marginBottom: 18 }}>
         <label htmlFor="product-quantity"><strong>Quantity: </strong></label>
-        <input id="product-quantity" type="number" min="1" max="99" value={quantity}
+        <input id="product-quantity" type="number" min="1" max="20" value={quantity}
           onChange={e => { setQuantity(Number(e.target.value)); setAdded(false); }}
           style={{ width: 78, padding: 9, marginLeft: 8, borderRadius: 3, border: '1px solid #ccc' }} />
       </div>
