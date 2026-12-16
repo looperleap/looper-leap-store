@@ -719,3 +719,49 @@ footer,
 .kids-header .kids-logo{font-size:clamp(32px,4vw,48px)!important}
 .kids-nav a,.kids-actions a{font-size:16px!important;font-weight:1000!important;text-transform:uppercase}
 @media(max-width:640px){.ll-wordmark{font-size:34px!important}.ll-header nav{font-size:13px!important}.ll-hero h1{font-size:48px!important}}
+
+/* MAX-inspired retail navigation and storefront: LOOPER LEAP departments only */
+.ll-retail-header{position:relative;z-index:30;min-height:88px;gap:20px}
+.ll-retail-header nav button{border:0;background:transparent;color:inherit;font:inherit;text-transform:uppercase;cursor:pointer;padding:12px 0}
+.ll-retail-header nav button span{margin-left:6px;color:#168fc8}
+.ll-retail-header nav button.active,.ll-retail-header nav button:hover{color:#168fc8}
+.ll-header-actions>a{white-space:nowrap}
+.ll-mobile-menu{display:none;border:0;background:transparent;font-size:22px;color:#253b57}
+.ll-mega-menu{position:absolute;z-index:42;left:0;right:0;top:100%;padding:42px clamp(24px,7vw,100px);background:#fff;box-shadow:0 18px 35px #1b34451c;border-top:1px solid #e8edf0;display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:55px;text-transform:uppercase}
+.ll-mega-menu small{font:900 11px 'Nunito',Arial,sans-serif;letter-spacing:.12em;color:#168fc8}
+.ll-mega-intro h2{font:700 38px 'Fredoka',sans-serif;color:#253b57;line-height:1.05}
+.ll-mega-intro h2 em{font-style:normal;color:#e9b72d}
+.ll-mega-intro>a,.ll-mega-feature>a{font:900 12px 'Nunito',Arial,sans-serif;color:#168fc8;border-bottom:1px solid #f0c13b;padding-bottom:7px}
+.ll-mega-links{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:14px 28px}
+.ll-mega-links small{grid-column:1/-1;margin-bottom:8px}
+.ll-mega-links a{font:800 14px 'Nunito',Arial,sans-serif;border-bottom:1px solid #edf0f1;padding:0 0 11px}
+.ll-mega-links a span{float:right;color:#d4aa32}
+.ll-mega-feature{background:#eef7fa;padding:28px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:13px}
+.ll-mega-feature b{font:900 16px 'Fredoka',sans-serif;color:#168fc8}
+.ll-mega-feature p{font:600 13px/1.7 'Nunito',sans-serif;color:#63788a;text-transform:none}
+.ll-mega-close{position:absolute;right:22px;top:15px;border:0;background:transparent;font-size:26px;cursor:pointer}
+.ll-menu-backdrop{position:fixed;z-index:20;inset:120px 0 0;background:#172c3c25;border:0;width:100%}
+.ll-mobile-drawer{display:none}
+.ll-photo-placeholder,.ll-dept-placeholder{height:100%;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:linear-gradient(145deg,#eaf7fc,#fff7df);color:#168fc8}
+.ll-photo-placeholder span{font:900 clamp(28px,4vw,48px) 'Fredoka',sans-serif;letter-spacing:-.04em}
+.ll-photo-placeholder b{font:900 13px 'Nunito',sans-serif;color:#d2a72b}
+.ll-photo-placeholder small{font:800 9px 'Nunito',sans-serif;color:#6f8290}
+.ll-dept-placeholder span{font:700 18px 'Nunito',sans-serif;color:#d2a72b}
+.ll-dept-placeholder b{font:700 34px 'Fredoka',sans-serif}
+.ll-dept-placeholder small{font:900 11px 'Nunito',sans-serif;letter-spacing:.12em}
+.ll-retail-hero{min-height:590px}
+@media(max-width:1000px){.ll-retail-header nav{gap:12px}.ll-retail-header nav button,.ll-retail-header nav>a{font-size:12px}.ll-header-actions{gap:12px}.ll-action-label{display:none}}
+@media(max-width:700px){
+ .ll-retail-header{min-height:76px;padding:12px 16px;display:flex;flex-wrap:wrap;justify-content:space-between}
+ .ll-mobile-menu{display:block;order:0}
+ .ll-retail-header>.ll-wordmark{order:1;font-size:30px!important}
+ .ll-retail-header>.ll-header-actions{order:2;gap:12px;font-size:18px!important}
+ .ll-retail-header nav{display:none}
+ .ll-mobile-drawer{display:grid;position:absolute;z-index:43;top:100%;left:0;right:0;background:#fff;padding:18px 22px 25px;box-shadow:0 18px 35px #1b34451c;gap:18px}
+ .ll-mobile-drawer>div{border-bottom:1px solid #e9eef0;padding-bottom:13px}
+ .ll-mobile-drawer>div>a,.ll-mobile-drawer>a{font:900 15px 'Nunito',sans-serif;color:#168fc8}
+ .ll-mobile-drawer>div>div{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+ .ll-mobile-drawer>div>div>a{font:700 12px 'Nunito',sans-serif;color:#52677a}
+ .ll-mega-menu{display:none}
+ .ll-menu-backdrop{inset:110px 0 0}
+}
