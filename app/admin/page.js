@@ -1,19 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 
 const initialProduct = {
-  name: '',
-  slug: '',
-  category: 'Baby',
-  description: '',
-  mrp: '',
-  sale_price: '',
-  stock_qty: '',
-  sizes: '',
-  image_url: '',
-  is_featured: false
+  name: '', slug: '', category: 'Baby', description: '',
+  mrp: '', sale_price: '', stock_qty: '', sizes: '',
+  image_url: '', is_featured: false
 };
 
 export default function Admin() {
@@ -22,21 +15,51 @@ export default function Admin() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [product, setProduct] = useState(initialProduct);
+  const [products, setProducts] = useState([]);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
+  const [stockDrafts, setStockDrafts] = useState({});
+
+  const loadProducts = useCallback(async () => {
+    setInventoryLoading(true);
+    try {
+      const response = await fetch('/api/admin/products', {
+        headers: { 'x-admin-password': password },
+        cache: 'no-store'
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        const diagnostic = result.diagnostic;
+        const detail = diagnostic
+          ? [
+              diagnostic.code && 'Code: ' + diagnostic.code,
+              diagnostic.details && 'Details: ' + diagnostic.details,
+              diagnostic.hint && 'Hint: ' + diagnostic.hint,
+              'Supabase project: ' + (diagnostic.projectRef || 'unknown'),
+              'Key type: ' + (diagnostic.keyType || 'unknown')
+            ].filter(Boolean).join(' | ')
+          : '';
+        throw new Error([result.error || 'Could not load products.', detail].filter(Boolean).join(' — '));
+      }
+      setProducts(result.products || []);
+      setStockDrafts(Object.fromEntries((result.products || []).map((item) => [item.slug, String(item.stock_qty ?? 0)])));
+    } catch (error) {
+      setMessage('❌ ' + error.message);
+    } finally {
+      setInventoryLoading(false);
+    }
+  }, [password]);
+
+  useEffect(() => {
+    if (loggedIn) loadProducts();
+  }, [loggedIn, loadProducts]);
 
   function update(e) {
     const { name, value, type, checked } = e.target;
-
     setProduct((current) => ({
       ...current,
       [name]: type === 'checkbox' ? checked : value,
-      ...(name === 'name' && !current.slug
-        ? {
-            slug: value
-              .toLowerCase()
-              .trim()
-              .replace(/[^a-z0-9]+/g, '-')
-              .replace(/^-|-$/g, '')
-          }
+      ...(name === 'name' && (!current.slug || current.slug === current.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))
+        ? { slug: value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
         : {})
     }));
   }
@@ -45,35 +68,54 @@ export default function Admin() {
     e.preventDefault();
     setLoading(true);
     setMessage('');
-
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-password': password
-        },
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
         body: JSON.stringify({
           ...product,
           mrp: Number(product.mrp),
           sale_price: Number(product.sale_price),
           stock_qty: Number(product.stock_qty),
-          sizes: product.sizes
-            .split(',')
-            .map((size) => size.trim())
-            .filter(Boolean)
+          sizes: product.sizes.split(',').map((size) => size.trim()).filter(Boolean)
         })
       });
-
       const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || 'Product save failed.');
-      }
-
+      if (!response.ok) throw new Error(result.error || 'Product save failed.');
       setMessage('🎉 Product saved successfully!');
       setProduct(initialProduct);
+      await loadProducts();
+    } catch (error) {
+      setMessage('❌ ' + error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
+  async function saveStock(item) {
+    const quantity = Number(stockDrafts[item.slug]);
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      setMessage('❌ Stock must be a whole number zero or greater.');
+      return;
+    }
+    setMessage('');
+    setLoading(true);
+    try {
+      const response = await fetch('/api/admin/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        body: JSON.stringify({
+          ...item,
+          mrp: Number(item.mrp),
+          sale_price: Number(item.sale_price),
+          stock_qty: quantity,
+          sizes: Array.isArray(item.sizes) ? item.sizes : []
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Stock update failed.');
+      setMessage('✅ Stock updated for ' + item.name);
+      await loadProducts();
     } catch (error) {
       setMessage('❌ ' + error.message);
     } finally {
@@ -82,63 +124,22 @@ export default function Admin() {
   }
 
   const inputStyle = {
-    width: '100%',
-    padding: 14,
-    border: '2px solid #dff3ff',
-    borderRadius: 12,
-    marginTop: 8,
-    boxSizing: 'border-box',
-    fontSize: 15
+    width: '100%', padding: 14, border: '2px solid #dff3ff',
+    borderRadius: 12, marginTop: 8, boxSizing: 'border-box', fontSize: 15
   };
 
   if (!loggedIn) {
     return (
       <main className="kids-store">
-        <section style={{
-          maxWidth: 420,
-          margin: '80px auto',
-          padding: 30,
-          background: '#eaf7ff',
-          borderRadius: 25,
-          textAlign: 'center'
-        }}>
+        <section style={{ maxWidth: 420, margin: '80px auto', padding: 30, background: '#eaf7ff', borderRadius: 25, textAlign: 'center' }}>
           <div style={{ fontSize: 65 }}>🐰</div>
-
-          <h1 style={{ color: '#48a8ef' }}>
-            LOOPER LEAP
-          </h1>
-
+          <h1 style={{ color: '#48a8ef' }}>LOOPER LEAP</h1>
           <h2>Admin Login</h2>
-
-          <form onSubmit={(e) => {
-            e.preventDefault();
-            if (password.trim()) {
-              setLoggedIn(true);
-              setMessage('');
-            } else {
-              setMessage('Enter admin password.');
-            }
-          }}>
-            <input
-              type="password"
-              placeholder="Admin Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={inputStyle}
-              required
-            />
-
-            <button
-              type="submit"
-              className="kids-button"
-              style={{ width: '100%', marginTop: 18 }}
-            >
-              Login →
-            </button>
+          <form onSubmit={(e) => { e.preventDefault(); if (password.trim()) { setMessage(''); setLoggedIn(true); } }}>
+            <input type="password" placeholder="Admin Password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} required />
+            <button type="submit" className="kids-button" style={{ width: '100%', marginTop: 18 }}>Login →</button>
           </form>
-
-          <p>{message}</p>
-
+          {message && <p>{message}</p>}
           <Link href="/">← Back to Website</Link>
         </section>
       </main>
@@ -147,213 +148,74 @@ export default function Admin() {
 
   return (
     <main className="kids-store">
-      <div className="kids-announcement">
-        🐰 LOOPER LEAP — Admin Dashboard
-      </div>
-
+      <div className="kids-announcement">🐰 LOOPER LEAP — Admin Dashboard</div>
       <header className="kids-header">
-        <Link href="/" className="kids-logo">
-          🐰 <span className="logo-blue">LOOPER</span>{' '}
-          <span className="logo-yellow">LEAP</span>
-        </Link>
-
-        <nav className="kids-nav">
-          <Link href="/">Website</Link>
-          <Link href="/shop">Shop</Link>
-        </nav>
-
-        <button
-          type="button"
-          className="kids-button"
-          onClick={() => {
-            setLoggedIn(false);
-            setPassword('');
-          }}
-        >
-          Logout
-        </button>
+        <Link href="/" className="kids-logo">🐰 <span className="logo-blue">LOOPER</span> <span className="logo-yellow">LEAP</span></Link>
+        <nav className="kids-nav"><Link href="/">Website</Link><Link href="/shop">Shop</Link></nav>
+        <button type="button" className="kids-button" onClick={() => { setLoggedIn(false); setPassword(''); setProducts([]); }}>Logout</button>
       </header>
 
       <section className="section">
-        <div style={{ textAlign: 'center', marginBottom: 30 }}>
-          <h1 style={{ color: '#48a8ef', fontSize: 38 }}>
-            Product Manager 🛍️
-          </h1>
-          <p className="muted">
-            Add new products to your LOOPER LEAP store.
-          </p>
+        <div style={{ textAlign: 'center', marginBottom: 28 }}>
+          <h1 style={{ color: '#48a8ef', fontSize: 38 }}>Admin Dashboard 🛍️</h1>
+          <p className="muted">Manage products, prices and live stock for LOOPER LEAP.</p>
         </div>
 
-        <form
-          onSubmit={saveProduct}
-          style={{
-            maxWidth: 700,
-            margin: 'auto',
-            background: '#fff',
-            padding: 25,
-            borderRadius: 25,
-            boxShadow: '0 5px 25px #0000000a'
-          }}
-        >
+        {message && <p role="status" style={{ maxWidth: 850, margin: '0 auto 20px', padding: 14, borderRadius: 12, background: '#fff7e5', fontWeight: 800 }}>{message}</p>}
+
+        <div style={{ maxWidth: 950, margin: '0 auto 35px', background: '#fff', padding: 22, borderRadius: 22, boxShadow: '0 5px 25px #0000000a' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div><h2 style={{ margin: 0 }}>📦 Product & Stock Inventory</h2><p className="muted">{products.length} products in database</p></div>
+            <button type="button" className="kids-button" onClick={loadProducts} disabled={inventoryLoading}>{inventoryLoading ? 'Loading...' : '↻ Refresh'}</button>
+          </div>
+          {inventoryLoading ? <p>Loading products...</p> : products.length === 0 ? <p>No products found yet. Add your first product below.</p> : (
+            <div style={{ display: 'grid', gap: 12 }}>
+              {products.map((item) => (
+                <div key={item.id || item.slug} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', alignItems: 'center', gap: 12, padding: 14, border: '1px solid #e4eef5', borderRadius: 15 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <strong>{item.name}</strong>
+                    <div className="muted">{item.category} · ₹{item.sale_price} {item.is_active === false ? '· Inactive' : ''}</div>
+                  </div>
+                  <label style={{ fontSize: 12, fontWeight: 800 }}>Stock
+                    <input aria-label={'Stock quantity for ' + item.name} type="number" min="0" step="1" value={stockDrafts[item.slug] ?? ''} onChange={(e) => setStockDrafts((current) => ({ ...current, [item.slug]: e.target.value }))} style={{ ...inputStyle, width: 92, marginTop: 4, padding: 9 }} />
+                  </label>
+                  <button type="button" className="kids-button" disabled={loading} onClick={() => saveStock(item)}>Save</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={saveProduct} style={{ maxWidth: 700, margin: 'auto', background: '#fff', padding: 25, borderRadius: 25, boxShadow: '0 5px 25px #0000000a' }}>
           <h2>✨ Add New Product</h2>
-
           <label>Product Name</label>
-          <input
-            name="name"
-            value={product.name}
-            onChange={update}
-            placeholder="Example: Cute Cotton T-Shirt"
-            style={inputStyle}
-            required
-          />
-
+          <input name="name" value={product.name} onChange={update} placeholder="Example: Cute Cotton T-Shirt" style={inputStyle} required />
           <label>Product Slug</label>
-          <input
-            name="slug"
-            value={product.slug}
-            onChange={update}
-            placeholder="cute-cotton-t-shirt"
-            style={inputStyle}
-            required
-          />
-
+          <input name="slug" value={product.slug} onChange={update} placeholder="cute-cotton-t-shirt" style={inputStyle} required />
           <label>Category</label>
-          <select
-            name="category"
-            value={product.category}
-            onChange={update}
-            style={inputStyle}
-          >
-            <option>Baby</option>
-            <option>Kids</option>
-            <option>Girls</option>
-            <option>Boys</option>
+          <select name="category" value={product.category} onChange={update} style={inputStyle}>
+            <option>Baby</option><option>Kids</option><option>Girls</option><option>Boys</option><option>Maternity</option>
           </select>
-
           <label>Description</label>
-          <textarea
-            name="description"
-            value={product.description}
-            onChange={update}
-            placeholder="Describe your product..."
-            rows={4}
-            style={inputStyle}
-          />
-
+          <textarea name="description" value={product.description} onChange={update} placeholder="Describe your product..." rows={4} style={inputStyle} />
           <label>Original Price (₹)</label>
-          <input
-            type="number"
-            name="mrp"
-            value={product.mrp}
-            onChange={update}
-            min="0"
-            style={inputStyle}
-            required
-          />
-
+          <input type="number" name="mrp" value={product.mrp} onChange={update} min="0" step="0.01" style={inputStyle} required />
           <label>Sale Price (₹)</label>
-          <input
-            type="number"
-            name="sale_price"
-            value={product.sale_price}
-            onChange={update}
-            min="0"
-            style={inputStyle}
-            required
-          />
-
+          <input type="number" name="sale_price" value={product.sale_price} onChange={update} min="0" step="0.01" style={inputStyle} required />
           <label>Stock Quantity</label>
-          <input
-            type="number"
-            name="stock_qty"
-            value={product.stock_qty}
-            onChange={update}
-            min="0"
-            style={inputStyle}
-            required
-          />
-
-          <label>Available Sizes</label>
-          <input
-            name="sizes"
-            value={product.sizes}
-            onChange={update}
-            placeholder="2-3Y, 3-4Y, 4-5Y"
-            style={inputStyle}
-          />
-
+          <input type="number" name="stock_qty" value={product.stock_qty} onChange={update} min="0" step="1" style={inputStyle} required />
+          <label>Available Sizes (comma separated)</label>
+          <input name="sizes" value={product.sizes} onChange={update} placeholder="0-3M, 3-6M, 6-9M" style={inputStyle} />
           <label>Product Image URL</label>
-          <input
-            type="url"
-            name="image_url"
-            value={product.image_url}
-            onChange={update}
-            placeholder="https://example.com/product.jpg"
-            style={inputStyle}
-          />
-
-          {product.image_url && (
-            <img
-              src={product.image_url}
-              alt="Product preview"
-              style={{
-                width: 150,
-                height: 150,
-                objectFit: 'contain',
-                marginTop: 15,
-                borderRadius: 15,
-                background: '#eaf7ff'
-              }}
-            />
-          )}
-
-          <label style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            marginTop: 20
-          }}>
-            <input
-              type="checkbox"
-              name="is_featured"
-              checked={product.is_featured}
-              onChange={update}
-            />
-            Featured Product ⭐
+          <input type="url" name="image_url" value={product.image_url} onChange={update} placeholder="https://example.com/product.jpg" style={inputStyle} />
+          {product.image_url && <img src={product.image_url} alt="Product preview" style={{ width: 150, height: 150, objectFit: 'contain', marginTop: 15, borderRadius: 15, background: '#eaf7ff' }} />}
+          <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 20 }}>
+            <input type="checkbox" name="is_featured" checked={product.is_featured} onChange={update} /> Featured Product ⭐
           </label>
-
-          <button
-            type="submit"
-            className="kids-button"
-            disabled={loading}
-            style={{
-              width: '100%',
-              marginTop: 25,
-              border: 0,
-              cursor: 'pointer'
-            }}
-          >
-            {loading ? 'Saving Product...' : 'Save Product 🎁'}
-          </button>
-
-          {message && (
-            <p style={{
-              textAlign: 'center',
-              fontWeight: 800,
-              marginTop: 20
-            }}>
-              {message}
-            </p>
-          )}
+          <button type="submit" className="kids-button" disabled={loading} style={{ width: '100%', marginTop: 25, border: 0, cursor: 'pointer' }}>{loading ? 'Saving Product...' : 'Save Product 🎁'}</button>
         </form>
       </section>
-
-      <footer className="kids-footer">
-        <div className="footer-logo">
-          🐰 <span>LOOPER</span> <strong>LEAP</strong>
-        </div>
-        <p>Little Style. Big Smile.</p>
-      </footer>
+      <footer className="kids-footer"><div className="footer-logo">🐰 <span>LOOPER</span> <strong>LEAP</strong></div><p>Little Style. Big Smile.</p></footer>
     </main>
   );
 }
