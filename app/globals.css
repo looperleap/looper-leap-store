@@ -720,7 +720,7 @@ footer,
 .kids-nav a,.kids-actions a{font-size:16px!important;font-weight:1000!important;text-transform:uppercase}
 @media(max-width:640px){.ll-wordmark{font-size:34px!important}.ll-header nav{font-size:13px!important}.ll-hero h1{font-size:48px!important}}
 
-/* MAX-inspired retail navigation and storefront: LOOPER LEAP departments only */
+
 .ll-retail-header{position:relative;z-index:30;min-height:88px;gap:20px}
 .ll-retail-header nav button{border:0;background:transparent;color:inherit;font:inherit;text-transform:uppercase;cursor:pointer;padding:12px 0}
 .ll-retail-header nav button span{margin-left:6px;color:#168fc8}
@@ -766,7 +766,7 @@ footer,
  .ll-menu-backdrop{inset:110px 0 0}
 }
 
-/* Premium storefront refinement: disciplined grid, typography and spacing */
+
 .ll-home{font-family:Arial,Helvetica,sans-serif!important;background:#fff!important;color:#171717!important;text-transform:none!important}
 .ll-home .ll-announcement{height:30px;min-height:30px;padding:0 12px;background:#171717!important;color:#fff!important;font:600 10px/1 Arial,Helvetica,sans-serif!important;letter-spacing:.12em!important}
 .ll-home .ll-announcement b{color:#fff!important;font-size:10px}
@@ -880,3 +880,50 @@ footer,
  .ll-home .ll-mobile-drawer>div>div>a{font:400 11px Arial,Helvetica,sans-serif;color:#666!important}
  .ll-home .ll-menu-backdrop{inset:100px 0 0}
 }
+
+/* LOOPER LEAP collection landing page */
+.ll-department-home{min-height:100vh;background:#fff!important;color:#171717!important;font-family:Arial,Helvetica,sans-serif!important}
+.ll-department-home .ll-entry-grid{max-width:1500px;margin:0 auto;padding:42px clamp(18px,5vw,76px) 58px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.ll-department-home .ll-entry-card{display:block;min-width:0;color:#171717}
+.ll-department-home .ll-entry-photo{height:clamp(280px,34vw,480px);position:relative;overflow:hidden;background:#eeeae4}
+.ll-department-home .ll-entry-photo img{width:100%;height:100%;display:block;object-fit:cover;transition:transform .55s ease}
+.ll-department-home .ll-entry-card:hover .ll-entry-photo img{transform:scale(1.035)}
+.ll-department-home .ll-entry-shade{position:absolute;inset:35% 0 0;background:linear-gradient(180deg,transparent 0%,#00000080 100%)}
+.ll-department-home .ll-entry-caption{position:absolute;left:22px;bottom:24px;color:#fff}
+.ll-department-home .ll-entry-caption small{font:700 10px Arial,sans-serif;letter-spacing:.16em}
+.ll-department-home .ll-entry-caption h1{font:800 clamp(19px,2vw,28px)/1 Arial,sans-serif;letter-spacing:-.025em;margin:8px 0 0}
+.ll-department-home .ll-entry-arrow{position:absolute;right:17px;bottom:23px;color:#fff;font-size:20px}
+.ll-department-home .ll-entry-placeholder{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;color:#fff;background:linear-gradient(145deg,#b9b0a5,#e3d9ca)}
+.ll-department-home .ll-entry-placeholder span{font:500 12px Arial,sans-serif;letter-spacing:.18em}
+.ll-department-home .ll-entry-placeholder strong{font:700 clamp(28px,3vw,42px) Georgia,serif}
+.ll-department-home .ll-entry-placeholder small{font:600 9px Arial,sans-serif;letter-spacing:.14em}
+.ll-department-home .ll-entry-boys{background:linear-gradient(145deg,#8796a2,#d4dce0)}
+.ll-department-home .ll-entry-girls{background:linear-gradient(145deg,#b49e9e,#e6d8d3)}
+.ll-department-home .ll-entry-maternity{background:linear-gradient(145deg,#a9a79a,#dedbcf)}
+.ll-department-home .ll-entry-meta{padding:13px 2px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ll-department-home .ll-entry-meta span{font:600 9px Arial,sans-serif;letter-spacing:.1em;color:#777}
+.ll-department-home .ll-entry-meta b{font:700 9px Arial,sans-serif;letter-spacing:.07em;color:#292929}
+.ll-directory-footer{background:#202329;color:#f5f3ef;padding:46px clamp(22px,7vw,105px) 20px}
+.ll-directory-footer a{color:inherit;text-decoration:none}
+.ll-footer-top{display:grid;grid-template-columns:1.2fr 1fr;gap:50px;padding-bottom:42px;border-bottom:1px solid #ffffff2b}
+.ll-footer-kicker{font:700 10px Arial,sans-serif;letter-spacing:.16em;color:#c8ad82}
+.ll-footer-signup h2{font:500 clamp(28px,3.5vw,43px)/1.12 Georgia,serif;margin:15px 0}
+.ll-footer-signup h2 em{font-style:normal;color:#d2b98f}
+.ll-footer-signup p{font:400 13px/1.7 Arial,sans-serif;color:#c5c5c3;max-width:420px}
+.ll-footer-cta{display:inline-block;margin-top:15px;padding:13px 17px;border:1px solid #c8ad82;font:700 10px Arial,sans-serif;letter-spacing:.1em}
+.ll-footer-brand-panel{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-left:clamp(10px,5vw,70px)}
+.ll-footer-wordmark{font:900 clamp(29px,4vw,43px) Arial,sans-serif;letter-spacing:-.07em}
+.ll-footer-wordmark span{color:#d2b98f}
+.ll-footer-brand-panel p{font:700 10px Arial,sans-serif;letter-spacing:.18em;color:#d2b98f}
+.ll-footer-brand-panel small{font:500 9px Arial,sans-serif;letter-spacing:.12em;color:#b8b8b6}
+.ll-footer-directory{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px;padding:36px 0 42px;border-bottom:1px solid #ffffff2b}
+.ll-footer-directory>div{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.ll-footer-directory h3{font:700 11px Arial,sans-serif;letter-spacing:.12em;margin:0 0 5px;color:#fff}
+.ll-footer-directory a{font:400 12px Arial,sans-serif;color:#c5c5c3}
+.ll-footer-directory a:hover,.ll-footer-bottom a:hover{color:#d2b98f}
+.ll-footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:19px;flex-wrap:wrap}
+.ll-footer-bottom>a{font:800 12px Arial,sans-serif;letter-spacing:.08em}
+.ll-footer-bottom>span,.ll-footer-bottom>div a{font:500 9px Arial,sans-serif;letter-spacing:.08em;color:#b8b8b6}
+.ll-footer-bottom>div{display:flex;gap:20px;flex-wrap:wrap}
+@media(max-width:900px){.ll-department-home .ll-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:28px}.ll-department-home .ll-entry-photo{height:clamp(250px,48vw,420px)}}
+@media(max-width:600px){.ll-department-home .ll-entry-grid{gap:11px;padding:18px 12px 35px}.ll-department-home .ll-entry-photo{height:clamp(205px,64vw,300px)}.ll-department-home .ll-entry-caption{left:13px;bottom:15px}.ll-department-home .ll-entry-caption h1{font-size:18px}.ll-department-home .ll-entry-arrow{right:10px;bottom:14px}.ll-department-home .ll-entry-meta{padding-top:9px}.ll-department-home .ll-entry-meta span{font-size:8px}.ll-department-home .ll-entry-meta b{font-size:8px}.ll-footer-top{grid-template-columns:1fr;gap:30px}.ll-footer-brand-panel{padding-left:0}.ll-footer-directory{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 18px}.ll-footer-bottom{align-items:flex-start;flex-direction:column}.ll-directory-footer{padding:35px 20px 18px}}
