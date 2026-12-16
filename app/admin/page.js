@@ -12,8 +12,8 @@ const NAV = [
   ['Categories', '▧'], ['Customers', '♙'], ['Payments', '₹'], ['Shipping', '➜'], ['Reports', '▥']
 ];
 const EMPTY_PRODUCT = {
-  name: '', slug: '', category: 'Baby', description: '', mrp: '',
-  sale_price: '', stock_qty: '', sizes: '', size_stock: '', image_url: '', is_featured: false
+  name: '', slug: '', category: 'Baby', description: '', fabric_details: '', care_instructions: '', mrp: '',
+  sale_price: '', price_ae_mrp: '', price_ae_sale: '', price_sa_mrp: '', price_sa_sale: '', available_ae: false, available_sa: false, stock_qty: '', sizes: '', size_stock: '', image_url: '', is_featured: false
 };
 const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 18, padding: 20, boxShadow: '0 8px 28px #12233b08' };
 const field = { width: '100%', padding: '11px 12px', border: '1px solid #d9e2ec', borderRadius: 10, marginTop: 6, boxSizing: 'border-box', fontSize: 14, background: '#fff' };
@@ -166,7 +166,7 @@ export default function Admin() {
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean), ...(newProduct.size_stock.trim() ? { stock_by_size: Object.fromEntries(newProduct.size_stock.split(',').map(pair => pair.trim()).filter(Boolean).map(pair => { const [size, qty] = pair.split(':'); return [size.trim(), Number(qty)]; })) } : {}) })
+        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), country_pricing: { IN: { mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), enabled: true }, AE: { mrp: Number(newProduct.price_ae_mrp || 0), sale_price: Number(newProduct.price_ae_sale || 0), enabled: newProduct.available_ae }, SA: { mrp: Number(newProduct.price_sa_mrp || 0), sale_price: Number(newProduct.price_sa_sale || 0), enabled: newProduct.available_sa } }, stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean), ...(newProduct.size_stock.trim() ? { stock_by_size: Object.fromEntries(newProduct.size_stock.split(',').map(pair => pair.trim()).filter(Boolean).map(pair => { const [size, qty] = pair.split(':'); return [size.trim(), Number(qty)]; })) } : {}) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Product save failed.');
@@ -265,7 +265,19 @@ export default function Admin() {
               <label style={muted}>Product slug<input name="slug" value={newProduct.slug} onChange={updateNewProduct} style={field} required /></label>
               <label style={muted}>Category<select name="category" value={newProduct.category} onChange={updateNewProduct} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
               <label style={muted}>Description<textarea name="description" value={newProduct.description} onChange={updateNewProduct} rows={3} style={field} /></label>
+              <label style={muted}>Fabric & feel<textarea name="fabric_details" value={newProduct.fabric_details} onChange={updateNewProduct} rows={2} style={field} placeholder="Example: Premium combed cotton, soft and breathable." /></label>
+              <label style={muted}>Care instructions<textarea name="care_instructions" value={newProduct.care_instructions} onChange={updateNewProduct} rows={2} style={field} placeholder="Example: Machine wash cold with similar colours." /></label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>MRP<input name="mrp" type="number" min="0" step="0.01" value={newProduct.mrp} onChange={updateNewProduct} style={field} required /></label><label style={muted}>Sale price<input name="sale_price" type="number" min="0" step="0.01" value={newProduct.sale_price} onChange={updateNewProduct} style={field} required /></label></div>
+              <div style={{ borderTop: '1px solid #edf1f5', paddingTop: 14, marginTop: 8 }}>
+                <h4 style={{ margin: '0 0 8px' }}>Country-wise selling prices</h4>
+                <p style={muted}>Set UAE and Saudi prices separately. Leave the country disabled until shipping, tax and payment are ready.</p>
+                <b style={{ fontSize: 13 }}>UAE · AED</b>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}><input type="checkbox" name="available_ae" checked={newProduct.available_ae} onChange={updateNewProduct} /> Enable catalogue price for UAE</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>AED MRP<input name="price_ae_mrp" type="number" min="0" step="0.01" value={newProduct.price_ae_mrp} onChange={updateNewProduct} style={field} /></label><label style={muted}>AED sale price<input name="price_ae_sale" type="number" min="0" step="0.01" value={newProduct.price_ae_sale} onChange={updateNewProduct} style={field} /></label></div>
+                <b style={{ fontSize: 13, display: 'block', marginTop: 14 }}>Saudi Arabia · SAR</b>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}><input type="checkbox" name="available_sa" checked={newProduct.available_sa} onChange={updateNewProduct} /> Enable catalogue price for Saudi Arabia</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>SAR MRP<input name="price_sa_mrp" type="number" min="0" step="0.01" value={newProduct.price_sa_mrp} onChange={updateNewProduct} style={field} /></label><label style={muted}>SAR sale price<input name="price_sa_sale" type="number" min="0" step="0.01" value={newProduct.price_sa_sale} onChange={updateNewProduct} style={field} /></label></div>
+              </div>
               <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
               <label style={muted}>Sizes (comma separated)<input name="sizes" value={newProduct.sizes} onChange={updateNewProduct} style={field} placeholder="0-3M, 3-6M, 6-9M" /></label>
               <label style={muted}>Opening stock by size (size:qty)<input name="size_stock" value={newProduct.size_stock} onChange={updateNewProduct} style={field} placeholder="0-3M:10, 3-6M:15, 6-9M:20" /></label>
