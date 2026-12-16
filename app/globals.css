@@ -1070,3 +1070,62 @@ footer,
 .ll-admin-brand-header .brand-wordmark sup{font-size:8px!important;margin-top:0!important}
 .ll-admin-brand-header .ll-admin-brand-caption{font-size:8px;letter-spacing:1.8px}
 @media(max-width:480px){.ll-admin-brand-header .brand-wordmark{font-size:22px!important}.ll-admin-brand .brand-wordmark{font-size:27px!important}}
+
+
+/* LOOPER LEAP single approved brand system — storefront and admin */
+:root {
+  --blue: #08B8E8;
+  --yellow: #FFC900;
+  --ll-brand-blue: #08B8E8;
+  --ll-brand-yellow: #FFC900;
+}
+.brand-wordmark .brand-wordmark-looper,
+.ll-admin-brand .brand-wordmark-looper {
+  color: #08B8E8 !important;
+  -webkit-text-fill-color: #08B8E8 !important;
+  text-shadow: none !important;
+}
+.brand-wordmark .brand-wordmark-leap,
+.ll-admin-brand .brand-wordmark-leap {
+  color: #FFC900 !important;
+  -webkit-text-fill-color: #FFC900 !important;
+  text-shadow: none !important;
+}
+.brand-wordmark sup,
+.ll-admin-brand .brand-wordmark sup {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+  text-shadow: none !important;
+}
+.ll-directory-footer .brand-wordmark sup,
+.kids-footer .brand-wordmark sup {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+/* Admin uses the exact storefront logo colours, with a clean matte finish. */
+.ll-admin-brand .brand-wordmark-looper { color:#08B8E8!important; -webkit-text-fill-color:#08B8E8!important; }
+.ll-admin-brand .brand-wordmark-leap { color:#FFC900!important; -webkit-text-fill-color:#FFC900!important; }
+.ll-admin-brand .brand-wordmark sup { color:#111111!important; -webkit-text-fill-color:#111111!important; }
+.ll-admin-brand .brand-wordmark,
+.ll-admin-brand .brand-wordmark-main { text-shadow:none!important; }
+.ll-admin-brand-caption { color:#667085; }
+.ll-admin-brand-header .brand-wordmark { font-family:'Fredoka','Nunito',Arial,sans-serif!important; }
+
+/* Shop-page inline legacy palette is normalized to the approved brand palette. */
+.kids-store > section:first-of-type {
+  background: #FFFFFF !important;
+}
+.kids-store > section:first-of-type > span {
+  color: #FFC900 !important;
+}
+.kids-store > section:first-of-type h1 {
+  color: #08B8E8 !important;
+}
+.kids-store a[style*="background: rgb(255, 202, 53)"],
+.kids-store a[style*="background:#ffca35"] {
+  background: #FFC900 !important;
+}
+.kids-store a[style*="background: rgb(223, 243, 255)"],
+.kids-store a[style*="background:#dff3ff"] {
+  background: #EAFBFF !important;
+}
