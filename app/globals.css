@@ -973,3 +973,7 @@ footer,
 .footer-logo{width:auto!important;max-width:100%;display:flex;justify-content:center;overflow:visible;padding:5px 7px}
 .footer-logo .brand-wordmark-main{font-size:clamp(25px,2.5vw,36px)}
 @media(max-width:640px){.ll-home .ll-wordmark .brand-wordmark-main,.kids-header .kids-logo .brand-wordmark-main{font-size:clamp(22px,6vw,30px)}.ll-home .ll-footer-wordmark .brand-wordmark-main,.footer-logo .brand-wordmark-main{font-size:clamp(22px,5.5vw,29px)}}
+
+/* Keep the double-O coral even inside legacy header/footer selectors */
+.ll-home .ll-wordmark .brand-wordmark-double-o,.ll-home .ll-footer-wordmark .brand-wordmark-double-o,.ll-home .ll-footer-bottom-brand .brand-wordmark-double-o,.kids-header .kids-logo .brand-wordmark-double-o,.footer-logo .brand-wordmark-double-o{color:#FF7F50!important}
+.ll-home .ll-wordmark .brand-wordmark-main,.ll-home .ll-footer-wordmark .brand-wordmark-main,.ll-home .ll-footer-bottom-brand .brand-wordmark-main,.kids-header .kids-logo .brand-wordmark-main,.footer-logo .brand-wordmark-main{color:#F3EADB!important;-webkit-text-stroke:0!important}
