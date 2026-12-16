@@ -1004,3 +1004,53 @@ footer,
   .ll-wordmark .brand-wordmark-main,.kids-logo .brand-wordmark-main{font-size:clamp(23px,6vw,33px)!important}
   .ll-footer-wordmark .brand-wordmark-main,.ll-footer-bottom-brand .brand-wordmark-main,.footer-logo .brand-wordmark-main{font-size:clamp(22px,5.5vw,30px)!important}
 }
+
+
+/* FINAL BRAND WORDMARK FIX: text-only, transparent wrappers on every surface */
+.brand-wordmark,
+.ll-home .ll-wordmark,
+.ll-home .ll-footer-wordmark,
+.ll-home .ll-footer-bottom-brand,
+.kids-header .kids-logo,
+.kids-footer .footer-logo,
+.footer-logo {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+.brand-wordmark { isolation: isolate; }
+.brand-wordmark .brand-wordmark-looper {
+  color: #08B8E8 !important;
+  -webkit-text-fill-color: #08B8E8 !important;
+}
+.brand-wordmark .brand-wordmark-leap {
+  color: #FFC900 !important;
+  -webkit-text-fill-color: #FFC900 !important;
+}
+.brand-wordmark sup {
+  color: #111111 !important;
+  -webkit-text-fill-color: #111111 !important;
+}
+.ll-directory-footer .brand-wordmark sup,
+.ll-home .ll-directory-footer .brand-wordmark sup,
+.kids-footer .brand-wordmark sup {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+/* Do not let legacy image-logo dimensions or backgrounds affect live text. */
+.brand-wordmark-image,
+.ll-neon-wordmark,
+.ll-footer-neon-wordmark,
+.ll-footer-bottom-brand img {
+  display: none !important;
+}
+.ll-home .ll-wordmark,
+.ll-home .ll-footer-wordmark,
+.ll-home .ll-footer-bottom-brand,
+.kids-header .kids-logo,
+.kids-footer .footer-logo,
+.footer-logo {
+  background: transparent !important;
+  border: 0 !important;
+}
