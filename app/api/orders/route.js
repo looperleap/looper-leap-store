@@ -105,8 +105,13 @@ export async function POST(request) {
       p_order: orderPayload
     });
     if (error) {
-      const conflict = /only .* left|only .* items left|unavailable|no longer available/i.test(error.message || '');
-      return NextResponse.json({ error: error.message || 'Order failed' }, { status: conflict ? 409 : 500 });
+      const conflict = /only .* left|only .* items left|unavailable|no longer available|invalid item quantity or size/i.test(error.message || '');
+      // Never expose internal stock quantities or database messages to customers.
+      return NextResponse.json({
+        error: conflict
+          ? 'Sorry, this size is currently unavailable or the requested quantity cannot be fulfilled. Please update your bag.'
+          : 'We could not place your order right now. Please try again.'
+      }, { status: conflict ? 409 : 500 });
     }
     return NextResponse.json({ order: data }, { status: 201 });
   } catch (error) {
