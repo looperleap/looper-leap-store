@@ -21,6 +21,10 @@ export default function Admin() {
   const [stockDrafts, setStockDrafts] = useState({});
   const [categoryDrafts, setCategoryDrafts] = useState({});
   const [newProductImages, setNewProductImages] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [orderDrafts, setOrderDrafts] = useState({});
+  const [trackingDrafts, setTrackingDrafts] = useState({});
 
   const loadProducts = useCallback(async () => {
     setInventoryLoading(true);
@@ -56,6 +60,38 @@ export default function Admin() {
   useEffect(() => {
     if (loggedIn) loadProducts();
   }, [loggedIn, loadProducts]);
+
+  useEffect(() => { if (loggedIn) loadOrders(); }, [loggedIn, loadOrders]);
+
+
+  const loadOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    try {
+      const response = await fetch('/api/admin/orders', { headers: { 'x-admin-password': password }, cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load orders.');
+      setOrders(result.orders || []);
+      setOrderDrafts(Object.fromEntries((result.orders || []).map((order) => [order.id, order.status || 'Placed'])));
+      setTrackingDrafts(Object.fromEntries((result.orders || []).map((order) => [order.id, order.tracking_number || ''])));
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setOrdersLoading(false); }
+  }, [password]);
+
+  async function saveOrderStatus(order) {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/admin/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        body: JSON.stringify({ id: order.id, status: orderDrafts[order.id] || order.status || 'Placed', tracking_number: trackingDrafts[order.id] || '' })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Order update failed.');
+      setMessage('✅ Order status updated.');
+      await loadOrders();
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setLoading(false); }
+  }
 
   function update(e) {
     const { name, value, type, checked } = e.target;
