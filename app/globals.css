@@ -957,3 +957,19 @@ footer,
 .kids-footer .footer-logo .brand-wordmark-image{width:100%}
 .ll-home .ll-neon-wordmark,.ll-home .ll-footer-neon-wordmark,.ll-home .ll-footer-bottom-brand img{background:#fff}
 @media(max-width:640px){.kids-header .kids-logo{width:160px}.kids-footer .footer-logo{width:180px}}
+
+
+/* LOOPER LEAP wordmark is live text, never a raster image */
+.brand-wordmark{display:inline-flex;align-items:flex-start;justify-content:center;white-space:nowrap;max-width:100%;font-family:'Fredoka','Nunito',Arial,sans-serif;font-weight:700;line-height:.95;letter-spacing:-.055em;color:#F3EADB;text-shadow:-1.5px -1.5px 0 #2D493B,1.5px -1.5px 0 #2D493B,-1.5px 1.5px 0 #2D493B,1.5px 1.5px 0 #2D493B,0 2px 0 #2D493B}
+.brand-wordmark-main{display:inline-block;font-size:clamp(25px,3vw,42px)}
+.brand-wordmark-double-o{color:#FF7F50;text-shadow:-1px -1px 0 #2D493B,1px -1px 0 #2D493B,-1px 1px 0 #2D493B,1px 1px 0 #2D493B,0 2px 0 #2D493B}
+.brand-wordmark sup{font:700 9px/1 Arial,sans-serif;letter-spacing:0;margin:1px 0 0 3px;color:#2D493B;text-shadow:none}
+.ll-home .ll-wordmark{width:auto!important;min-width:0;max-width:100%;display:inline-flex;align-items:center;overflow:visible;padding:5px 7px}
+.ll-home .ll-wordmark .brand-wordmark-main{font-size:clamp(27px,3vw,40px)}
+.ll-home .ll-footer-wordmark,.ll-home .ll-footer-bottom-brand{width:auto!important;max-width:100%;display:inline-flex;align-items:center;overflow:visible;padding:5px 7px}
+.ll-home .ll-footer-wordmark .brand-wordmark-main{font-size:clamp(25px,2.5vw,36px)}
+.kids-header .kids-logo{width:auto!important;max-width:100%;display:inline-flex;align-items:center;overflow:visible;padding:5px 7px}
+.kids-header .kids-logo .brand-wordmark-main{font-size:clamp(27px,3vw,40px)}
+.footer-logo{width:auto!important;max-width:100%;display:flex;justify-content:center;overflow:visible;padding:5px 7px}
+.footer-logo .brand-wordmark-main{font-size:clamp(25px,2.5vw,36px)}
+@media(max-width:640px){.ll-home .ll-wordmark .brand-wordmark-main,.kids-header .kids-logo .brand-wordmark-main{font-size:clamp(22px,6vw,30px)}.ll-home .ll-footer-wordmark .brand-wordmark-main,.footer-logo .brand-wordmark-main{font-size:clamp(22px,5.5vw,29px)}}
