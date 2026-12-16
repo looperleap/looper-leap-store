@@ -14,7 +14,7 @@ export default function StoreHeader() {
   const [openMenu, setOpenMenu] = useState('');
   return (
     <>
-      <div className="ll-announcement"><span>WELCOME TO LOOPER LEAP</span><b>•</b><span>EVERYDAY COMFORT, THOUGHTFULLY MADE</span></div>
+      <div className="ll-announcement"><span>WELCOME TO OUR WORLD</span><b>•</b><span>EVERYDAY COMFORT, THOUGHTFULLY MADE</span></div>
       <header className="ll-header ll-retail-header">
         <button className="ll-mobile-menu" type="button" aria-label="Open categories" onClick={() => setOpenMenu(openMenu === 'mobile' ? '' : 'mobile')}>☰</button>
         <Link className="ll-wordmark" href="/"><img className="ll-neon-wordmark" src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" /></Link>
