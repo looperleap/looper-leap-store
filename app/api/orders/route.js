@@ -53,7 +53,7 @@ export async function POST(request) {
     const productIds = [...new Set(requested.map(item => item.id))];
     const { data: products, error: productError } = await supabaseAdmin
       .from('products')
-      .select('id,name,slug,sale_price,mrp,stock_qty,sizes,image_url,is_active')
+      .select('id,name,slug,sale_price,mrp,stock_qty,stock_by_size,sizes,image_url,is_active')
       .in('id', productIds)
       .eq('is_active', true);
     if (productError) throw productError;
@@ -83,15 +83,8 @@ export async function POST(request) {
         image_url: product.image_url || null
       });
     }
-    for (const [id, qty] of totalByProduct) {
-      const product = byId.get(id);
-      if (qty > Number(product.stock_qty || 0)) {
-        return NextResponse.json({ error: product.name + ' does not have enough stock. Please update your bag.' }, { status: 409 });
-      }
-    }
-
     const totalAmount = normalizedItems.reduce((sum, item) => sum + item.sale_price * item.quantity, 0);
-    const order = {
+    const orderPayload = {
       user_id: user.id,
       customer_name: customerName,
       email: user.email || '',
@@ -105,8 +98,16 @@ export async function POST(request) {
       payment_method: 'COD',
       status: 'Placed'
     };
-    const { data, error } = await supabaseAdmin.from('orders').insert(order).select().single();
-    if (error) throw error;
+
+    // The database function locks product rows, checks the selected size stock,
+    // decrements stock and inserts the order in one transaction.
+    const { data, error } = await supabaseAdmin.rpc('place_order_with_stock', {
+      p_order: orderPayload
+    });
+    if (error) {
+      const conflict = /only .* left|only .* items left|unavailable|no longer available/i.test(error.message || '');
+      return NextResponse.json({ error: error.message || 'Order failed' }, { status: conflict ? 409 : 500 });
+    }
     return NextResponse.json({ order: data }, { status: 201 });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Order failed' }, { status: 500 });
