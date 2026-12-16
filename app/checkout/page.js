@@ -23,8 +23,16 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [accessToken, setAccessToken] = useState('');
+  const [country, setCountry] = useState('IN');
 
   useEffect(() => {
+    const countryMatch = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
+    if (countryMatch && ['IN', 'AE', 'SA'].includes(decodeURIComponent(countryMatch[1]))) setCountry(decodeURIComponent(countryMatch[1]));
+    const syncCountry = () => {
+      const current = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
+      setCountry(current && ['IN', 'AE', 'SA'].includes(decodeURIComponent(current[1])) ? decodeURIComponent(current[1]) : 'IN');
+    };
+    window.addEventListener('ll-country-change', syncCountry);
     let active = true;
     try {
       const supabase = getSupabaseBrowserClient();
@@ -42,7 +50,7 @@ export default function Checkout() {
     } catch {
       setItems([]);
     }
-    return () => { active = false; };
+    return () => { active = false; window.removeEventListener('ll-country-change', syncCountry); };
   }, []);
 
   const total = items.reduce(
@@ -61,6 +69,10 @@ export default function Checkout() {
   async function placeOrder(e) {
     e.preventDefault();
     setMessage('');
+    if (country !== 'IN') {
+      setMessage('International checkout is not available yet. Please switch to India or contact LOOPER LEAP.');
+      return;
+    }
 
     if (!items.length) {
       setMessage('Your shopping bag is empty.');
@@ -244,6 +256,7 @@ export default function Checkout() {
               />
 
               <h3>💵 Payment Method</h3>
+              {country !== 'IN' && <p role="status" style={{ color: '#8a5a00', fontWeight: 700 }}>International checkout is not available yet. Please switch the country to India to continue.</p>}
 
               <div style={{
                 padding: 15,
@@ -258,7 +271,7 @@ export default function Checkout() {
               <button
                 type="submit"
                 className="kids-button"
-                disabled={loading}
+                disabled={loading || country !== 'IN'}
                 style={{
                   width: '100%',
                   border: 0,

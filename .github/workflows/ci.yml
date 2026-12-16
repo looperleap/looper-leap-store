@@ -7,7 +7,6 @@ on:
       - security/zero-cost-hardening
   push:
     branches:
-      - security/zero-cost-hardening
       - feature/global-storefront-phase1
 
 jobs:

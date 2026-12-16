@@ -2,38 +2,88 @@ import Link from 'next/link';
 import { getProducts } from '@/lib/data';
 import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
+import ProductCard from '@/components/ProductCard';
 
 export const dynamic = 'force-dynamic';
 
 const departments = [
-  { name: 'Baby', href: '/shop?category=Baby', note: 'SOFTNESS FOR LITTLE ONES', tone: 'baby' },
-  { name: 'Boys', href: '/shop?category=Boys', note: 'EVERYDAY STYLE, MADE TO MOVE', tone: 'boys' },
-  { name: 'Girls', href: '/shop?category=Girls', note: 'PLAYFUL EVERYDAY FAVOURITES', tone: 'girls' },
-  { name: 'Maternity', href: '/shop?category=Maternity', note: 'COMFORT FOR EVERY MOMENT', tone: 'maternity' },
+  { name: 'Baby', href: '/shop?category=Baby', note: 'SOFTNESS FOR LITTLE ONES', image: 'baby' },
+  { name: 'Boys', href: '/shop?category=Boys', note: 'EVERYDAY STYLE, MADE TO MOVE', image: 'boys' },
+  { name: 'Girls', href: '/shop?category=Girls', note: 'PLAYFUL EVERYDAY FAVOURITES', image: 'girls' },
+  { name: 'Nightwear', href: '/shop?style=Nightwear', note: 'COMFORT FROM DAY TO DREAMS', image: 'nightwear', terms: ['nightwear', 'night suit', 'sleepwear', 'pyjama', 'pajama'] }
 ];
+
+function productText(product) {
+  return [product.name, product.description, product.material, product.fabric, product.product_type, product.type, product.category,
+    Array.isArray(product.tags) ? product.tags.join(' ') : product.tags].filter(Boolean).join(' ').toLowerCase();
+}
 
 export default async function Home() {
   const products = await getProducts();
+  const featured = products.filter((item) => item.is_featured);
+  const highlights = (featured.length ? featured : products).slice(0, 4);
+  const heroProduct = highlights[0];
+  const heroImage = heroProduct?.image_urls?.[0] || heroProduct?.image_url;
+
   return (
-    <main className="ll-home ll-department-home">
+    <main className="ll-home ll-storefront ll-global-home">
       <StoreHeader />
-      <section className="ll-entry-grid" aria-label="Shop LOOPER LEAP collections">
-        {departments.map((department, index) => {
-          const product = products.find((item) => item.category === department.name && item.is_featured && (item.image_urls?.length || item.image_url));
-          const image = product?.image_urls?.[0] || product?.image_url;
-          return (
-            <Link href={department.href} className="ll-entry-card" key={department.name}>
-              <div className="ll-entry-photo">
-                {image ? <img src={image} alt={department.name + ' clothing collection'} /> : <div className={'ll-entry-placeholder ll-entry-' + department.tone}><span>0{index + 1}</span><strong>{department.name}</strong><small>LOOPER LEAP COLLECTION</small></div>}
-                <div className="ll-entry-shade" />
-                <div className="ll-entry-caption"><small>SHOP</small><h1>{department.name.toUpperCase()}</h1></div>
-                <span className="ll-entry-arrow" aria-hidden="true">↗</span>
-              </div>
-              <div className="ll-entry-meta"><span>{department.note}</span><b>EXPLORE COLLECTION ↗</b></div>
-            </Link>
-          );
-        })}
+      <section className="ll-global-hero">
+        <div className="ll-global-hero-copy">
+          <p className="ll-eyebrow">THE LITTLE EVERYDAY EDIT</p>
+          <h1>Little comfort.<br /><em>Big personality.</em></h1>
+          <p>Thoughtfully made everyday clothing for little ones. Discover soft essentials, playful sets and considered details from LOOPER LEAP.</p>
+          <Link href="/shop" className="ll-global-hero-cta">EXPLORE THE COLLECTION <span>↗</span></Link>
+          <div className="ll-global-hero-note"><span>THE LEADER OF ELITE</span><i /> EVERYDAY COMFORT, THOUGHTFULLY MADE</div>
+        </div>
+        <div className="ll-global-hero-art">
+          <div className="ll-global-hero-frame">
+            {heroImage ? <img src={heroImage} alt={heroProduct.name + ' by LOOPER LEAP'} /> : <span className="ll-global-hero-mark">LL</span>}
+            <span className="ll-global-hero-caption">MADE FOR<br />LITTLE LEAPS</span>
+          </div>
+        </div>
       </section>
+
+      <section className="ll-global-categories">
+        <div className="ll-global-section-heading">
+          <div><p className="ll-eyebrow">FIND THEIR FAVOURITES</p><h2>Shop by collection</h2></div>
+          <Link href="/shop">VIEW ALL ↗</Link>
+        </div>
+        <div className="ll-global-category-grid">
+          {departments.map((department, index) => {
+            const product = products.find((item) => {
+              const matchesDepartment = department.name === 'Nightwear'
+                ? department.terms.some(term => productText(item).includes(term))
+                : item.category === department.name;
+              return matchesDepartment && (item.image_urls?.length || item.image_url);
+            });
+            const image = product?.image_urls?.[0] || product?.image_url;
+            return <Link href={department.href} className="ll-global-category-card" key={department.name}>
+              <div className={'ll-global-category-image ll-global-' + department.image}>
+                {image ? <img src={image} alt={department.name + ' clothing collection'} loading="lazy" /> : <span>0{index + 1}</span>}
+                <b>↗</b>
+              </div>
+              <div className="ll-global-category-meta"><strong>{department.name}</strong><span>{department.note}</span></div>
+            </Link>;
+          })}
+        </div>
+      </section>
+
+      {highlights.length > 0 && <section className="ll-global-featured">
+        <div className="ll-global-section-heading">
+          <div><p className="ll-eyebrow">A LITTLE SOMETHING SPECIAL</p><h2>Featured favourites</h2></div>
+          <Link href="/shop?collection=trending">SHOP ALL ↗</Link>
+        </div>
+        <div className="ll-product-grid">{highlights.map(product => <ProductCard key={product.id || product.slug} product={product} />)}</div>
+      </section>}
+
+      <section className="ll-global-promise">
+        <p className="ll-eyebrow">THE LOOPER LEAP PROMISE</p>
+        <h2>Comfort in every little detail.</h2>
+        <p>Thoughtful fabric choices, easy-to-wear silhouettes and everyday styles made for growing little personalities.</p>
+        <Link href="/shop" className="ll-global-hero-cta">DISCOVER LOOPER LEAP <span>↗</span></Link>
+      </section>
+
       <footer className="ll-directory-footer">
         <div className="ll-footer-top">
           <div className="ll-footer-signup"><span className="ll-footer-kicker">THE LOOPER LEAP LETTER</span><h2>Little updates.<br/><em>Lovely everyday style.</em></h2><p>Discover new collections, product stories and updates from LOOPER LEAP.</p><Link href="/shop" className="ll-footer-cta">EXPLORE THE COLLECTIONS ↗</Link></div>
