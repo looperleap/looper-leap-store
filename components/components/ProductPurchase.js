@@ -10,15 +10,17 @@ export default function ProductPurchase({ product }) {
   const [added, setAdded] = useState(false);
 
   const sizes = Array.isArray(product.sizes) ? product.sizes : [];
+  const stockBySize = product.stock_by_size && typeof product.stock_by_size === 'object' ? product.stock_by_size : null;
   const stock = Number(product.stock_qty || 0);
+  const selectedStock = stockBySize && selectedSize ? Number(stockBySize[selectedSize] || 0) : stock;
 
   function addToCart() {
     setMessage('');
     setAdded(false);
-    if (stock <= 0) { setMessage('Sorry, this product is out of stock.'); return; }
+    if (selectedStock <= 0) { setMessage('Sorry, this size is out of stock.'); return; }
     if (sizes.length > 0 && !selectedSize) { setMessage('Please select a size.'); return; }
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > stock) {
-      setMessage(`Only ${stock} items are available.`); return;
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > selectedStock) {
+      setMessage(`Only ${selectedStock} items are available in this size.`); return;
     }
 
     let cart = [];
@@ -36,7 +38,7 @@ export default function ProductPurchase({ product }) {
     const existingIndex = cart.findIndex(p => p.id === item.id && p.size === item.size);
     if (existingIndex >= 0) {
       const newQuantity = Number(cart[existingIndex].quantity || 0) + quantity;
-      if (newQuantity > stock) { setMessage(`Only ${stock} items are available in this size.`); return; }
+      if (newQuantity > selectedStock) { setMessage(`Only ${selectedStock} items are available in this size.`); return; }
       cart[existingIndex] = { ...cart[existingIndex], quantity: newQuantity };
     } else cart.push(item);
 
@@ -59,20 +61,20 @@ export default function ProductPurchase({ product }) {
                   border: selectedSize === size ? '2px solid #08B8E8' : '1px solid #ccc',
                   background: selectedSize === size ? '#e8f9fe' : '#fff',
                   color: '#202522', fontWeight: 700, cursor: 'pointer'
-                }}>{size}</button>
+                }}>{size}{stockBySize ? ` · ${Number(stockBySize[size] || 0) > 0 ? `${stockBySize[size]} left` : 'Out of stock'}` : ''}</button>
             ))}
           </div>
         </div>
       )}
       <div style={{ marginBottom: 18 }}>
         <label htmlFor="product-quantity"><strong>Quantity: </strong></label>
-        <input id="product-quantity" type="number" min="1" max={stock} value={quantity}
+        <input id="product-quantity" type="number" min="1" max={selectedStock} value={quantity}
           onChange={e => { setQuantity(Number(e.target.value)); setAdded(false); }}
           style={{ width: 78, padding: 9, marginLeft: 8, borderRadius: 3, border: '1px solid #ccc' }} />
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button type="button" onClick={addToCart} disabled={stock <= 0} className="kids-button"
-          style={{ border: 0, cursor: stock > 0 ? 'pointer' : 'not-allowed', opacity: stock > 0 ? 1 : .5 }}>
+        <button type="button" onClick={addToCart} disabled={stock <= 0 || (stockBySize && selectedSize && selectedStock <= 0)} className="kids-button"
+          style={{ border: 0, cursor: stock > 0 && (!stockBySize || !selectedSize || selectedStock > 0) ? 'pointer' : 'not-allowed', opacity: stock > 0 && (!stockBySize || !selectedSize || selectedStock > 0) ? 1 : .5 }}>
           Add to Cart
         </button>
         {added && <Link href="/cart" className="kids-button">View Bag / Checkout →</Link>}
