@@ -3,39 +3,59 @@ import { supabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
 
+function authorized(request) {
+  const password = request.headers.get('x-admin-password');
+  return Boolean(process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD);
+}
+
+export async function GET(request) {
+  if (!authorized(request)) {
+    return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
+  }
+  if (!supabaseAdmin) {
+    return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
+  }
+  const { data, error } = await supabaseAdmin
+    .from('products')
+    .select('id,name,slug,category,mrp,sale_price,stock_qty,sizes,image_url,is_active,is_featured,created_at')
+    .order('created_at', { ascending: false });
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  return NextResponse.json({ products: data || [] });
+}
+
 export async function POST(request) {
+  if (!authorized(request)) {
+    return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
+  }
+  if (!supabaseAdmin) {
+    return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
+  }
   try {
-    const password = request.headers.get('x-admin-password');
-
-    if (!process.env.ADMIN_PASSWORD ||
-        password !== process.env.ADMIN_PASSWORD) {
-      return NextResponse.json(
-        { error: 'Unauthorized access' },
-        { status: 401 }
-      );
-    }
-
-    if (!supabaseAdmin) {
-      return NextResponse.json(
-        { error: 'Database is not configured' },
-        { status: 500 }
-      );
-    }
-
     const body = await request.json();
+    if (!body.name?.trim() || !body.slug?.trim()) {
+      return NextResponse.json({ error: 'Product name and slug are required.' }, { status: 400 });
+    }
+    const mrp = Number(body.mrp);
+    const salePrice = Number(body.sale_price);
+    const stockQty = Number(body.stock_qty);
+    if (![mrp, salePrice, stockQty].every(Number.isFinite) || mrp < 0 || salePrice < 0 || stockQty < 0) {
+      return NextResponse.json({ error: 'Enter valid non-negative prices and stock quantity.' }, { status: 400 });
+    }
 
     const product = {
-      name: body.name,
-      slug: body.slug,
+      name: body.name.trim(),
+      slug: body.slug.trim(),
       category: body.category || 'Baby',
       description: body.description || '',
-      mrp: Number(body.mrp),
-      sale_price: Number(body.sale_price),
-      stock_qty: Number(body.stock_qty),
-      sizes: body.sizes || [],
+      mrp,
+      sale_price: salePrice,
+      stock_qty: Math.floor(stockQty),
+      sizes: Array.isArray(body.sizes) ? body.sizes : [],
       image_url: body.image_url || null,
       is_featured: Boolean(body.is_featured),
-      is_active: true
+      is_active: body.is_active !== false
     };
 
     const { data, error } = await supabaseAdmin
@@ -45,16 +65,8 @@ export async function POST(request) {
       .single();
 
     if (error) throw error;
-
-    return NextResponse.json({
-      success: true,
-      product: data
-    });
-
+    return NextResponse.json({ success: true, product: data });
   } catch (error) {
-    return NextResponse.json(
-      { error: error.message || 'Product save failed' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: error.message || 'Product save failed' }, { status: 500 });
   }
 }
