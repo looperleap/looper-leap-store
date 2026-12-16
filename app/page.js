@@ -31,10 +31,8 @@ export default async function Home() {
           <div className="ll-trust"><span>♡ COMFORT FIRST</span><span>✦ MADE FOR EVERYDAY</span></div>
         </div>
         <div className="ll-hero-visual">
-          <div className="ll-photo-frame">{heroImage ? <img src={heroImage} alt={heroProduct?.name || 'LOOPER LEAP collection'} /> : <div className="ll-photo-placeholder"><span>LOOPER LEAP</span><b>THE EVERYDAY EDIT</b><small>YOUR PRODUCT PHOTOS WILL APPEAR HERE</small></div>}</div>
-          <div className="ll-orbit ll-orbit-one" /><div className="ll-orbit ll-orbit-two" />
-          <div className="ll-gold-seal"><small>THE</small><strong>LOOPER<br/>LEAP</strong><small>EVERYDAY EDIT</small><span>✦</span></div>
-          <div className="ll-image-caption">LITTLE STYLE. <b>BIG SMILE.</b></div>
+          <div className="ll-photo-frame">{heroImage ? <img src={heroImage} alt={heroProduct?.name || 'LOOPER LEAP collection'} /> : <div className="ll-photo-placeholder" aria-label="LOOPER LEAP collection image will appear when products are uploaded"><span>LOOPER LEAP</span></div>}</div>
+
         </div>
         <div className="ll-hero-index">01 / THE EVERYDAY EDIT</div>
       </section>
@@ -54,7 +52,7 @@ export default async function Home() {
 
       <section className="ll-promise"><div className="ll-promise-mark">LL</div><div><span className="ll-overline">THE LOOPER LEAP PROMISE</span><h2>MADE FOR PLAY.<br/><em>BUILT FOR COMFORT.</em></h2></div><p>EVERYDAY CLOTHING FOR BABY, BOYS, GIRLS AND MATERNITY.</p><Link href="/shop" className="ll-primary">SHOP LOOPER LEAP ↗</Link></section>
       <footer className="ll-footer">
-        <div className="ll-footer-brand"><Link className="ll-wordmark" href="/">LOOPER <span>LEAP</span><i>®</i></Link><p>LITTLE STYLE. BIG SMILE.</p><small>THE LEADER OF ELITE.</small></div>
+        <div className="ll-footer-brand"><Link className="ll-wordmark" href="/">LOOPER <span>LEAP</span></Link><p>LITTLE STYLE. BIG SMILE.</p><small>THE LEADER OF ELITE.</small></div>
         <div className="ll-footer-column"><h3>SHOP</h3>{departments.map(d=><Link key={d.name} href={d.href}>{d.name.toUpperCase()}</Link>)}<Link href="/shop">SHOP ALL</Link></div>
         <div className="ll-footer-column"><h3>HELP & SUPPORT</h3><Link href="/contact">CUSTOMER SUPPORT</Link><Link href="/policies/returns">RETURNS & EXCHANGES</Link><Link href="/policies/returns">SHIPPING & DELIVERY</Link><Link href="/contact">CONTACT US</Link></div>
         <div className="ll-footer-column"><h3>MY ACCOUNT</h3><Link href="/account">ACCOUNT LOGIN</Link><Link href="/account">MY ORDERS</Link><Link href="/cart">SHOPPING BAG</Link></div>
