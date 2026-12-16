@@ -29,7 +29,13 @@ const styleTerms = {
   'Knit Pants': ['pant', 'pants', 'trouser', 'jogger'],
   'Knit Shorts': ['short'],
   'Knit Nightwear': ['nightwear', 'night suit', 'sleepwear', 'pyjama', 'pajama'],
-  'Knit Co-ord Sets': ['co-ord', 'coord', 'co ord', 'set', 'combo']
+  'Knit Co-ord Sets': ['co-ord', 'coord', 'co ord', 'set', 'combo'],
+  'Tops': ['top', 'tops'], 'T-Shirts': ['t-shirt', 'tshirt', 'tee'],
+  'Bottoms': ['pant', 'pants', 'trouser', 'jogger', 'legging', 'short'],
+  'Sets': ['set', 'combo', 'co-ord', 'coord'], 'Dresses': ['dress'],
+  'Rompers': ['romper', 'onesie'], 'Bodysuits': ['bodysuit', 'body suit'],
+  'Shirts': ['shirt'], 'Shorts': ['short'], 'Leggings': ['legging'],
+  'Co-ord Sets': ['co-ord', 'coord', 'co ord', 'set'], 'Nightwear': ['nightwear', 'night suit', 'sleepwear', 'pyjama', 'pajama']
 };
 
 function productSearchText(product) {
@@ -65,11 +71,23 @@ export default async function Shop({ searchParams }) {
   const products = await getProducts();
   const category = searchParams?.category || 'All';
   const search = (searchParams?.search || '').trim().toLowerCase();
+  const style = (searchParams?.style || '').trim();
+  const sort = searchParams?.sort || 'newest';
+  const collection = searchParams?.collection || '';
+  const saleOnly = searchParams?.sale === 'true';
 
   const filteredProducts = products.filter((product) => {
     const matchesSelectedCategory = matchesCategory(product, category);
     const matchesSearch = !search || productSearchText(product).includes(search);
-    return matchesSelectedCategory && matchesSearch;
+    const terms = styleTerms[style];
+    const matchesStyle = !style || (!!terms && terms.some(term => productSearchText(product).includes(term)));
+    const matchesCollection = collection !== 'trending' || product.is_featured;
+    const matchesSale = !saleOnly || Number(product.mrp || 0) > Number(product.sale_price || 0);
+    return matchesSelectedCategory && matchesSearch && matchesStyle && matchesCollection && matchesSale;
+  }).sort((a,b) => {
+    if (sort === 'price-low-high') return Number(a.sale_price || a.mrp || 0) - Number(b.sale_price || b.mrp || 0);
+    if (sort === 'price-high-low') return Number(b.sale_price || b.mrp || 0) - Number(a.sale_price || a.mrp || 0);
+    return new Date(b.created_at || 0) - new Date(a.created_at || 0);
   });
 
   const filterLink = (item) => {
@@ -188,7 +206,7 @@ export default async function Shop({ searchParams }) {
           <h2 style={{fontSize:24, margin:0}}>
             {category === 'All' ? 'ALL KNITWEAR' : category.toUpperCase()}
           </h2>
-          <span className="muted">{filteredProducts.length} product(s)</span>
+          <span className="muted">{filteredProducts.length} PRODUCT(S) {style ? '· '+style.toUpperCase() : ''} {saleOnly ? '· SALE' : ''}</span>
         </div>
 
         <div className="kids-product-grid">
