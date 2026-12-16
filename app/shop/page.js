@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getProducts } from '@/lib/data';
 import ProductCard from '@/components/ProductCard';
+import StoreHeader from '@/components/StoreHeader';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,24 +82,7 @@ export default async function Shop({ searchParams }) {
 
   return (
     <main className="kids-store">
-      <div className="kids-announcement">
-        🧶 LOOPER LEAP — LITTLE KNITS. BIG SMILES! 💛
-      </div>
-
-      <header className="kids-header">
-        <Link href="/" className="kids-logo">
-          🐰 <span className="logo-blue">LOOPER</span>{' '}
-          <span className="logo-yellow">LEAP</span>
-        </Link>
-        <nav className="kids-nav">
-          <Link href="/">Home</Link>
-          <Link href="/shop">Shop All</Link>
-          <Link href="/cart">Cart 🛍️</Link>
-        </nav>
-        <div className="kids-actions">
-          <Link href="/account">👤 Account</Link>
-        </div>
-      </header>
+      <StoreHeader />
 
       <section style={{
         textAlign: 'center',
