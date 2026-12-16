@@ -3,77 +3,36 @@ import { notFound } from 'next/navigation';
 import { getProduct } from '@/lib/data';
 import ProductGallery from '@/components/ProductGallery';
 import ProductPurchase from '@/components/components/ProductPurchase';
+import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ProductPage({ params }) {
-  const { slug } = params;
-  const product = await getProduct(slug);
+  const product = await getProduct(params.slug);
   if (!product) notFound();
-
   const price = Number(product.sale_price || product.mrp || 0);
   const mrp = Number(product.mrp || price);
   const discount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
   return (
-    <main className="kids-store">
-      <div className="kids-announcement">LITTLE STYLE. BIG SMILE.</div>
-      <header className="kids-header">
-        <Link href="/" className="kids-logo"><BrandWordmark /></Link>
-        <nav className="kids-nav">
-          <Link href="/">Home</Link>
-          <Link href="/shop">Shop</Link>
-          <Link href="/cart">Cart 🛍️</Link>
-        </nav>
-      </header>
-
-      <section className="section">
-        <p className="muted">
-          <Link href="/">Home</Link> / <Link href="/shop">Shop</Link> / {product.name}
-        </p>
-        <div style={{
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))',
-          gap: 35, alignItems: 'start', marginTop: 25
-        }}>
-          <ProductGallery product={product} />
-          <div>
-            <span style={{ color: '#08a4cf', fontWeight: 800, letterSpacing: '.08em' }}>
-              {product.category || 'Kids Collection'}
-            </span>
-            <h1 style={{ fontSize: 'clamp(28px,5vw,42px)', color: '#202522', margin: '15px 0' }}>
-              {product.name}
-            </h1>
-            <p>{product.description || 'Cute style and everyday comfort for little adventures.'}</p>
-            <div style={{ margin: '22px 0' }}>
-              <strong style={{ fontSize: 30, color: '#202522' }}>₹{price.toLocaleString('en-IN')}</strong>
-              {mrp > price && <span style={{ marginLeft: 12, textDecoration: 'line-through', color: '#888' }}>₹{mrp.toLocaleString('en-IN')}</span>}
-              {discount > 0 && <span style={{ marginLeft: 10, color: '#087f9f', fontWeight: 800 }}>{discount}% OFF</span>}
-            </div>
-            <p style={{ color: product.stock_qty > 0 ? '#16834c' : '#b42318', fontWeight: 700 }}>
-              {product.stock_qty > 0 ? `In Stock · ${product.stock_qty} available` : 'Currently Out of Stock'}
-            </p>
-
-            <ProductPurchase product={product} />
-
-            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 22 }}>
-              <Link href="/cart" className="kids-button">View Cart 🛍️</Link>
-              <Link href="/shop" className="kids-button">
-                Continue Shopping
-              </Link>
-            </div>
-            <p style={{ color: '#68716b', fontSize: 12, marginTop: 12 }}>
-              Select a size and quantity, then Add to Cart. Review your selected products in the shopping bag before checkout.
-            </p>
-          </div>
+    <main className="ll-storefront ll-product-page">
+      <StoreHeader />
+      <div className="ll-product-breadcrumb"><Link href="/">HOME</Link><span>/</span><Link href="/shop">SHOP</Link><span>/</span><span>{product.name}</span></div>
+      <section className="ll-product-detail">
+        <div className="ll-product-gallery-wrap"><ProductGallery product={product} /></div>
+        <div className="ll-product-information">
+          <p className="ll-eyebrow">{product.category || 'LOOPER LEAP COLLECTION'}</p>
+          <h1>{product.name}</h1>
+          <p className="ll-product-description">{product.description || 'Everyday comfort, thoughtfully made.'}</p>
+          <div className="ll-product-detail-price"><strong>₹{price.toLocaleString('en-IN')}</strong>{mrp > price && <del>₹{mrp.toLocaleString('en-IN')}</del>}{discount > 0 && <span>{discount}% OFF</span>}</div>
+          <p className={product.stock_qty > 0 ? 'll-stock-available' : 'll-stock-unavailable'}>{product.stock_qty > 0 ? 'IN STOCK · ' + product.stock_qty + ' AVAILABLE' : 'CURRENTLY OUT OF STOCK'}</p>
+          <ProductPurchase product={product} />
+          <div className="ll-product-secondary-actions"><Link href="/cart">VIEW SHOPPING BAG ↗</Link><Link href="/shop">CONTINUE SHOPPING</Link></div>
+          <p className="ll-product-note">Choose your size and quantity before adding this item to your shopping bag.</p>
         </div>
       </section>
-
-      <footer className="kids-footer">
-        <div className="footer-logo"><BrandWordmark /></div>
-        <p>Little Style. Big Smile.</p>
-        <small>© {new Date().getFullYear()}. All Rights Reserved.</small>
-      </footer>
+      <footer className="ll-store-footer"><Link href="/" className="ll-store-footer-logo"><BrandWordmark /></Link><p>THE LEADER OF ELITE.</p><div><Link href="/shop">SHOP</Link><Link href="/account">ACCOUNT</Link><Link href="/cart">SHOPPING BAG</Link></div><small>© {new Date().getFullYear()} LOOPER LEAP. ALL RIGHTS RESERVED.</small></footer>
     </main>
   );
 }
