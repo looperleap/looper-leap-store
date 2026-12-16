@@ -99,150 +99,89 @@ export default async function Shop({ searchParams }) {
     return query ? `/shop?${query}` : '/shop';
   };
 
+  const title = category === 'All' ? 'The Collection' : category + ' Collection';
+  const activeFilters = [style, saleOnly ? 'Sale' : '', collection === 'trending' ? 'Featured' : ''].filter(Boolean);
+
   return (
-    <main className="kids-store">
+    <main className="ll-storefront ll-collection-page">
       <StoreHeader />
-
-      <section style={{
-        textAlign: 'center',
-        padding: '65px 20px',
-        background: 'linear-gradient(120deg,#dff4ff,#fff0e9,#fff5c9)'
-      }}>
-        <span style={{fontWeight: 900, color: '#e99b36'}}>
-          🧶 THE LITTLE KNITWEAR WORLD
-        </span>
-        <h1 style={{
-          fontSize: 'clamp(35px,5vw,55px)',
-          color: '#48a8ef',
-          fontWeight: 1000,
-          margin: '15px 0'
-        }}>
-          SHOP LITTLE KNITS 💛
-        </h1>
-        <p>SOFT, COLOURFUL KNITWEAR FOR BABY, BOYS, GIRLS AND MATERNITY.</p>
+      <section className="ll-collection-hero">
+        <div className="ll-collection-hero-inner">
+          <p className="ll-eyebrow">THE LOOPER LEAP COLLECTION</p>
+          <h1>{title}</h1>
+          <p>Everyday comfort, thoughtfully made.</p>
+          <span className="ll-collection-rule" />
+        </div>
       </section>
 
-      <section className="section">
-        <div style={{textAlign:'center', marginBottom:30}}>
-          <h2>FIND THEIR FAVOURITE KNITS! 🧶</h2>
-          <p className="muted">KNITWEAR ONLY. MADE FOR LITTLE LEAPS.</p>
-        </div>
-
-        <form action="/shop" method="GET" style={{
-          maxWidth:480,
-          margin:'0 auto 30px',
-          display:'flex',
-          gap:10
-        }}>
-          {category !== 'All' && <input type="hidden" name="category" value={category} />}
-          <input
-            type="search"
-            name="search"
-            placeholder="🔍 SEARCH KNITWEAR..."
-            defaultValue={search}
-            style={{
-              flex:1,
-              minWidth:0,
-              padding:14,
-              borderRadius:25,
-              border:'2px solid #dff3ff'
-            }}
-          />
-          <button className="kids-button" type="submit">Search</button>
-        </form>
-
-        <div style={{marginBottom:28}}>
-          <h3 style={{textAlign:'center'}}>SHOP BY DEPARTMENT</h3>
-          <div style={{
-            display:'flex',
-            justifyContent:'center',
-            gap:12,
-            flexWrap:'wrap',
-            marginTop:15
-          }}>
-            {departments.map((item) => (
-              <Link key={item} href={filterLink(item)} style={{
-                background: category === item ? '#ffca35' : '#dff3ff',
-                padding:'12px 22px',
-                borderRadius:30,
-                fontWeight:900
-              }}>
-                {item === 'All' ? '🌈 All' : item}
-              </Link>
-            ))}
-          </div>
-        </div>
-
-        <div style={{marginBottom:35}}>
-          <h3 style={{textAlign:'center'}}>SHOP BY KNIT STYLE</h3>
-          <div style={{
-            display:'flex',
-            justifyContent:'center',
-            gap:10,
-            flexWrap:'wrap',
-            marginTop:15
-          }}>
-            {knitStyles.map((item) => (
-              <Link key={item} href={filterLink(item)} style={{
-                background: category === item ? '#ffca35' : '#fff0e9',
-                padding:'10px 16px',
-                borderRadius:25,
-                fontWeight:800,
-                fontSize:13
-              }}>
-                {item}
-              </Link>
-            ))}
-          </div>
-        </div>
-
-        <div style={{
-          display:'flex',
-          justifyContent:'space-between',
-          alignItems:'center',
-          gap:12,
-          flexWrap:'wrap',
-          marginBottom:20
-        }}>
-          <h2 style={{fontSize:24, margin:0}}>
-            {category === 'All' ? 'ALL KNITWEAR' : category.toUpperCase()}
-          </h2>
-          <span className="muted">{filteredProducts.length} PRODUCT(S) {style ? '· '+style.toUpperCase() : ''} {saleOnly ? '· SALE' : ''}</span>
-        </div>
-
-        <div className="kids-product-grid">
-          {filteredProducts.length > 0 ? (
-            filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))
-          ) : (
-            <div style={{
-              gridColumn:'1/-1',
-              textAlign:'center',
-              padding:50,
-              background:'#fff0e9',
-              borderRadius:25
+      <section className="ll-collection-content">
+        <div className="ll-collection-toolbar">
+          <form action="/shop" method="GET" className="ll-search-form">
+            {category !== 'All' && <input type="hidden" name="category" value={category} />}
+            {style && <input type="hidden" name="style" value={style} />}
+            {collection && <input type="hidden" name="collection" value={collection} />}
+            {saleOnly && <input type="hidden" name="sale" value="true" />}
+            <input type="search" name="search" placeholder="Search the collection" defaultValue={search} aria-label="Search products" />
+            <button type="submit" aria-label="Search">SEARCH ↗</button>
+          </form>
+          <label className="ll-sort-control">
+            <span>SORT BY</span>
+            <select name="sort" defaultValue={sort} onChange={(event) => {
+              const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+              params.set('sort', event.target.value);
+              window.location.href = '/shop?' + params.toString();
             }}>
-              <div style={{fontSize:65}}>🐰</div>
-              <h2>NO KNITWEAR FOUND!</h2>
-              <p>TRY ANOTHER KNITWEAR CATEGORY OR SEARCH.</p>
-              <Link href="/shop" className="kids-button">View All Products</Link>
-            </div>
-          )}
+              <option value="newest">Newest</option>
+              <option value="price-low-high">Price: Low to High</option>
+              <option value="price-high-low">Price: High to Low</option>
+            </select>
+          </label>
         </div>
+
+        <div className="ll-department-tabs" aria-label="Shop by department">
+          {departments.map((item) => (
+            <Link key={item} href={filterLink(item)} className={category === item ? 'is-active' : ''}>
+              {item === 'All' ? 'ALL' : item.toUpperCase()}
+            </Link>
+          ))}
+        </div>
+
+        <div className="ll-collection-heading">
+          <div>
+            <p className="ll-eyebrow">CURATED FOR EVERYDAY</p>
+            <h2>{category === 'All' ? 'Shop All' : category}</h2>
+            {activeFilters.length > 0 && <p className="ll-active-filters">{activeFilters.join(' · ')}</p>}
+          </div>
+          <span>{filteredProducts.length} {filteredProducts.length === 1 ? 'PRODUCT' : 'PRODUCTS'}</span>
+        </div>
+
+        <div className="ll-style-filters">
+          {knitStyles.map((item) => (
+            <Link key={item} href={filterLink(item)} className={style === item || category === item ? 'is-active' : ''}>
+              {item.replace(/^Knit /, '')}
+            </Link>
+          ))}
+        </div>
+
+        {filteredProducts.length > 0 ? (
+          <div className="ll-product-grid">
+            {filteredProducts.map((product) => <ProductCard key={product.id} product={product} />)}
+          </div>
+        ) : (
+          <div className="ll-empty-state">
+            <p className="ll-eyebrow">NO MATCHING PRODUCTS</p>
+            <h2>Nothing here just yet.</h2>
+            <p>Try another category or clear your search to explore the full collection.</p>
+            <Link href="/shop" className="ll-matte-button">VIEW ALL PRODUCTS ↗</Link>
+          </div>
+        )}
       </section>
 
-      <footer className="kids-footer">
-        <div className="footer-logo">
-          <BrandWordmark />
-        </div>
-        <p>Little Style. Big Smile.</p>
-        <div className="footer-links">
-          <Link href="/">Home</Link>
-          <Link href="/shop">Shop</Link>
-          <Link href="/cart">Cart</Link>
-        </div>
-        <small>© {new Date().getFullYear()}. All Rights Reserved.</small>
+      <footer className="ll-store-footer">
+        <Link href="/" className="ll-store-footer-logo"><BrandWordmark /></Link>
+        <p>THE LEADER OF ELITE.</p>
+        <div><Link href="/shop">SHOP</Link><Link href="/account">ACCOUNT</Link><Link href="/cart">SHOPPING BAG</Link><Link href="/policies/returns">POLICIES</Link></div>
+        <small>© {new Date().getFullYear()} LOOPER LEAP. ALL RIGHTS RESERVED.</small>
       </footer>
     </main>
   );
