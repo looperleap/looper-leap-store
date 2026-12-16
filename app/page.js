@@ -44,7 +44,7 @@ export default async function Home() {
           <div><h3>ABOUT LOOPER LEAP</h3><Link href="/contact">Our story & contact</Link><Link href="/contact">Get in touch</Link></div>
           <div><h3>HELP</h3><Link href="/contact">Contact us</Link><Link href="/policies/returns">Shipping information</Link><Link href="/policies/returns">Returns & exchanges</Link><Link href="/account">My account</Link></div>
         </div>
-        <div className="ll-footer-bottom"><Link href="/" className="ll-footer-bottom-brand"><img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" /></Link><span>© {new Date().getFullYear()} LOOPER LEAP. ALL RIGHTS RESERVED.</span><div><Link href="/policies/returns">PRIVACY & POLICIES</Link><Link href="/policies/returns">TERMS & CONDITIONS</Link></div></div>
+        <div className="ll-footer-bottom"><Link href="/" className="ll-footer-bottom-brand"><img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" /></Link><span>© {new Date().getFullYear()}. ALL RIGHTS RESERVED.</span><div><Link href="/policies/returns">PRIVACY & POLICIES</Link><Link href="/policies/returns">TERMS & CONDITIONS</Link></div></div>
       </footer>
     </main>
   );
