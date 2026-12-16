@@ -14,10 +14,10 @@ export default function StoreHeader() {
   const [openMenu, setOpenMenu] = useState('');
   return (
     <>
-      <div className="ll-announcement"><span>FREE SHIPPING ON ELIGIBLE ORDERS</span><b>✦</b><span>EVERYDAY COMFORT BY LOOPER LEAP</span></div>
+      <div className="ll-announcement"><span>WELCOME TO LOOPER LEAP</span><b>•</b><span>EVERYDAY COMFORT, THOUGHTFULLY MADE</span></div>
       <header className="ll-header ll-retail-header">
         <button className="ll-mobile-menu" type="button" aria-label="Open categories" onClick={() => setOpenMenu(openMenu === 'mobile' ? '' : 'mobile')}>☰</button>
-        <Link className="ll-wordmark" href="/">LOOPER <span>LEAP</span><i>®</i></Link>
+        <Link className="ll-wordmark" href="/">LOOPER <span>LEAP</span></Link>
         <nav aria-label="Main navigation">
           {departments.map((item) => <button key={item.name} type="button" className={openMenu === item.name ? 'active' : ''} onClick={() => setOpenMenu(openMenu === item.name ? '' : item.name)}>{item.name}<span>⌄</span></button>)}
           <Link href="/shop?sort=newest">NEW IN</Link>
