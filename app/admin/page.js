@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import ProductImageManager from '@/components/admin/ProductImageManager';
 
 const initialProduct = {
   name: '', slug: '', category: 'Baby', description: '',
@@ -18,6 +19,7 @@ export default function Admin() {
   const [products, setProducts] = useState([]);
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [stockDrafts, setStockDrafts] = useState({});
+  const [newProductImages, setNewProductImages] = useState([]);
 
   const loadProducts = useCallback(async () => {
     setInventoryLoading(true);
@@ -82,8 +84,22 @@ export default function Admin() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Product save failed.');
+      if (newProductImages.length) {
+        const imageForm = new FormData();
+        imageForm.append('slug', product.slug);
+        imageForm.append('replace', 'true');
+        newProductImages.forEach((file) => imageForm.append('images', file));
+        const imageResponse = await fetch('/api/admin/product-images', {
+          method: 'POST',
+          headers: { 'x-admin-password': password },
+          body: imageForm
+        });
+        const imageResult = await imageResponse.json();
+        if (!imageResponse.ok) throw new Error('Product saved, but image upload failed: ' + (imageResult.error || 'Upload failed'));
+      }
       setMessage('🎉 Product saved successfully!');
       setProduct(initialProduct);
+      setNewProductImages([]);
       await loadProducts();
     } catch (error) {
       setMessage('❌ ' + error.message);
@@ -180,6 +196,14 @@ export default function Admin() {
                     <input aria-label={'Stock quantity for ' + item.name} type="number" min="0" step="1" value={stockDrafts[item.slug] ?? ''} onChange={(e) => setStockDrafts((current) => ({ ...current, [item.slug]: e.target.value }))} style={{ ...inputStyle, width: 92, marginTop: 4, padding: 9 }} />
                   </label>
                   <button type="button" className="kids-button" disabled={loading} onClick={() => saveStock(item)}>Save</button>
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <ProductImageManager
+                      slug={item.slug}
+                      password={password}
+                      initialImages={item.image_urls?.length ? item.image_urls : (item.image_url ? [item.image_url] : [])}
+                      onUploaded={loadProducts}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -206,9 +230,37 @@ export default function Admin() {
           <input type="number" name="stock_qty" value={product.stock_qty} onChange={update} min="0" step="1" style={inputStyle} required />
           <label>Available Sizes (comma separated)</label>
           <input name="sizes" value={product.sizes} onChange={update} placeholder="0-3M, 3-6M, 6-9M" style={inputStyle} />
-          <label>Product Image URL</label>
+          <label>Product Images (Maximum 8)</label>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            onChange={(e) => {
+              const selected = Array.from(e.target.files || []);
+              if (selected.length > 8) {
+                setMessage('❌ ஒரு Product-க்கு அதிகபட்சம் 8 images மட்டுமே.');
+                e.target.value = '';
+                setNewProductImages([]);
+                return;
+              }
+              setNewProductImages(selected);
+              setMessage('');
+            }}
+            style={inputStyle}
+          />
+          <p className="muted" style={{ fontSize: 12 }}>JPG, PNG, WebP · Maximum 8 MB per image. First image becomes the main product image.</p>
+          {newProductImages.length > 0 && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 8, marginTop: 12 }}>
+              {newProductImages.map((file, index) => (
+                <div key={file.name + index}>
+                  <img src={URL.createObjectURL(file)} alt={file.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 8 }} />
+                  <small>{index === 0 ? 'Main image' : 'Image ' + (index + 1)}</small>
+                </div>
+              ))}
+            </div>
+          )}
+          <label>Or use one existing Image URL</label>
           <input type="url" name="image_url" value={product.image_url} onChange={update} placeholder="https://example.com/product.jpg" style={inputStyle} />
-          {product.image_url && <img src={product.image_url} alt="Product preview" style={{ width: 150, height: 150, objectFit: 'contain', marginTop: 15, borderRadius: 15, background: '#eaf7ff' }} />}
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 20 }}>
             <input type="checkbox" name="is_featured" checked={product.is_featured} onChange={update} /> Featured Product ⭐
           </label>

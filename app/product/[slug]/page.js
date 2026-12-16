@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getProduct } from '@/lib/data';
+import ProductGallery from '@/components/ProductGallery';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,28 +52,7 @@ export default async function ProductPage({ params }) {
           alignItems: 'center',
           marginTop: 25
         }}>
-          <div style={{
-            background: '#eaf7ff',
-            borderRadius: 28,
-            minHeight: 350,
-            display: 'grid',
-            placeItems: 'center',
-            overflow: 'hidden'
-          }}>
-            {product.image_url ? (
-              <img
-                src={product.image_url}
-                alt={product.name}
-                style={{
-                  width: '100%',
-                  height: 400,
-                  objectFit: 'contain'
-                }}
-              />
-            ) : (
-              <span style={{ fontSize: 120 }}>🐰</span>
-            )}
-          </div>
+          <ProductGallery product={product} />
 
           <div>
             <span style={{ color: '#e99b36', fontWeight: 900 }}>
