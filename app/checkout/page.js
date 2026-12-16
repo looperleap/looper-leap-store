@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import BrandWordmark from '@/components/BrandWordmark';
+import StoreHeader from '@/components/StoreHeader';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 export default function Checkout() {
@@ -111,23 +112,9 @@ export default function Checkout() {
   }
 
   return (
-    <main className="kids-store">
+    <main className="ll-storefront ll-checkout-page">
 
-      <div className="kids-announcement">
-        LITTLE STYLE. BIG SMILE.
-      </div>
-
-      <header className="kids-header">
-        <Link href="/" className="kids-logo">
-          <BrandWordmark />
-        </Link>
-
-        <nav className="kids-nav">
-          <Link href="/">Home</Link>
-          <Link href="/shop">Shop</Link>
-          <Link href="/cart">Cart 🛍️</Link>
-        </nav>
-      </header>
+      <StoreHeader />
 
       <section className="section">
 
