@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import ProductImageManager from '@/components/admin/ProductImageManager';
 import BrandWordmark from '@/components/BrandWordmark';
@@ -72,14 +72,6 @@ export default function Admin() {
     finally { setOrderLoading(false); }
   }, [password]);
 
-  useEffect(() => {
-    if (loggedIn) {
-      loadProducts();
-      loadOrders();
-      loadCustomers();
-    }
-  }, [loggedIn, loadProducts, loadOrders, loadCustomers]);
-
   const loadCustomers = useCallback(async () => {
     setCustomerLoading(true);
     try {
@@ -90,6 +82,14 @@ export default function Admin() {
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setCustomerLoading(false); }
   }, [password]);
+
+  useEffect(() => {
+    if (loggedIn) {
+      loadProducts();
+      loadOrders();
+      loadCustomers();
+    }
+  }, [loggedIn, loadProducts, loadOrders, loadCustomers]);
 
   const totalSales = orders.filter(o => o.status !== 'Cancelled').reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
   const lowStock = products.filter(p => Number(p.stock_qty || 0) <= 5);
