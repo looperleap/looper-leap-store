@@ -244,6 +244,48 @@ export default function Admin() {
 
         {message && <p role="status" style={{ maxWidth: 850, margin: '0 auto 20px', padding: 14, borderRadius: 12, background: '#fff7e5', fontWeight: 800 }}>{message}</p>}
 
+
+        <div style={{ maxWidth: 1100, margin: '0 auto 35px', background: '#fff', padding: 22, borderRadius: 22, boxShadow: '0 5px 25px #0000000a' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div><h2 style={{ margin: 0 }}>Customer Orders</h2><p className="muted">{orders.length} latest orders</p></div>
+            <button type="button" className="kids-button" onClick={loadOrders} disabled={ordersLoading}>{ordersLoading ? 'Loading...' : 'Refresh Orders'}</button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0 18px' }}>
+            {['Placed','Confirmed','Processing','Packed','Shipped','Delivered','Cancelled'].map((s) => <span key={s} style={{ background: '#eef6fb', borderRadius: 20, padding: '7px 11px', fontSize: 12, fontWeight: 800 }}>{s}: {orders.filter(o => (o.status || 'Placed') === s).length}</span>)}
+          </div>
+          {ordersLoading ? <p>Loading orders...</p> : orders.length === 0 ? <p>No orders found. New orders will appear here.</p> : (
+            <div style={{ display: 'grid', gap: 14 }}>
+              {orders.map((order) => (
+                <article key={order.id} style={{ border: '1px solid #e4eef5', borderRadius: 15, padding: 15, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                    <div><strong>Order #{String(order.id).slice(0, 8).toUpperCase()}</strong><div className="muted">{order.created_at ? new Date(order.created_at).toLocaleString('en-IN') : ''}</div></div>
+                    <strong style={{ color: '#239b70' }}>₹{Number(order.total_amount || 0).toLocaleString('en-IN')}</strong>
+                  </div>
+                  <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 10 }}>
+                    <div><b>{order.customer_name || 'Customer'}</b><div className="muted">{order.phone || ''} · {order.email || 'No email'}</div></div>
+                    <div className="muted">{[order.address, order.city, order.state, order.pincode].filter(Boolean).join(', ')}</div>
+                    <div><b>{order.payment_method || 'COD'}</b><div className="muted">{Array.isArray(order.items) ? order.items.length : 0} item line(s)</div></div>
+                  </div>
+                  <div style={{ marginTop: 10, padding: 10, background: '#f8fafc', borderRadius: 10 }}>
+                    {Array.isArray(order.items) ? order.items.map((item, i) => <div key={item.id || item.key || i} className="muted" style={{ padding: '3px 0' }}>{item.name || item.title || 'Product'} · Size: {item.size || '—'} · Qty: {item.quantity || item.qty || 1} · ₹{Number(item.sale_price || item.price || 0).toLocaleString('en-IN')}</div>) : <span className="muted">Order item details unavailable.</span>}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'minmax(150px,1fr) minmax(150px,1fr) auto', gap: 9, alignItems: 'end', marginTop: 12 }}>
+                    <label style={{ fontSize: 12, fontWeight: 800 }}>Order Status
+                      <select value={orderDrafts[order.id] || order.status || 'Placed'} onChange={(e) => setOrderDrafts(current => ({ ...current, [order.id]: e.target.value }))} style={{ ...inputStyle, padding: 9, marginTop: 4 }}>
+                        {['Placed','Confirmed','Processing','Packed','Shipped','Delivered','Cancelled'].map(s => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </label>
+                    <label style={{ fontSize: 12, fontWeight: 800 }}>Tracking Number
+                      <input value={trackingDrafts[order.id] || ''} onChange={(e) => setTrackingDrafts(current => ({ ...current, [order.id]: e.target.value }))} placeholder="Optional" style={{ ...inputStyle, padding: 9, marginTop: 4 }} />
+                    </label>
+                    <button type="button" className="kids-button" disabled={loading} onClick={() => saveOrderStatus(order)}>Update</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div style={{ maxWidth: 950, margin: '0 auto 35px', background: '#fff', padding: 22, borderRadius: 22, boxShadow: '0 5px 25px #0000000a' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <div><h2 style={{ margin: 0 }}>📦 Product & Stock Inventory</h2><p className="muted">{products.length} products in database</p></div>
