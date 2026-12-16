@@ -49,7 +49,7 @@ function matchesCategory(product, category) {
 
   if (departments.includes(category)) {
     if (category === 'Girls' || category === 'Boys') {
-      return product.category === category || product.category === 'Kids';
+      return product.category === category;
     }
     return product.category === category;
   }
