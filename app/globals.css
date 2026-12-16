@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900;1000&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;500;600;700;800;900;1000&display=swap');
 
 :root {
   --ink: #34445a;
@@ -977,3 +977,30 @@ footer,
 /* Keep the double-O coral even inside legacy header/footer selectors */
 .ll-home .ll-wordmark .brand-wordmark-double-o,.ll-home .ll-footer-wordmark .brand-wordmark-double-o,.ll-home .ll-footer-bottom-brand .brand-wordmark-double-o,.kids-header .kids-logo .brand-wordmark-double-o,.footer-logo .brand-wordmark-double-o{color:#FF7F50!important}
 .ll-home .ll-wordmark .brand-wordmark-main,.ll-home .ll-footer-wordmark .brand-wordmark-main,.ll-home .ll-footer-bottom-brand .brand-wordmark-main,.kids-header .kids-logo .brand-wordmark-main,.footer-logo .brand-wordmark-main{color:#F3EADB!important;-webkit-text-stroke:0!important}
+
+
+/* LOOPER LEAP reference wordmark: live text only, never a raster logo */
+.brand-wordmark{
+  display:inline-flex!important;align-items:flex-start;justify-content:center;
+  max-width:100%;white-space:nowrap;overflow:visible;
+  font-family:'Fredoka',sans-serif!important;font-weight:700!important;
+  letter-spacing:-.045em!important;line-height:.92!important;
+  text-transform:uppercase!important;text-shadow:none!important;
+}
+.brand-wordmark-main{display:inline-flex!important;align-items:baseline;gap:.13em;font-size:clamp(27px,3.5vw,46px)!important;line-height:1!important}
+.brand-wordmark-looper{color:#08B8E8!important;text-shadow:0 2px 0 #0788b5,0 3px 5px #08b8e855!important}
+.brand-wordmark-leap{color:#FFC900!important;text-shadow:0 2px 0 #d99d00,0 3px 5px #ffc90066!important}
+.brand-wordmark sup{display:inline-block!important;margin:0 0 0 4px!important;align-self:flex-start!important;
+  font:700 10px/1 Arial,sans-serif!important;letter-spacing:0!important;
+  color:#111!important;text-shadow:none!important;vertical-align:super!important}
+.ll-directory-footer .brand-wordmark sup,.kids-footer .brand-wordmark sup{color:#fff!important}
+.ll-wordmark,.ll-footer-wordmark,.ll-footer-bottom-brand,.kids-logo,.footer-logo{
+  display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;
+  width:auto!important;max-width:100%!important;overflow:visible!important;padding:4px 5px!important;
+}
+.ll-wordmark .brand-wordmark-main,.kids-logo .brand-wordmark-main{font-size:clamp(27px,3.5vw,46px)!important}
+.ll-footer-wordmark .brand-wordmark-main,.ll-footer-bottom-brand .brand-wordmark-main,.footer-logo .brand-wordmark-main{font-size:clamp(25px,3vw,40px)!important}
+@media(max-width:640px){
+  .ll-wordmark .brand-wordmark-main,.kids-logo .brand-wordmark-main{font-size:clamp(23px,6vw,33px)!important}
+  .ll-footer-wordmark .brand-wordmark-main,.ll-footer-bottom-brand .brand-wordmark-main,.footer-logo .brand-wordmark-main{font-size:clamp(22px,5.5vw,30px)!important}
+}
