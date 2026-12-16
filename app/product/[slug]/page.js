@@ -26,7 +26,7 @@ export default async function ProductPage({ params }) {
           <h1>{product.name}</h1>
           <p className="ll-product-description">{product.description || 'Everyday comfort, thoughtfully made.'}</p>
           <div className="ll-product-detail-price"><strong>₹{price.toLocaleString('en-IN')}</strong>{mrp > price && <del>₹{mrp.toLocaleString('en-IN')}</del>}{discount > 0 && <span>{discount}% OFF</span>}</div>
-          <p className={product.stock_qty > 0 ? 'll-stock-available' : 'll-stock-unavailable'}>{product.stock_qty > 0 ? 'IN STOCK · ' + product.stock_qty + ' AVAILABLE' : 'CURRENTLY OUT OF STOCK'}</p>
+          <p className={product.stock_qty > 0 ? 'll-stock-available' : 'll-stock-unavailable'}>{product.stock_qty > 0 ? (product.stock_by_size ? 'SIZE-WISE STOCK AVAILABLE' : 'IN STOCK · ' + product.stock_qty + ' AVAILABLE') : 'CURRENTLY OUT OF STOCK'}</p>
           <ProductPurchase product={product} />
           <div className="ll-product-secondary-actions"><Link href="/cart">VIEW SHOPPING BAG ↗</Link><Link href="/shop">CONTINUE SHOPPING</Link></div>
           <p className="ll-product-note">Choose your size and quantity before adding this item to your shopping bag.</p>
