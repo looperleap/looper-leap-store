@@ -1,17 +1,13 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isAdminRequest } from '@/lib/admin-auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function authorized(request) {
-  const password = request.headers.get('x-admin-password');
-  return Boolean(process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD);
-}
-
 export async function POST(request) {
-  if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
+  if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
   try {
@@ -68,7 +64,7 @@ export async function POST(request) {
 }
 
 export async function PUT(request) {
-  if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
+  if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
   try {
     const body = await request.json();
