@@ -166,7 +166,7 @@ export default function Admin() {
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean), stock_by_size: Object.fromEntries(newProduct.size_stock.split(',').map(pair => pair.trim()).filter(Boolean).map(pair => { const [size, qty] = pair.split(':'); return [size.trim(), Number(qty)]; })) })
+        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean), ...(newProduct.size_stock.trim() ? { stock_by_size: Object.fromEntries(newProduct.size_stock.split(',').map(pair => pair.trim()).filter(Boolean).map(pair => { const [size, qty] = pair.split(':'); return [size.trim(), Number(qty)]; })) } : {}) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Product save failed.');
