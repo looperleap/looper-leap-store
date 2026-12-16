@@ -17,7 +17,7 @@ export default function StoreHeader() {
       <div className="ll-announcement"><span>WELCOME TO LOOPER LEAP</span><b>•</b><span>EVERYDAY COMFORT, THOUGHTFULLY MADE</span></div>
       <header className="ll-header ll-retail-header">
         <button className="ll-mobile-menu" type="button" aria-label="Open categories" onClick={() => setOpenMenu(openMenu === 'mobile' ? '' : 'mobile')}>☰</button>
-        <Link className="ll-wordmark" href="/">LOOPER <span>LEAP</span></Link>
+        <Link className="ll-wordmark" href="/"><img className="ll-cheetah-mark" src="/brand/looper-leap-cheetah.webp" alt="" />LOOPER <span>LEAP</span></Link>
         <nav aria-label="Main navigation">
           {departments.map((item) => <button key={item.name} type="button" className={openMenu === item.name ? 'active' : ''} onClick={() => setOpenMenu(openMenu === item.name ? '' : item.name)}>{item.name}<span>⌄</span></button>)}
           <Link href="/shop?sort=newest">NEW IN</Link>
