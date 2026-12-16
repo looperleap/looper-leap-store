@@ -93,6 +93,15 @@ export async function POST(request) {
       is_active: body.is_active !== false
     };
 
+    if (product.is_featured) {
+      const { error: clearCoverError } = await supabaseAdmin
+        .from('products')
+        .update({ is_featured: false })
+        .eq('category', product.category)
+        .neq('slug', product.slug);
+      if (clearCoverError) return databaseErrorResponse(clearCoverError);
+    }
+
     const { data, error } = await supabaseAdmin
       .from('products')
       .upsert(product, { onConflict: 'slug' })
