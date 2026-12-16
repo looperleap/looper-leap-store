@@ -153,6 +153,7 @@ export default function Admin() {
           mrp: Number(item.mrp),
           sale_price: Number(item.sale_price),
           stock_qty: quantity,
+          category: categoryDrafts[item.slug],
           sizes: Array.isArray(item.sizes) ? item.sizes : []
         })
       });
