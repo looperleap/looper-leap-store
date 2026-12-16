@@ -233,7 +233,7 @@ export default async function Shop({ searchParams }) {
 
       <footer className="kids-footer">
         <div className="footer-logo">
-          🐰 <span>LOOPER</span> <strong>LEAP</strong>
+          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
         </div>
         <p>Little Style. Big Smile.</p>
         <div className="footer-links">
@@ -241,7 +241,7 @@ export default async function Shop({ searchParams }) {
           <Link href="/shop">Shop</Link>
           <Link href="/cart">Cart</Link>
         </div>
-        <small>© {new Date().getFullYear()} LOOPER LEAP. All Rights Reserved.</small>
+        <small>© {new Date().getFullYear()}. All Rights Reserved.</small>
       </footer>
     </main>
   );
