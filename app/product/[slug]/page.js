@@ -58,7 +58,7 @@ export default async function ProductPage({ params }) {
 
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 22 }}>
               <Link href="/cart" className="kids-button">View Cart 🛍️</Link>
-              <Link href={`/shop?category=${encodeURIComponent(product.category || 'All')}`} className="kids-button">
+              <Link href="/shop" className="kids-button">
                 Continue Shopping
               </Link>
             </div>
