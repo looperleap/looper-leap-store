@@ -27,7 +27,19 @@ export default function Admin() {
         cache: 'no-store'
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not load products.');
+      if (!response.ok) {
+        const diagnostic = result.diagnostic;
+        const detail = diagnostic
+          ? [
+              diagnostic.code && 'Code: ' + diagnostic.code,
+              diagnostic.details && 'Details: ' + diagnostic.details,
+              diagnostic.hint && 'Hint: ' + diagnostic.hint,
+              'Supabase project: ' + (diagnostic.projectRef || 'unknown'),
+              'Key type: ' + (diagnostic.keyType || 'unknown')
+            ].filter(Boolean).join(' | ')
+          : '';
+        throw new Error([result.error || 'Could not load products.', detail].filter(Boolean).join(' — '));
+      }
       setProducts(result.products || []);
       setStockDrafts(Object.fromEntries((result.products || []).map((item) => [item.slug, String(item.stock_qty ?? 0)])));
     } catch (error) {
