@@ -66,3 +66,42 @@ export async function POST(request) {
     return NextResponse.json({ error: error.message || 'Image upload failed.' }, { status: 500 });
   }
 }
+
+export async function PUT(request) {
+  if (!authorized(request)) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
+  if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
+  try {
+    const body = await request.json();
+    const slug = String(body.slug || '').trim();
+    const images = Array.isArray(body.images) ? body.images : [];
+    if (!slug || images.length > 8 || images.some((url) => typeof url !== 'string')) {
+      return NextResponse.json({ error: 'Invalid product image list.' }, { status: 400 });
+    }
+    const { data: product, error: readError } = await supabaseAdmin
+      .from('products').select('id,image_url,image_urls').eq('slug', slug).single();
+    if (readError || !product) return NextResponse.json({ error: 'Product not found.' }, { status: 404 });
+    const previous = Array.isArray(product.image_urls) && product.image_urls.length
+      ? product.image_urls
+      : (product.image_url ? [product.image_url] : []);
+    if (images.some((url) => !previous.includes(url))) {
+      return NextResponse.json({ error: 'Image list contains an unknown image.' }, { status: 400 });
+    }
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from('products').update({ image_urls: images, image_url: images[0] || null })
+      .eq('id', product.id).select('id,slug,image_url,image_urls').single();
+    if (updateError) throw updateError;
+
+    const removedPaths = previous.filter((url) => !images.includes(url)).map((url) => {
+      const marker = '/storage/v1/object/public/product-images/';
+      const index = url.indexOf(marker);
+      return index >= 0 ? decodeURIComponent(url.slice(index + marker.length)) : null;
+    }).filter(Boolean);
+    if (removedPaths.length) {
+      const { error: removeError } = await supabaseAdmin.storage.from('product-images').remove(removedPaths);
+      if (removeError) throw removeError;
+    }
+    return NextResponse.json({ success: true, product: updated });
+  } catch (error) {
+    return NextResponse.json({ error: error.message || 'Could not update product gallery.' }, { status: 500 });
+  }
+}
