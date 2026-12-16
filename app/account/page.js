@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import StoreHeader from '@/components/StoreHeader';
+import BrandWordmark from '@/components/BrandWordmark';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 const fieldStyle = {
