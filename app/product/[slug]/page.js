@@ -147,7 +147,7 @@ export default async function ProductPage({ params }) {
 
       <footer className="kids-footer">
         <div className="footer-logo">
-          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
+          <BrandWordmark />
         </div>
         <p>Little Style. Big Smile.</p>
         <small>© 2026. All Rights Reserved.</small>
