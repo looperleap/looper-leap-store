@@ -33,7 +33,7 @@ export default function Checkout() {
         if (!session) { window.location.replace('/account?next=/checkout'); return; }
         setAccessToken(session.access_token);
         const metadata = session.user.user_metadata || {};
-        setForm(current => ({ ...current, name: metadata.full_name || '', phone: metadata.phone || '', email: session.user.email || '' }));
+        setForm(current => ({ ...current, name: metadata.full_name || '', phone: metadata.phone || '', email: session.user.email || '', address: metadata.delivery_address || '', city: metadata.delivery_city || '', state: metadata.delivery_state || '', pincode: metadata.delivery_pincode || '' }));
       });
     } catch (error) { setMessage(error.message); }
     try {
