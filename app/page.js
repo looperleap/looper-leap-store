@@ -17,6 +17,8 @@ export default async function Home() {
   const products = await getProducts();
   const featured = products.filter((item) => item.is_featured);
   const highlights = (featured.length ? featured : products).slice(0, 4);
+  const heroProduct = highlights[0];
+  const heroImage = heroProduct?.image_urls?.[0] || heroProduct?.image_url;
 
   return (
     <main className="ll-home ll-storefront ll-global-home">
@@ -32,7 +34,7 @@ export default async function Home() {
         </div>
         <div className="ll-global-hero-art">
           <div className="ll-global-hero-frame">
-            <span className="ll-global-hero-mark">LL</span>
+            {heroImage ? <img src={heroImage} alt={heroProduct.name + ' by LOOPER LEAP'} /> : <span className="ll-global-hero-mark">LL</span>}
             <span className="ll-global-hero-caption">MADE FOR<br />LITTLE LEAPS</span>
           </div>
         </div>
