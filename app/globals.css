@@ -1249,3 +1249,12 @@ footer,
 .ll-checkout-page .kids-announcement,.ll-product-page .kids-announcement,.ll-cart-page .kids-announcement{display:none}
 @media(max-width:800px){.ll-product-detail{grid-template-columns:1fr;gap:18px;padding-top:8px}.ll-product-information{padding:5px 0}.ll-cart-layout{grid-template-columns:1fr;gap:25px}.ll-cart-summary{max-width:none}}
 @media(max-width:540px){.ll-cart-content{padding:35px 14px 60px}.ll-cart-item{grid-template-columns:88px minmax(0,1fr);gap:13px}.ll-cart-image{height:112px}.ll-cart-line-total{grid-column:2;justify-self:start}.ll-cart-item-info h2{font-size:15px}.ll-cart-item-controls{gap:12px}.ll-product-breadcrumb{padding:16px}.ll-product-detail{padding:10px 16px 55px}}
+
+
+/* Unified matte account page */
+.ll-account-page{min-height:100vh;padding:0 22px 56px;background:#f7f8f8;color:#202522;font-family:Arial,Helvetica,sans-serif}
+.ll-account-page .ll-account-panel{width:min(100%,540px);margin:42px auto 0;padding:clamp(24px,5vw,42px);background:#fff;border:1px solid #e2e7e9;border-radius:0;box-shadow:none}
+.ll-account-page input{border-radius:0!important;border-color:#d8e0e3!important;background:#fff!important;box-shadow:none!important}
+.ll-account-page button{border-radius:0!important;box-shadow:none!important}
+.ll-account-page .ll-account-note{margin:22px auto 0;max-width:480px;color:#7a858a;text-align:center;font-size:10px;letter-spacing:.08em}
+@media(max-width:640px){.ll-account-page{padding:0 14px 38px}.ll-account-page .ll-account-panel{margin-top:24px;padding:24px 18px}}
