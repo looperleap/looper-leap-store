@@ -8,6 +8,39 @@ function authorized(request) {
   return Boolean(process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD);
 }
 
+function databaseDiagnostic(error) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  let projectRef = 'unavailable';
+  try {
+    projectRef = new URL(url).hostname.split('.')[0] || 'unavailable';
+  } catch {
+    // Keep the diagnostic safe when the URL is missing or malformed.
+  }
+  const keyType = key.startsWith('sb_secret_')
+    ? 'sb_secret'
+    : key.startsWith('eyJ')
+      ? 'JWT-style key'
+      : key
+        ? 'unknown key format'
+        : 'missing';
+
+  return {
+    code: error?.code || null,
+    details: error?.details || null,
+    hint: error?.hint || null,
+    projectRef,
+    keyType
+  };
+}
+
+function databaseErrorResponse(error) {
+  return NextResponse.json({
+    error: error?.message || 'Database request failed',
+    diagnostic: databaseDiagnostic(error)
+  }, { status: 500 });
+}
+
 export async function GET(request) {
   if (!authorized(request)) {
     return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
@@ -15,13 +48,13 @@ export async function GET(request) {
   if (!supabaseAdmin) {
     return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
   }
+
   const { data, error } = await supabaseAdmin
     .from('products')
     .select('id,name,slug,category,mrp,sale_price,stock_qty,sizes,image_url,is_active,is_featured,created_at')
     .order('created_at', { ascending: false });
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+
+  if (error) return databaseErrorResponse(error);
   return NextResponse.json({ products: data || [] });
 }
 
@@ -32,11 +65,13 @@ export async function POST(request) {
   if (!supabaseAdmin) {
     return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
   }
+
   try {
     const body = await request.json();
     if (!body.name?.trim() || !body.slug?.trim()) {
       return NextResponse.json({ error: 'Product name and slug are required.' }, { status: 400 });
     }
+
     const mrp = Number(body.mrp);
     const salePrice = Number(body.sale_price);
     const stockQty = Number(body.stock_qty);
@@ -64,7 +99,7 @@ export async function POST(request) {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) return databaseErrorResponse(error);
     return NextResponse.json({ success: true, product: data });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Product save failed' }, { status: 500 });
