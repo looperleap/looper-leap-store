@@ -22,7 +22,7 @@ export default function Cart() {
   }, [items, loaded]);
 
   const updateQuantity = (index, change) => setItems(current => current.map((item, i) =>
-    i === index ? { ...item, quantity: Math.max(1, Number(item.quantity || 1) + change) } : item
+    i === index ? { ...item, quantity: Math.min(20, Math.max(1, Number(item.quantity || 1) + change)) } : item
   ));
   const removeItem = index => setItems(current => current.filter((_, i) => i !== index));
   const total = items.reduce((sum, item) => sum + Number(item.sale_price || item.mrp || 0) * Number(item.quantity || 1), 0);
