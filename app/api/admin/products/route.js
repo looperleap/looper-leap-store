@@ -1,12 +1,8 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isAdminRequest } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
-
-function authorized(request) {
-  const password = request.headers.get('x-admin-password');
-  return Boolean(process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD);
-}
 
 function databaseDiagnostic(error) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -42,7 +38,7 @@ function databaseErrorResponse(error) {
 }
 
 export async function GET(request) {
-  if (!authorized(request)) {
+  if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   }
   if (!supabaseAdmin) {
@@ -59,7 +55,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  if (!authorized(request)) {
+  if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   }
   if (!supabaseAdmin) {
@@ -146,7 +142,7 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
-  if (!authorized(request)) {
+  if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   }
   if (!supabaseAdmin) {
