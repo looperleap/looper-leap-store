@@ -1,310 +1,287 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import ProductImageManager from '@/components/admin/ProductImageManager';
 
-const initialProduct = {
-  name: '', slug: '', category: 'Baby', description: '',
-  mrp: '', sale_price: '', stock_qty: '', sizes: '',
-  image_url: '', is_featured: false
+const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
+const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+const NAV = [
+  ['Overview', '▦'], ['Orders', '▤'], ['Products', '◇'], ['Inventory', '▥'],
+  ['Categories', '▧'], ['Customers', '♙'], ['Payments', '₹'], ['Shipping', '➜'], ['Reports', '▥']
+];
+const EMPTY_PRODUCT = {
+  name: '', slug: '', category: 'Baby', description: '', mrp: '',
+  sale_price: '', stock_qty: '', sizes: '', image_url: '', is_featured: false
 };
+const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 18, padding: 20, boxShadow: '0 8px 28px #12233b08' };
+const field = { width: '100%', padding: '11px 12px', border: '1px solid #d9e2ec', borderRadius: 10, marginTop: 6, boxSizing: 'border-box', fontSize: 14, background: '#fff' };
+const primary = { border: 0, borderRadius: 10, background: '#08b8e8', color: '#052b3a', fontWeight: 800, padding: '10px 14px', cursor: 'pointer' };
+const muted = { color: '#718096', fontSize: 13 };
+
+function money(value) {
+  return '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+}
 
 export default function Admin() {
   const [password, setPassword] = useState('');
   const [loggedIn, setLoggedIn] = useState(false);
+  const [active, setActive] = useState('Overview');
   const [message, setMessage] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [product, setProduct] = useState(initialProduct);
+  const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState([]);
-  const [inventoryLoading, setInventoryLoading] = useState(false);
+  const [orders, setOrders] = useState([]);
+  const [productLoading, setProductLoading] = useState(false);
+  const [orderLoading, setOrderLoading] = useState(false);
   const [stockDrafts, setStockDrafts] = useState({});
   const [categoryDrafts, setCategoryDrafts] = useState({});
-  const [newProductImages, setNewProductImages] = useState([]);
+  const [orderDrafts, setOrderDrafts] = useState({});
+  const [trackingDrafts, setTrackingDrafts] = useState({});
+  const [newProduct, setNewProduct] = useState(EMPTY_PRODUCT);
+  const [newImages, setNewImages] = useState([]);
+  const [categoryFilter, setCategoryFilter] = useState('All');
 
   const loadProducts = useCallback(async () => {
-    setInventoryLoading(true);
+    setProductLoading(true);
     try {
-      const response = await fetch('/api/admin/products', {
-        headers: { 'x-admin-password': password },
-        cache: 'no-store'
-      });
+      const response = await fetch('/api/admin/products', { headers: { 'x-admin-password': password }, cache: 'no-store' });
       const result = await response.json();
-      if (!response.ok) {
-        const diagnostic = result.diagnostic;
-        const detail = diagnostic
-          ? [
-              diagnostic.code && 'Code: ' + diagnostic.code,
-              diagnostic.details && 'Details: ' + diagnostic.details,
-              diagnostic.hint && 'Hint: ' + diagnostic.hint,
-              'Supabase project: ' + (diagnostic.projectRef || 'unknown'),
-              'Key type: ' + (diagnostic.keyType || 'unknown')
-            ].filter(Boolean).join(' | ')
-          : '';
-        throw new Error([result.error || 'Could not load products.', detail].filter(Boolean).join(' — '));
-      }
-      setProducts(result.products || []);
-      setStockDrafts(Object.fromEntries((result.products || []).map((item) => [item.slug, String(item.stock_qty ?? 0)])));
-      setCategoryDrafts(Object.fromEntries((result.products || []).map((item) => [item.slug, ['Baby', 'Girls', 'Boys', 'Maternity'].includes(item.category) ? item.category : ''])));
-    } catch (error) {
-      setMessage('❌ ' + error.message);
-    } finally {
-      setInventoryLoading(false);
-    }
+      if (!response.ok) throw new Error(result.error || 'Could not load products.');
+      const rows = result.products || [];
+      setProducts(rows);
+      setStockDrafts(Object.fromEntries(rows.map(p => [p.slug, String(p.stock_qty ?? 0)])));
+      setCategoryDrafts(Object.fromEntries(rows.map(p => [p.slug, CATEGORIES.includes(p.category) ? p.category : 'Baby'])));
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setProductLoading(false); }
+  }, [password]);
+
+  const loadOrders = useCallback(async () => {
+    setOrderLoading(true);
+    try {
+      const response = await fetch('/api/admin/orders', { headers: { 'x-admin-password': password }, cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load orders.');
+      const rows = result.orders || [];
+      setOrders(rows);
+      setOrderDrafts(Object.fromEntries(rows.map(o => [o.id, o.status || 'Placed'])));
+      setTrackingDrafts(Object.fromEntries(rows.map(o => [o.id, o.tracking_number || ''])));
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setOrderLoading(false); }
   }, [password]);
 
   useEffect(() => {
-    if (loggedIn) loadProducts();
-  }, [loggedIn, loadProducts]);
+    if (loggedIn) {
+      loadProducts();
+      loadOrders();
+    }
+  }, [loggedIn, loadProducts, loadOrders]);
 
-  function update(e) {
-    const { name, value, type, checked } = e.target;
-    setProduct((current) => ({
-      ...current,
-      [name]: type === 'checkbox' ? checked : value,
-      ...(name === 'name' && (!current.slug || current.slug === current.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))
-        ? { slug: value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }
-        : {})
-    }));
+  const customers = useMemo(() => {
+    const map = new Map();
+    orders.forEach(order => {
+      const key = order.phone || order.email || order.customer_name || order.id;
+      const current = map.get(key) || { name: order.customer_name || 'Customer', phone: order.phone || '', email: order.email || '', count: 0, spent: 0, latest: order.created_at };
+      current.count += 1;
+      current.spent += Number(order.total_amount || 0);
+      if (order.created_at && (!current.latest || order.created_at > current.latest)) current.latest = order.created_at;
+      map.set(key, current);
+    });
+    return Array.from(map.values()).sort((a, b) => b.spent - a.spent);
+  }, [orders]);
+
+  const totalSales = orders.filter(o => o.status !== 'Cancelled').reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+  const lowStock = products.filter(p => Number(p.stock_qty || 0) <= 5);
+  const filteredProducts = products.filter(p => categoryFilter === 'All' || p.category === categoryFilter);
+
+  async function saveOrder(order) {
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch('/api/admin/orders', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        body: JSON.stringify({ id: order.id, status: orderDrafts[order.id] || order.status || 'Placed', tracking_number: trackingDrafts[order.id] || '' })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Order update failed.');
+      setMessage('✅ Order updated.');
+      await loadOrders();
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setBusy(false); }
   }
 
-  async function saveProduct(e) {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
+  async function saveStock(product) {
+    const qty = Number(stockDrafts[product.slug]);
+    if (!Number.isInteger(qty) || qty < 0) { setMessage('❌ Stock must be a whole number 0 or greater.'); return; }
+    setBusy(true); setMessage('');
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({
-          ...product,
-          mrp: Number(product.mrp),
-          sale_price: Number(product.sale_price),
-          stock_qty: Number(product.stock_qty),
-          sizes: product.sizes.split(',').map((size) => size.trim()).filter(Boolean)
-        })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Product save failed.');
-      if (newProductImages.length) {
-        const imageForm = new FormData();
-        imageForm.append('slug', product.slug);
-        imageForm.append('replace', 'true');
-        newProductImages.forEach((file) => imageForm.append('images', file));
-        const imageResponse = await fetch('/api/admin/product-images', {
-          method: 'POST',
-          headers: { 'x-admin-password': password },
-          body: imageForm
-        });
-        const imageResult = await imageResponse.json();
-        if (!imageResponse.ok) throw new Error('Product saved, but image upload failed: ' + (imageResult.error || 'Upload failed'));
-      }
-      setMessage('🎉 Product saved successfully!');
-      setProduct(initialProduct);
-      setNewProductImages([]);
-      await loadProducts();
-    } catch (error) {
-      setMessage('❌ ' + error.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function deleteProduct(item) {
-    const confirmed = window.confirm(`Delete ${item.name}? This cannot be undone.`);
-    if (!confirmed) return;
-    setLoading(true);
-    setMessage('');
-    try {
-      const response = await fetch('/api/admin/products', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({ slug: item.slug })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Product delete failed.');
-      setMessage('🗑️ Product deleted: ' + item.name);
-      await loadProducts();
-    } catch (error) {
-      setMessage('❌ ' + error.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function saveStock(item) {
-    const quantity = Number(stockDrafts[item.slug]);
-    if (!['Baby', 'Girls', 'Boys', 'Maternity'].includes(categoryDrafts[item.slug])) {
-      setMessage('❌ Please select Baby, Girls, Boys or Maternity category.');
-      return;
-    }
-    if (!Number.isInteger(quantity) || quantity < 0) {
-      setMessage('❌ Stock must be a whole number zero or greater.');
-      return;
-    }
-    setMessage('');
-    setLoading(true);
-    try {
-      const response = await fetch('/api/admin/products', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({
-          ...item,
-          mrp: Number(item.mrp),
-          sale_price: Number(item.sale_price),
-          stock_qty: quantity,
-          category: categoryDrafts[item.slug],
-          sizes: Array.isArray(item.sizes) ? item.sizes : []
-        })
+        body: JSON.stringify({ ...product, mrp: Number(product.mrp), sale_price: Number(product.sale_price), stock_qty: qty, category: categoryDrafts[product.slug] || product.category, sizes: Array.isArray(product.sizes) ? product.sizes : [] })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Stock update failed.');
-      setMessage('✅ Stock updated for ' + item.name);
+      setMessage('✅ ' + product.name + ' updated.');
       await loadProducts();
-    } catch (error) {
-      setMessage('❌ ' + error.message);
-    } finally {
-      setLoading(false);
-    }
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setBusy(false); }
   }
 
-  const inputStyle = {
-    width: '100%', padding: 14, border: '2px solid #dff3ff',
-    borderRadius: 12, marginTop: 8, boxSizing: 'border-box', fontSize: 15
-  };
-
-  if (!loggedIn) {
-    return (
-      <main className="kids-store">
-        <section style={{ maxWidth: 420, margin: '80px auto', padding: 30, background: '#eaf7ff', borderRadius: 25, textAlign: 'center' }}>
-          <div style={{ fontSize: 65 }}>🐰</div>
-          <h1 style={{ color: '#48a8ef' }}>LOOPER LEAP</h1>
-          <h2>Admin Login</h2>
-          <form onSubmit={(e) => { e.preventDefault(); if (password.trim()) { setMessage(''); setLoggedIn(true); } }}>
-            <input type="password" placeholder="Admin Password" value={password} onChange={(e) => setPassword(e.target.value)} style={inputStyle} required />
-            <button type="submit" className="kids-button" style={{ width: '100%', marginTop: 18 }}>Login →</button>
-          </form>
-          {message && <p>{message}</p>}
-          <Link href="/">← Back to Website</Link>
-        </section>
-      </main>
-    );
+  async function deleteProduct(product) {
+    if (!window.confirm('Delete ' + product.name + '? This cannot be undone.')) return;
+    setBusy(true);
+    try {
+      const response = await fetch('/api/admin/products', { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'x-admin-password': password }, body: JSON.stringify({ slug: product.slug }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Delete failed.');
+      setMessage('🗑️ Product deleted.');
+      await loadProducts();
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setBusy(false); }
   }
+
+  async function addProduct(event) {
+    event.preventDefault(); setBusy(true); setMessage('');
+    const slug = newProduct.slug.trim();
+    try {
+      const response = await fetch('/api/admin/products', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean) })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Product save failed.');
+      if (newImages.length) {
+        const form = new FormData(); form.append('slug', slug); form.append('replace', 'true');
+        newImages.forEach(file => form.append('images', file));
+        const imageResponse = await fetch('/api/admin/product-images', { method: 'POST', headers: { 'x-admin-password': password }, body: form });
+        const imageResult = await imageResponse.json();
+        if (!imageResponse.ok) throw new Error('Product saved, image upload failed: ' + (imageResult.error || 'Upload failed'));
+      }
+      setNewProduct(EMPTY_PRODUCT); setNewImages([]); setMessage('✅ Product created.'); await loadProducts();
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setBusy(false); }
+  }
+
+  function updateNewProduct(event) {
+    const { name, value, type, checked } = event.target;
+    setNewProduct(current => ({ ...current, [name]: type === 'checkbox' ? checked : value,
+      ...(name === 'name' ? { slug: value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') } : {}) }));
+  }
+
+  if (!loggedIn) return (
+    <main className="kids-store" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20, background: '#f4f8fc' }}>
+      <form onSubmit={e => { e.preventDefault(); if (password.trim()) { setMessage(''); setLoggedIn(true); } }} style={{ ...panel, width: 'min(100%,390px)', textAlign: 'center', padding: 30 }}>
+        <div style={{ fontSize: 42, fontWeight: 950, letterSpacing: -2 }}><span style={{ color: '#08b8e8' }}>LOOPER</span> <span style={{ color: '#ffc900' }}>LEAP</span></div>
+        <h2 style={{ marginBottom: 6 }}>Admin Sign In</h2><p style={muted}>Store management portal</p>
+        <input type="password" placeholder="Admin password" value={password} onChange={e => setPassword(e.target.value)} style={field} required />
+        <button type="submit" style={{ ...primary, width: '100%', marginTop: 14 }}>Sign in</button>
+        {message && <p>{message}</p>}<p style={{ marginTop: 18 }}><Link href="/">← Back to store</Link></p>
+      </form>
+    </main>
+  );
+
+  const heading = {
+    Overview: ['Overview', 'Your store performance at a glance.'],
+    Orders: ['Orders', 'Review customer purchases and update order progress.'],
+    Products: ['Products', 'Create products and manage product images.'],
+    Inventory: ['Inventory', 'Monitor stock levels and update quantities.'],
+    Categories: ['Categories', 'View product counts by your store categories.'],
+    Customers: ['Customers', 'Customer directory built from recorded orders.'],
+    Payments: ['Payments', 'Payment methods and recorded order values.'],
+    Shipping: ['Shipping', 'Shipment progress and tracking references.'],
+    Reports: ['Reports', 'Sales and order summaries from recorded orders.']
+  }[active];
+
+  const card = (label, value, note) => <div key={label} style={{ ...panel, padding: 18 }}><div style={muted}>{label}</div><div style={{ fontSize: 27, fontWeight: 900, margin: '7px 0' }}>{value}</div><div style={muted}>{note}</div></div>;
 
   return (
-    <main className="kids-store">
-      <div className="kids-announcement">🐰 LOOPER LEAP — Admin Dashboard</div>
-      <header className="kids-header">
-        <Link href="/" className="kids-logo">🐰 <span className="logo-blue">LOOPER</span> <span className="logo-yellow">LEAP</span></Link>
-        <nav className="kids-nav"><Link href="/">Website</Link><Link href="/shop">Shop</Link></nav>
-        <button type="button" className="kids-button" onClick={() => { setLoggedIn(false); setPassword(''); setProducts([]); }}>Logout</button>
+    <main className="kids-store" style={{ minHeight: '100vh', background: '#f4f7fb', color: '#172536' }}>
+      <header style={{ background: '#fff', borderBottom: '1px solid #e5ebf2', padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 23, fontWeight: 950, letterSpacing: -1 }}><span style={{ color: '#08b8e8' }}>LOOPER</span> <span style={{ color: '#ffc900' }}>LEAP</span><span style={{ ...muted, display: 'block', letterSpacing: 1, fontSize: 10 }}>STORE MANAGEMENT</span></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={() => { setLoggedIn(false); setPassword(''); setProducts([]); setOrders([]); }} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
       </header>
-
-      <section className="section">
-        <div style={{ textAlign: 'center', marginBottom: 28 }}>
-          <h1 style={{ color: '#48a8ef', fontSize: 38 }}>Admin Dashboard 🛍️</h1>
-          <p className="muted">Manage products, prices and live stock for LOOPER LEAP.</p>
-        </div>
-
-        {message && <p role="status" style={{ maxWidth: 850, margin: '0 auto 20px', padding: 14, borderRadius: 12, background: '#fff7e5', fontWeight: 800 }}>{message}</p>}
-
-        <div style={{ maxWidth: 950, margin: '0 auto 35px', background: '#fff', padding: 22, borderRadius: 22, boxShadow: '0 5px 25px #0000000a' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div><h2 style={{ margin: 0 }}>📦 Product & Stock Inventory</h2><p className="muted">{products.length} products in database</p></div>
-            <button type="button" className="kids-button" onClick={loadProducts} disabled={inventoryLoading}>{inventoryLoading ? 'Loading...' : '↻ Refresh'}</button>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)', minHeight: 'calc(100vh - 68px)' }}>
+        <aside style={{ background: '#fff', borderRight: '1px solid #e5ebf2', padding: 14 }}>
+          <div style={{ ...muted, fontWeight: 800, padding: '8px 10px 12px', letterSpacing: 1 }}>MANAGEMENT</div>
+          <nav style={{ display: 'grid', gap: 5 }}>
+            {NAV.map(([label, symbol]) => <button key={label} onClick={() => { setActive(label); setMessage(''); }} style={{ border: 0, textAlign: 'left', padding: '12px 11px', borderRadius: 10, cursor: 'pointer', fontWeight: active === label ? 850 : 600, background: active === label ? '#e5f8fe' : 'transparent', color: active === label ? '#007da3' : '#526174' }}>{symbol}　{label}</button>)}
+          </nav>
+          <div style={{ ...panel, padding: 12, marginTop: 24, background: '#f8fbfd' }}><div style={{ fontWeight: 800, fontSize: 12 }}>LOOPER LEAP</div><div style={muted}>Admin workspace</div></div>
+        </aside>
+        <section style={{ padding: '24px clamp(14px,3vw,32px)', minWidth: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 20 }}>
+            <div><h1 style={{ margin: 0, fontSize: 29 }}>{heading[0]}</h1><p style={{ ...muted, marginTop: 5 }}>{heading[1]}</p></div>
+            <button onClick={() => { loadProducts(); loadOrders(); }} style={primary} disabled={productLoading || orderLoading}>↻ Refresh data</button>
           </div>
-          {inventoryLoading ? <p>Loading products...</p> : products.length === 0 ? <p>No products found yet. Add your first product below.</p> : (
-            <div style={{ display: 'grid', gap: 12 }}>
-              {products.map((item) => (
-                <div key={item.id || item.slug} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto auto', alignItems: 'center', gap: 12, padding: 14, border: '1px solid #e4eef5', borderRadius: 15 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <strong>{item.name}</strong>
-                    <div className="muted">₹{item.sale_price} {item.is_active === false ? '· Inactive' : ''}</div>
-                    <label style={{ display: 'block', marginTop: 8, fontSize: 12, fontWeight: 800 }}>Category
-                      <select value={categoryDrafts[item.slug] ?? ''} onChange={(e) => setCategoryDrafts((current) => ({ ...current, [item.slug]: e.target.value }))} style={{ ...inputStyle, maxWidth: 190, padding: 8, marginTop: 4 }}>
-                        <option value="">Select category</option><option value="Baby">Baby</option><option value="Girls">Girls</option><option value="Boys">Boys</option><option value="Maternity">Maternity</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label style={{ fontSize: 12, fontWeight: 800 }}>Stock
-                    <input aria-label={'Stock quantity for ' + item.name} type="number" min="0" step="1" value={stockDrafts[item.slug] ?? ''} onChange={(e) => setStockDrafts((current) => ({ ...current, [item.slug]: e.target.value }))} style={{ ...inputStyle, width: 92, marginTop: 4, padding: 9 }} />
-                  </label>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <button type="button" className="kids-button" disabled={loading} onClick={() => saveStock(item)}>Save</button>
-                    <button type="button" className="kids-button" disabled={loading} onClick={() => deleteProduct(item)} style={{ background: '#b42318', color: '#fff' }}>Delete</button>
-                  </div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <ProductImageManager
-                      slug={item.slug}
-                      password={password}
-                      initialImages={item.image_urls?.length ? item.image_urls : (item.image_url ? [item.image_url] : [])}
-                      onUploaded={loadProducts}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+          {message && <div role="status" style={{ ...panel, marginBottom: 16, padding: 12, background: '#fff9e8', borderColor: '#f4df9a', fontWeight: 700 }}>{message}</div>}
 
-        <form onSubmit={saveProduct} style={{ maxWidth: 700, margin: 'auto', background: '#fff', padding: 25, borderRadius: 25, boxShadow: '0 5px 25px #0000000a' }}>
-          <h2>✨ Add New Product</h2>
-          <label>Product Name</label>
-          <input name="name" value={product.name} onChange={update} placeholder="Example: Cute Cotton T-Shirt" style={inputStyle} required />
-          <label>Product Slug</label>
-          <input name="slug" value={product.slug} onChange={update} placeholder="cute-cotton-t-shirt" style={inputStyle} required />
-          <label>Category</label>
-          <select name="category" value={product.category} onChange={update} style={inputStyle}>
-            <option value="Baby">Baby</option><option value="Girls">Girls</option><option value="Boys">Boys</option><option value="Maternity">Maternity</option>
-          </select>
-          <label>Description</label>
-          <textarea name="description" value={product.description} onChange={update} placeholder="Describe your product..." rows={4} style={inputStyle} />
-          <label>Original Price (₹)</label>
-          <input type="number" name="mrp" value={product.mrp} onChange={update} min="0" step="0.01" style={inputStyle} required />
-          <label>Sale Price (₹)</label>
-          <input type="number" name="sale_price" value={product.sale_price} onChange={update} min="0" step="0.01" style={inputStyle} required />
-          <label>Stock Quantity</label>
-          <input type="number" name="stock_qty" value={product.stock_qty} onChange={update} min="0" step="1" style={inputStyle} required />
-          <label>Available Sizes (comma separated)</label>
-          <input name="sizes" value={product.sizes} onChange={update} placeholder="0-3M, 3-6M, 6-9M" style={inputStyle} />
-          <label>Product Images (Maximum 8)</label>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            onChange={(e) => {
-              const selected = Array.from(e.target.files || []);
-              if (selected.length > 8) {
-                setMessage('❌ ஒரு Product-க்கு அதிகபட்சம் 8 images மட்டுமே.');
-                e.target.value = '';
-                setNewProductImages([]);
-                return;
-              }
-              setNewProductImages(selected);
-              setMessage('');
-            }}
-            style={inputStyle}
-          />
-          <p className="muted" style={{ fontSize: 12 }}>JPG, PNG, WebP · Maximum 8 MB per image. First image becomes the main product image.</p>
-          {newProductImages.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,minmax(0,1fr))', gap: 8, marginTop: 12 }}>
-              {newProductImages.map((file, index) => (
-                <div key={file.name + index}>
-                  <img src={URL.createObjectURL(file)} alt={file.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 8 }} />
-                  <small>{index === 0 ? 'Main image' : 'Image ' + (index + 1)}</small>
-                </div>
-              ))}
+          {active === 'Overview' && <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 12, marginBottom: 18 }}>
+              {card('Total orders', orders.length, 'Orders recorded')}
+              {card('Sales value', money(totalSales), 'Excludes cancelled orders')}
+              {card('Products', products.length, 'Products in catalogue')}
+              {card('Low stock', lowStock.length, '5 units or fewer')}
             </div>
-          )}
-          <label>Or use one existing Image URL</label>
-          <input type="url" name="image_url" value={product.image_url} onChange={update} placeholder="https://example.com/product.jpg" style={inputStyle} />
-          <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 20 }}>
-            <input type="checkbox" name="is_featured" checked={product.is_featured} onChange={update} /> Featured Product ⭐
-          </label>
-          <button type="submit" className="kids-button" disabled={loading} style={{ width: '100%', marginTop: 25, border: 0, cursor: 'pointer' }}>{loading ? 'Saving Product...' : 'Save Product 🎁'}</button>
-        </form>
-      </section>
-      <footer className="kids-footer"><div className="footer-logo">🐰 <span>LOOPER</span> <strong>LEAP</strong></div><p>Little Style. Big Smile.</p></footer>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 14 }}>
+              <div style={panel}><h3 style={{ marginTop: 0 }}>Recent orders</h3>{orders.slice(0, 6).map(o => <div key={o.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #edf1f5', padding: '11px 0' }}><div><b>#{String(o.id).slice(0, 8).toUpperCase()}</b><div style={muted}>{o.customer_name} · {o.status || 'Placed'}</div></div><b>{money(o.total_amount)}</b></div>)}{!orders.length && <p style={muted}>No orders recorded yet.</p>}<button style={primary} onClick={() => setActive('Orders')}>Manage orders →</button></div>
+              <div style={panel}><h3 style={{ marginTop: 0 }}>Stock alerts</h3>{lowStock.slice(0, 8).map(p => <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderTop: '1px solid #edf1f5' }}><span>{p.name}</span><b style={{ color: '#c05621' }}>{p.stock_qty} left</b></div>)}{!lowStock.length && <p style={muted}>No low-stock products.</p>}<button style={primary} onClick={() => setActive('Inventory')}>Open inventory →</button></div>
+            </div>
+          </>}
+
+          {active === 'Orders' && <div style={{ display: 'grid', gap: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>{STATUSES.map(s => <span key={s} style={{ ...muted, background: '#fff', border: '1px solid #e4eaf0', padding: '7px 10px', borderRadius: 20 }}>{s}: <b>{orders.filter(o => (o.status || 'Placed') === s).length}</b></span>)}</div>
+            {orderLoading ? <p>Loading orders…</p> : orders.map(order => <article key={order.id} style={panel}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><div><b>Order #{String(order.id).slice(0, 8).toUpperCase()}</b><div style={muted}>{order.created_at ? new Date(order.created_at).toLocaleString('en-IN') : ''}</div></div><strong style={{ fontSize: 19 }}>{money(order.total_amount)}</strong></div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 13 }}><div><b>{order.customer_name}</b><div style={muted}>{order.phone} · {order.email || 'No email'}</div></div><div style={muted}>{[order.address, order.city, order.state, order.pincode].filter(Boolean).join(', ')}</div><div><b>{order.payment_method || 'COD'}</b><div style={muted}>{Array.isArray(order.items) ? order.items.length : 0} item line(s)</div></div></div>
+              <div style={{ background: '#f7f9fc', padding: 10, borderRadius: 10, marginTop: 12 }}>{Array.isArray(order.items) ? order.items.map((item, i) => <div key={item.id || item.key || i} style={muted}>{item.name || item.title || 'Product'} · {item.size || '—'} · Qty {item.quantity || item.qty || 1} · {money(item.sale_price || item.price)}</div>) : <span style={muted}>Items not available</span>}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9, marginTop: 12 }}><label style={muted}>Status<select value={orderDrafts[order.id] || order.status || 'Placed'} onChange={e => setOrderDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label><label style={muted}>Tracking number<input value={trackingDrafts[order.id] || ''} onChange={e => setTrackingDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} placeholder="Enter tracking number" /></label><button onClick={() => saveOrder(order)} disabled={busy} style={{ ...primary, alignSelf: 'end' }}>Save order</button></div>
+            </article>)}
+            {!orderLoading && !orders.length && <div style={panel}>No orders found yet.</div>}
+          </div>}
+
+          {active === 'Products' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14, alignItems: 'start' }}>
+            <form onSubmit={addProduct} style={panel}><h3 style={{ marginTop: 0 }}>Add product</h3>
+              <label style={muted}>Product name<input name="name" value={newProduct.name} onChange={updateNewProduct} style={field} required /></label>
+              <label style={muted}>Product slug<input name="slug" value={newProduct.slug} onChange={updateNewProduct} style={field} required /></label>
+              <label style={muted}>Category<select name="category" value={newProduct.category} onChange={updateNewProduct} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
+              <label style={muted}>Description<textarea name="description" value={newProduct.description} onChange={updateNewProduct} rows={3} style={field} /></label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>MRP<input name="mrp" type="number" min="0" step="0.01" value={newProduct.mrp} onChange={updateNewProduct} style={field} required /></label><label style={muted}>Sale price<input name="sale_price" type="number" min="0" step="0.01" value={newProduct.sale_price} onChange={updateNewProduct} style={field} required /></label></div>
+              <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
+              <label style={muted}>Sizes (comma separated)<input name="sizes" value={newProduct.sizes} onChange={updateNewProduct} style={field} placeholder="0-3M, 3-6M, 6-9M" /></label>
+              <label style={muted}>Images (up to 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 8) { setMessage('❌ Maximum 8 images.'); e.target.value = ''; return; } setNewImages(files); }} style={field} /></label>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}><input type="checkbox" name="is_featured" checked={newProduct.is_featured} onChange={updateNewProduct} /> Featured product</label>
+              <button type="submit" disabled={busy} style={{ ...primary, width: '100%', marginTop: 16 }}>Save product</button>
+            </form>
+            <div style={panel}><h3 style={{ marginTop: 0 }}>Product catalogue ({products.length})</h3>{products.map(p => <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #edf1f5', padding: '11px 0' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Stock {p.stock_qty}</div></div><button onClick={() => setActive('Inventory')} style={{ ...primary, padding: '7px 10px' }}>Manage</button></div>)}</div>
+          </div>}
+
+          {active === 'Inventory' && <div style={panel}><h3 style={{ marginTop: 0 }}>Stock levels</h3>{productLoading ? <p>Loading products…</p> : products.map(p => <div key={p.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 100px minmax(120px,170px) auto', gap: 10, alignItems: 'center', padding: '12px 0', borderTop: '1px solid #edf1f5' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)}{Number(p.stock_qty) <= 5 ? ' · LOW STOCK' : ''}</div></div><label style={muted}>Qty<input type="number" min="0" step="1" value={stockDrafts[p.slug] ?? ''} onChange={e => setStockDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field} /></label><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label><button onClick={() => saveStock(p)} disabled={busy} style={primary}>Save</button><div style={{ gridColumn: '1 / -1' }}><ProductImageManager slug={p.slug} password={password} initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={loadProducts} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', color: '#b42318', marginTop: 9 }}>Delete product</button></div></div>)}</div>}
+
+          {active === 'Categories' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{CATEGORIES.map(c => <div key={c} style={panel}><div style={muted}>CATEGORY</div><h2>{c}</h2><div style={{ fontSize: 28, fontWeight: 900 }}>{products.filter(p => p.category === c).length}</div><div style={muted}>Products</div><button style={{ ...primary, marginTop: 12 }} onClick={() => { setCategoryFilter(c); setActive('Inventory'); }}>View stock</button></div>)}</div>}
+
+          {active === 'Customers' && <div style={panel}><h3 style={{ marginTop: 0 }}>Customer directory · {customers.length}</h3>{customers.map((c, i) => <div key={c.phone || c.email || i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: 12, borderTop: '1px solid #edf1f5' }}><b>{c.name}</b><span style={muted}>{c.phone}</span><span style={muted}>{c.email}</span><span style={muted}>{c.count} order(s)</span><b>{money(c.spent)}</b></div>)}{!customers.length && <p style={muted}>Customer records will appear after the first order.</p>}</div>}
+
+          {active === 'Payments' && <div style={panel}><h3 style={{ marginTop: 0 }}>Payment overview</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Recorded order value', money(totalSales), 'Excluding cancelled orders')}{card('COD orders', orders.filter(o => (o.payment_method || 'COD') === 'COD').length, 'Cash on Delivery')}{card('Online payment orders', orders.filter(o => o.payment_method === 'ONLINE').length, 'Online gateway is not yet enabled')}</div><p style={muted}>This section reports the payment method saved with each order. It does not process or reconcile payments.</p></div>}
+
+          {active === 'Shipping' && <div style={{ display: 'grid', gap: 10 }}>{orders.filter(o => ['Shipped', 'Delivered'].includes(o.status)).map(o => <div key={o.id} style={panel}><b>#{String(o.id).slice(0, 8).toUpperCase()} · {o.customer_name}</b><div style={muted}>{o.phone} · {o.status}</div><div style={{ marginTop: 8 }}>Tracking: {o.tracking_number || 'Not added'}</div></div>)}{!orders.some(o => ['Shipped', 'Delivered'].includes(o.status)) && <div style={panel}>No shipped orders yet. Update an order status and tracking number in Orders.</div>}<p style={muted}>Carrier booking and live courier tracking are not connected yet.</p></div>}
+
+          {active === 'Reports' && <div style={panel}><h3 style={{ marginTop: 0 }}>Store report</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Total orders', orders.length, 'All recorded orders')}{card('Net recorded sales', money(totalSales), 'Cancelled orders excluded')}{card('Average order value', money(orders.filter(o => o.status !== 'Cancelled').length ? totalSales / orders.filter(o => o.status !== 'Cancelled').length : 0), 'Based on non-cancelled orders')}{card('Products in stock', products.filter(p => Number(p.stock_qty) > 0).length, 'Catalogue items with stock')}</div><h4>Order status breakdown</h4>{STATUSES.map(s => <div key={s} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderTop: '1px solid #edf1f5' }}><span>{s}</span><b>{orders.filter(o => (o.status || 'Placed') === s).length}</b></div>)}</div>}
+          <p style={{ ...muted, marginTop: 20 }}>Dashboard figures are calculated from the current Supabase records returned by the admin APIs.</p>
+        </section>
+      </div>
+      <style jsx>{`
+        @media (max-width: 760px) {
+          div[style*="grid-template-columns: minmax(0px, 220px)"] { grid-template-columns: 1fr !important; }
+          aside { border-right: 0 !important; border-bottom: 1px solid #e5ebf2; padding: 8px !important; overflow-x: auto; }
+          aside nav { display: flex !important; min-width: max-content; }
+          aside nav button { white-space: nowrap; }
+          aside > div:last-child { display: none; }
+          section { padding: 16px 12px !important; }
+        }
+        @media (max-width: 560px) {
+          section article { padding: 14px !important; }
+        }
+      `}</style>
     </main>
   );
 }
