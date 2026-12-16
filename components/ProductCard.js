@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import CountryPrice from '@/components/CountryPrice';
 
 export default function ProductCard({ product }) {
   const price = Number(product.sale_price || product.mrp || 0);
@@ -16,7 +17,7 @@ export default function ProductCard({ product }) {
       <div className="ll-product-card-info">
         <span className="ll-product-category">{product.category || 'LOOPER LEAP'}</span>
         <h3>{product.name}</h3>
-        <div className="ll-product-prices"><strong>₹{price.toLocaleString('en-IN')}</strong>{mrp > price && <del>₹{mrp.toLocaleString('en-IN')}</del>}</div>
+        <div className="ll-product-prices"><strong><CountryPrice product={product} /></strong></div>
       </div>
     </Link>
   );
