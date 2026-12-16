@@ -19,7 +19,7 @@ export default async function Home() {
       <StoreHeader />
       <section className="ll-entry-grid" aria-label="Shop LOOPER LEAP collections">
         {departments.map((department, index) => {
-          const product = products.find((item) => item.category === department.name && (item.image_urls?.length || item.image_url));
+          const product = products.find((item) => item.category === department.name && item.is_featured && (item.image_urls?.length || item.image_url));
           const image = product?.image_urls?.[0] || product?.image_url;
           return (
             <Link href={department.href} className="ll-entry-card" key={department.name}>
