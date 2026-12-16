@@ -13,11 +13,17 @@ export default function Cart() {
   useEffect(() => {
     const match = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
     if (match && ['IN', 'AE', 'SA'].includes(decodeURIComponent(match[1]))) setCountry(decodeURIComponent(match[1]));
+    const syncCountry = () => {
+      const current = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
+      setCountry(current && ['IN', 'AE', 'SA'].includes(decodeURIComponent(current[1])) ? decodeURIComponent(current[1]) : 'IN');
+    };
+    window.addEventListener('ll-country-change', syncCountry);
     try {
       const saved = JSON.parse(localStorage.getItem('looper-cart') || '[]');
       setItems(Array.isArray(saved) ? saved : []);
     } catch { setItems([]); }
     setLoaded(true);
+    return () => window.removeEventListener('ll-country-change', syncCountry);
   }, []);
 
   useEffect(() => {
