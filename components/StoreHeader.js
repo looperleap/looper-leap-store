@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import BrandWordmark from '@/components/BrandWordmark';
 
 const departments = [
   { name: 'Baby', href: '/shop?category=Baby', links: ['Tops', 'T-Shirts', 'Bottoms', 'Sets', 'Rompers', 'Bodysuits', 'Nightwear'] },
@@ -17,7 +18,7 @@ export default function StoreHeader() {
       <div className="ll-announcement"><span>WELCOME TO OUR WORLD</span><b>•</b><span>EVERYDAY COMFORT, THOUGHTFULLY MADE</span></div>
       <header className="ll-header ll-retail-header">
         <button className="ll-mobile-menu" type="button" aria-label="Open categories" onClick={() => setOpenMenu(openMenu === 'mobile' ? '' : 'mobile')}>☰</button>
-        <Link className="ll-wordmark" href="/"><img className="ll-neon-wordmark" src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" /></Link>
+        <Link className="ll-wordmark" href="/"><BrandWordmark /></Link>
         <nav aria-label="Main navigation">
           {departments.map((item) => <button key={item.name} type="button" className={openMenu === item.name ? 'active' : ''} onClick={() => setOpenMenu(openMenu === item.name ? '' : item.name)}>{item.name}<span>⌄</span></button>)}
           <Link href="/shop?sort=newest">NEW IN</Link>
