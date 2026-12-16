@@ -23,13 +23,12 @@ export default async function ProductPage({ params }) {
   return (
     <main className="kids-store">
       <div className="kids-announcement">
-        🌈 LOOPER LEAP — Little Style. Big Smile! 🐰
+        LITTLE STYLE. BIG SMILE.
       </div>
 
       <header className="kids-header">
         <Link href="/" className="kids-logo">
-          🐰 <span className="logo-blue">LOOPER</span>{' '}
-          <span className="logo-yellow">LEAP</span>
+          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
         </Link>
 
         <nav className="kids-nav">
@@ -147,10 +146,10 @@ export default async function ProductPage({ params }) {
 
       <footer className="kids-footer">
         <div className="footer-logo">
-          🐰 <span>LOOPER</span> <strong>LEAP</strong>
+          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
         </div>
         <p>Little Style. Big Smile.</p>
-        <small>© 2026 LOOPER LEAP. All Rights Reserved.</small>
+        <small>© 2026. All Rights Reserved.</small>
       </footer>
     </main>
   );
