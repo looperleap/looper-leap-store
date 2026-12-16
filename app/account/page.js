@@ -98,6 +98,24 @@ export default function AccountPage() {
     finally { setBusy(false); }
   }
 
+  async function signInWithGoogle() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const { error } = await getSupabaseBrowserClient().auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/account`,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (error) throw error;
+    } catch (error) {
+      setMessage(error.message || 'Google sign-in could not be started. Please try again.');
+      setBusy(false);
+    }
+  }
+
   async function sendRecoveryOtp(event) {
     event.preventDefault();
     setBusy(true);
@@ -220,6 +238,31 @@ export default function AccountPage() {
                 <button type="button" onClick={() => { setMode('signup'); setMessage(''); setPassword(''); setConfirmPassword(''); }} style={tabStyle(mode === 'signup')}>Create account</button>
                 <button type="button" onClick={() => { setMode('login'); setMessage(''); setPassword(''); setConfirmPassword(''); }} style={tabStyle(mode === 'login')}>Login</button>
               </div>
+            )}
+
+            {mode !== 'forgot' && (
+              <>
+                <button
+                  type="button"
+                  onClick={signInWithGoogle}
+                  disabled={busy}
+                  style={{
+                    width: '100%', minHeight: 48, display: 'flex', alignItems: 'center',
+                    justifyContent: 'center', gap: 12, padding: '12px 16px',
+                    border: '1px solid #d9ddd9', borderRadius: 3, background: '#fff',
+                    color: '#202522', fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                    opacity: busy ? 0.65 : 1,
+                  }}
+                >
+                  <span aria-hidden="true" style={{ fontSize: 19, fontWeight: 800, color: '#4285F4' }}>G</span>
+                  Continue with Google
+                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0', color: '#929892', fontSize: 10, letterSpacing: '0.1em' }}>
+                  <span style={{ height: 1, flex: 1, background: '#e7e7e1' }} />
+                  OR CONTINUE WITH EMAIL
+                  <span style={{ height: 1, flex: 1, background: '#e7e7e1' }} />
+                </div>
+              </>
             )}
 
             {mode === 'forgot' ? (
