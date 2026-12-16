@@ -5,6 +5,11 @@ alter table public.products
   add column if not exists fabric_details text,
   add column if not exists care_instructions text;
 
+-- The security migration revokes broad table SELECT. Explicitly grant the
+-- newly-added, non-sensitive global catalogue fields to storefront roles.
+grant select (country_pricing, fabric_details, care_instructions)
+  on table public.products to anon, authenticated;
+
 do $$
 begin
   if not exists (
