@@ -8,13 +8,22 @@ import BrandWordmark from '@/components/BrandWordmark';
 export default function Cart() {
   const [items, setItems] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [country, setCountry] = useState('IN');
 
   useEffect(() => {
+    const match = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
+    if (match && ['IN', 'AE', 'SA'].includes(decodeURIComponent(match[1]))) setCountry(decodeURIComponent(match[1]));
+    const syncCountry = () => {
+      const current = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
+      setCountry(current && ['IN', 'AE', 'SA'].includes(decodeURIComponent(current[1])) ? decodeURIComponent(current[1]) : 'IN');
+    };
+    window.addEventListener('ll-country-change', syncCountry);
     try {
       const saved = JSON.parse(localStorage.getItem('looper-cart') || '[]');
       setItems(Array.isArray(saved) ? saved : []);
     } catch { setItems([]); }
     setLoaded(true);
+    return () => window.removeEventListener('ll-country-change', syncCountry);
   }, []);
 
   useEffect(() => {
@@ -54,7 +63,7 @@ export default function Cart() {
               ))}
               <Link className="ll-cart-continue" href="/shop">← CONTINUE SHOPPING</Link>
             </div>
-            <aside className="ll-cart-summary"><p className="ll-eyebrow">ORDER SUMMARY</p><div><span>Items</span><strong>{count}</strong></div><div><span>Subtotal</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><div className="ll-cart-total"><span>TOTAL</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><p className="ll-cart-cod-note">Delivery and final order confirmation are shown at checkout.</p><Link href="/checkout" className="ll-matte-button">PROCEED TO CHECKOUT ↗</Link></aside>
+            <aside className="ll-cart-summary"><p className="ll-eyebrow">ORDER SUMMARY</p><div><span>Items</span><strong>{count}</strong></div><div><span>Subtotal</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><div className="ll-cart-total"><span>TOTAL</span><strong>₹{total.toLocaleString('en-IN')}</strong></div>{country === 'IN' ? <><p className="ll-cart-cod-note">Delivery and final order confirmation are shown at checkout.</p><Link href="/checkout" className="ll-matte-button">PROCEED TO CHECKOUT ↗</Link></> : <p className="ll-cart-cod-note">International checkout is not open yet. Switch your country to India to place a domestic order. Your current bag uses India pricing.</p>}</aside>
           </div>
         )}
       </section>

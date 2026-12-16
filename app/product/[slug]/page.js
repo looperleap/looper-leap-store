@@ -5,15 +5,13 @@ import ProductGallery from '@/components/ProductGallery';
 import ProductPurchase from '@/components/components/ProductPurchase';
 import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
+import CountryPrice from '@/components/CountryPrice';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ProductPage({ params }) {
   const product = await getProduct(params.slug);
   if (!product) notFound();
-  const price = Number(product.sale_price || product.mrp || 0);
-  const mrp = Number(product.mrp || price);
-  const discount = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
   return (
     <main className="ll-storefront ll-product-page">
@@ -25,7 +23,10 @@ export default async function ProductPage({ params }) {
           <p className="ll-eyebrow">{product.category || 'LOOPER LEAP COLLECTION'}</p>
           <h1>{product.name}</h1>
           <p className="ll-product-description">{product.description || 'Everyday comfort, thoughtfully made.'}</p>
-          <div className="ll-product-detail-price"><strong>₹{price.toLocaleString('en-IN')}</strong>{mrp > price && <del>₹{mrp.toLocaleString('en-IN')}</del>}{discount > 0 && <span>{discount}% OFF</span>}</div>
+          {product.fabric_details && <section className="ll-product-spec"><h2>Fabric & feel</h2><p>{product.fabric_details}</p></section>}
+          {product.care_instructions && <section className="ll-product-spec"><h2>Care instructions</h2><p>{product.care_instructions}</p></section>}
+          {Array.isArray(product.sizes) && product.sizes.length > 0 && <section className="ll-product-spec"><h2>Available sizes</h2><p>{product.sizes.join(' · ')}</p></section>}
+          <div className="ll-product-detail-price"><strong><CountryPrice product={product} /></strong></div>
           {!product.in_stock && <p className="ll-stock-unavailable">CURRENTLY UNAVAILABLE</p>}
           <ProductPurchase product={product} />
           <div className="ll-product-secondary-actions"><Link href="/cart">VIEW SHOPPING BAG ↗</Link><Link href="/shop">CONTINUE SHOPPING</Link></div>

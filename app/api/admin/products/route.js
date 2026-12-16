@@ -47,7 +47,7 @@ export async function GET(request) {
 
   const { data, error } = await supabaseAdmin
     .from('products')
-    .select('id,name,slug,category,mrp,sale_price,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
+    .select('id,name,slug,category,mrp,sale_price,country_pricing,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
     .order('created_at', { ascending: false });
 
   if (error) return databaseErrorResponse(error);
@@ -82,12 +82,29 @@ export async function POST(request) {
       description: body.description || '',
       mrp,
       sale_price: salePrice,
+      country_pricing: body.country_pricing && typeof body.country_pricing === 'object' && !Array.isArray(body.country_pricing) ? body.country_pricing : {},
+      fabric_details: String(body.fabric_details || '').trim(),
+      care_instructions: String(body.care_instructions || '').trim(),
       stock_qty: Math.floor(stockQty),
       sizes: Array.isArray(body.sizes) ? body.sizes : [],
       image_url: body.image_url || null,
       is_featured: Boolean(body.is_featured),
       is_active: body.is_active !== false
     };
+
+    for (const code of ['AE', 'SA']) {
+      const price = product.country_pricing[code];
+      if (price === undefined) continue;
+      if (!price || typeof price !== 'object' || Array.isArray(price)) {
+        return NextResponse.json({ error: 'Country prices must be valid objects.' }, { status: 400 });
+      }
+      const localMrp = Number(price.mrp || 0);
+      const localSale = Number(price.sale_price || 0);
+      if (![localMrp, localSale].every(Number.isFinite) || localMrp < 0 || localSale < 0 || (price.enabled === true && (localMrp <= 0 || localSale <= 0 || localSale > localMrp))) {
+        return NextResponse.json({ error: 'Enter valid MRP and sale price for each enabled country.' }, { status: 400 });
+      }
+      product.country_pricing[code] = { mrp: localMrp, sale_price: localSale, enabled: price.enabled === true };
+    }
 
     if (body.stock_by_size && typeof body.stock_by_size === 'object' && !Array.isArray(body.stock_by_size)) {
       const cleanStock = {};
