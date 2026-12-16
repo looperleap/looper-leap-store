@@ -13,7 +13,7 @@ const NAV = [
 ];
 const EMPTY_PRODUCT = {
   name: '', slug: '', category: 'Baby', description: '', mrp: '',
-  sale_price: '', stock_qty: '', sizes: '', image_url: '', is_featured: false
+  sale_price: '', stock_qty: '', sizes: '', size_stock: '', image_url: '', is_featured: false
 };
 const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 18, padding: 20, boxShadow: '0 8px 28px #12233b08' };
 const field = { width: '100%', padding: '11px 12px', border: '1px solid #d9e2ec', borderRadius: 10, marginTop: 6, boxSizing: 'border-box', fontSize: 14, background: '#fff' };
@@ -37,6 +37,7 @@ export default function Admin() {
   const [productLoading, setProductLoading] = useState(false);
   const [orderLoading, setOrderLoading] = useState(false);
   const [stockDrafts, setStockDrafts] = useState({});
+  const [sizeStockDrafts, setSizeStockDrafts] = useState({});
   const [categoryDrafts, setCategoryDrafts] = useState({});
   const [orderDrafts, setOrderDrafts] = useState({});
   const [trackingDrafts, setTrackingDrafts] = useState({});
@@ -53,6 +54,7 @@ export default function Admin() {
       const rows = result.products || [];
       setProducts(rows);
       setStockDrafts(Object.fromEntries(rows.map(p => [p.slug, String(p.stock_qty ?? 0)])));
+      setSizeStockDrafts(Object.fromEntries(rows.map(p => [p.slug, p.stock_by_size && typeof p.stock_by_size === 'object' ? { ...p.stock_by_size } : Object.fromEntries((Array.isArray(p.sizes) ? p.sizes : []).map(size => [size, '']))])));
       setCategoryDrafts(Object.fromEntries(rows.map(p => [p.slug, CATEGORIES.includes(p.category) ? p.category : 'Baby'])));
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setProductLoading(false); }
@@ -119,7 +121,7 @@ export default function Admin() {
       const response = await fetch('/api/admin/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({ ...product, mrp: Number(product.mrp), sale_price: Number(product.sale_price), stock_qty: qty, category: categoryDrafts[product.slug] || product.category, sizes: Array.isArray(product.sizes) ? product.sizes : [] })
+        body: JSON.stringify({ ...product, mrp: Number(product.mrp), sale_price: Number(product.sale_price), stock_qty: qty, category: categoryDrafts[product.slug] || product.category, sizes: Array.isArray(product.sizes) ? product.sizes : [], ...(product.stock_by_size ? { stock_by_size: sizeStockDrafts[product.slug] || product.stock_by_size } : {}) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Stock update failed.');
@@ -164,7 +166,7 @@ export default function Admin() {
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean) })
+        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean), stock_by_size: Object.fromEntries(newProduct.size_stock.split(',').map(pair => pair.trim()).filter(Boolean).map(pair => { const [size, qty] = pair.split(':'); return [size.trim(), Number(qty)]; })) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Product save failed.');
@@ -266,6 +268,7 @@ export default function Admin() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>MRP<input name="mrp" type="number" min="0" step="0.01" value={newProduct.mrp} onChange={updateNewProduct} style={field} required /></label><label style={muted}>Sale price<input name="sale_price" type="number" min="0" step="0.01" value={newProduct.sale_price} onChange={updateNewProduct} style={field} required /></label></div>
               <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
               <label style={muted}>Sizes (comma separated)<input name="sizes" value={newProduct.sizes} onChange={updateNewProduct} style={field} placeholder="0-3M, 3-6M, 6-9M" /></label>
+              <label style={muted}>Opening stock by size (size:qty)<input name="size_stock" value={newProduct.size_stock} onChange={updateNewProduct} style={field} placeholder="0-3M:10, 3-6M:15, 6-9M:20" /></label>
               <label style={muted}>Images (up to 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 8) { setMessage('❌ Maximum 8 images.'); e.target.value = ''; return; } setNewImages(files); }} style={field} /></label>
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}><input type="checkbox" name="is_featured" checked={newProduct.is_featured} onChange={updateNewProduct} /> Set as this category’s front cover</label>
               <button type="submit" disabled={busy} style={{ ...primary, width: '100%', marginTop: 16 }}>Save product</button>
@@ -273,7 +276,7 @@ export default function Admin() {
             <div style={panel}><h3 style={{ marginTop: 0 }}>Product catalogue ({products.length})</h3>{products.map(p => <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #edf1f5', padding: '11px 0' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Stock {p.stock_qty}</div></div><button onClick={() => setActive('Inventory')} style={{ ...primary, padding: '7px 10px' }}>Manage</button></div>)}</div>
           </div>}
 
-          {active === 'Inventory' && <div style={panel}><h3 style={{ marginTop: 0 }}>Stock levels</h3>{productLoading ? <p>Loading products…</p> : products.map(p => <div key={p.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 100px minmax(120px,170px) auto', gap: 10, alignItems: 'center', padding: '12px 0', borderTop: '1px solid #edf1f5' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)}{Number(p.stock_qty) <= 5 ? ' · LOW STOCK' : ''}</div></div><label style={muted}>Qty<input type="number" min="0" step="1" value={stockDrafts[p.slug] ?? ''} onChange={e => setStockDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field} /></label><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button onClick={() => saveStock(p)} disabled={busy} style={primary}>Save</button>{p.is_featured ? <span style={{ ...muted, alignSelf: 'center', color: '#087a48', fontWeight: 800 }}>✓ Category cover</span> : <button onClick={() => setCategoryCover(p)} disabled={busy} style={{ ...primary, background: '#ffc900', color: '#172536' }}>Set as Category Cover</button>}</div><div style={{ gridColumn: '1 / -1' }}><ProductImageManager slug={p.slug} password={password} initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={loadProducts} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', color: '#b42318', marginTop: 9 }}>Delete product</button></div></div>)}</div>}
+          {active === 'Inventory' && <div style={{ display: 'grid', gap: 14 }}><div style={panel}><h3 style={{ marginTop: 0 }}>Size-wise stock levels</h3><p style={muted}>Enter the available quantity separately for every size. Saving updates the total stock automatically.</p>{productLoading ? <p>Loading products…</p> : products.map(p => <div key={p.id} style={{ padding: '15px 0', borderTop: '1px solid #edf1f5' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Total stock: {p.stock_qty}</div></div><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label></div>{(Array.isArray(p.sizes) ? p.sizes : []).length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(105px,1fr))', gap: 9, marginTop: 12 }}>{p.sizes.map(size => <label key={size} style={muted}>{size} Qty<input type="number" min="0" step="1" value={sizeStockDrafts[p.slug]?.[size] ?? ''} placeholder={p.stock_by_size ? '0' : 'Set qty'} onChange={e => setSizeStockDrafts(current => ({ ...current, [p.slug]: { ...(current[p.slug] || {}), [size]: e.target.value } }))} style={field} /></label>)}</div> : <p style={muted}>Add sizes to this product before setting size-wise stock.</p>}<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button onClick={() => { const values = sizeStockDrafts[p.slug] || {}; if ((p.sizes || []).some(size => values[size] === '' || values[size] === undefined || !Number.isInteger(Number(values[size])) || Number(values[size]) < 0)) { setMessage('❌ Enter a whole-number stock quantity for every size.'); return; } saveStock({ ...p, stock_by_size: values, stock_qty: Object.values(values).reduce((sum, qty) => sum + Number(qty), 0) }); }} disabled={busy || !(p.sizes || []).length} style={primary}>Save size stock</button>{p.is_featured ? <span style={{ ...muted, alignSelf: 'center', color: '#087a48', fontWeight: 800 }}>✓ Category cover</span> : <button onClick={() => setCategoryCover(p)} disabled={busy} style={{ ...primary, background: '#ffc900', color: '#172536' }}>Set as Category Cover</button>}</div><div style={{ marginTop: 12 }}><ProductImageManager slug={p.slug} password={password} initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={loadProducts} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', marginTop: 9 }}>Delete product</button></div></div>)}</div></div>}
 
           {active === 'Categories' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{CATEGORIES.map(c => <div key={c} style={panel}><div style={muted}>CATEGORY</div><h2>{c}</h2><div style={{ fontSize: 28, fontWeight: 900 }}>{products.filter(p => p.category === c).length}</div><div style={muted}>Products</div><button style={{ ...primary, marginTop: 12 }} onClick={() => { setCategoryFilter(c); setActive('Inventory'); }}>View stock</button></div>)}</div>}
 
