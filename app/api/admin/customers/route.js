@@ -1,13 +1,11 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isAdminRequest } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
-  const supplied = request.headers.get('x-admin-password');
-  if (!process.env.ADMIN_PASSWORD || supplied !== process.env.ADMIN_PASSWORD) {
-    return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
-  }
+  if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
   const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
