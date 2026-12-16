@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
-export default function ProductImageManager({ slug, password, initialImages = [], onUploaded }) {
+export default function ProductImageManager({ slug, initialImages = [], onUploaded }) {
   const inputRef = useRef(null);
   const [images, setImages] = useState(initialImages);
   const [files, setFiles] = useState([]);
@@ -34,7 +35,7 @@ export default function ProductImageManager({ slug, password, initialImages = []
       body.append('replace', 'false');
       files.forEach((file) => body.append('images', file));
       const response = await fetch('/api/admin/product-images', {
-        method: 'POST', headers: { 'x-admin-password': password }, body
+        method: 'POST', headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, body
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Upload failed');
@@ -66,7 +67,7 @@ export default function ProductImageManager({ slug, password, initialImages = []
     try {
       const response = await fetch('/api/admin/product-images', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
         body: JSON.stringify({ slug, images: nextImages })
       });
       const result = await response.json();
