@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import ProductImageManager from '@/components/admin/ProductImageManager';
 import BrandWordmark from '@/components/BrandWordmark';
@@ -32,6 +32,8 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [registeredCustomers, setRegisteredCustomers] = useState([]);
+  const [customerLoading, setCustomerLoading] = useState(false);
   const [productLoading, setProductLoading] = useState(false);
   const [orderLoading, setOrderLoading] = useState(false);
   const [stockDrafts, setStockDrafts] = useState({});
@@ -70,25 +72,24 @@ export default function Admin() {
     finally { setOrderLoading(false); }
   }, [password]);
 
+  const loadCustomers = useCallback(async () => {
+    setCustomerLoading(true);
+    try {
+      const response = await fetch('/api/admin/customers', { headers: { 'x-admin-password': password }, cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load customers.');
+      setRegisteredCustomers(result.customers || []);
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setCustomerLoading(false); }
+  }, [password]);
+
   useEffect(() => {
     if (loggedIn) {
       loadProducts();
       loadOrders();
+      loadCustomers();
     }
-  }, [loggedIn, loadProducts, loadOrders]);
-
-  const customers = useMemo(() => {
-    const map = new Map();
-    orders.forEach(order => {
-      const key = order.phone || order.email || order.customer_name || order.id;
-      const current = map.get(key) || { name: order.customer_name || 'Customer', phone: order.phone || '', email: order.email || '', count: 0, spent: 0, latest: order.created_at };
-      current.count += 1;
-      current.spent += Number(order.total_amount || 0);
-      if (order.created_at && (!current.latest || order.created_at > current.latest)) current.latest = order.created_at;
-      map.set(key, current);
-    });
-    return Array.from(map.values()).sort((a, b) => b.spent - a.spent);
-  }, [orders]);
+  }, [loggedIn, loadProducts, loadOrders, loadCustomers]);
 
   const totalSales = orders.filter(o => o.status !== 'Cancelled').reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
   const lowStock = products.filter(p => Number(p.stock_qty || 0) <= 5);
@@ -203,7 +204,7 @@ export default function Admin() {
     Products: ['Products', 'Create products and manage product images.'],
     Inventory: ['Inventory', 'Monitor stock levels and update quantities.'],
     Categories: ['Categories', 'View product counts by your store categories.'],
-    Customers: ['Customers', 'Customer directory built from recorded orders.'],
+    Customers: ['Customers', 'All registered customer accounts and contact details.'],
     Payments: ['Payments', 'Payment methods and recorded order values.'],
     Shipping: ['Shipping', 'Shipment progress and tracking references.'],
     Reports: ['Reports', 'Sales and order summaries from recorded orders.']
@@ -228,7 +229,7 @@ export default function Admin() {
         <section style={{ padding: '24px clamp(14px,3vw,32px)', minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 20 }}>
             <div><h1 style={{ margin: 0, fontSize: 29 }}>{heading[0]}</h1><p style={{ ...muted, marginTop: 5 }}>{heading[1]}</p></div>
-            <button onClick={() => { loadProducts(); loadOrders(); }} style={primary} disabled={productLoading || orderLoading}>↻ Refresh data</button>
+            <button onClick={() => { loadProducts(); loadOrders(); loadCustomers(); }} style={primary} disabled={productLoading || orderLoading}>↻ Refresh data</button>
           </div>
           {message && <div role="status" style={{ ...panel, marginBottom: 16, padding: 12, background: '#fff9e8', borderColor: '#f4df9a', fontWeight: 700 }}>{message}</div>}
 
@@ -276,7 +277,14 @@ export default function Admin() {
 
           {active === 'Categories' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{CATEGORIES.map(c => <div key={c} style={panel}><div style={muted}>CATEGORY</div><h2>{c}</h2><div style={{ fontSize: 28, fontWeight: 900 }}>{products.filter(p => p.category === c).length}</div><div style={muted}>Products</div><button style={{ ...primary, marginTop: 12 }} onClick={() => { setCategoryFilter(c); setActive('Inventory'); }}>View stock</button></div>)}</div>}
 
-          {active === 'Customers' && <div style={panel}><h3 style={{ marginTop: 0 }}>Customer directory · {customers.length}</h3>{customers.map((c, i) => <div key={c.phone || c.email || i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: 12, borderTop: '1px solid #edf1f5' }}><b>{c.name}</b><span style={muted}>{c.phone}</span><span style={muted}>{c.email}</span><span style={muted}>{c.count} order(s)</span><b>{money(c.spent)}</b></div>)}{!customers.length && <p style={muted}>Customer records will appear after the first order.</p>}</div>}
+          {active === 'Customers' && <div style={panel}>
+            <h3 style={{ marginTop: 0 }}>Registered customers · {registeredCustomers.length}</h3>
+            <p style={muted}>Customer accounts created on the LOOPER LEAP website.</p>
+            {customerLoading ? <p>Loading customer accounts…</p> : registeredCustomers.map((c) => <div key={c.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: 12, borderTop: '1px solid #edf1f5' }}>
+              <b>{c.name || 'Name not provided'}</b><span style={muted}>{c.email || 'No email'}</span><span style={muted}>{c.phone || 'Mobile not provided'}</span><span style={muted}>Joined: {c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : '—'}</span><span style={{ ...muted, color: c.email_confirmed_at ? '#087a48' : '#a16207' }}>{c.email_confirmed_at ? 'Email verified' : 'Email pending verification'}</span>
+            </div>)}
+            {!customerLoading && !registeredCustomers.length && <p style={muted}>No registered customer accounts yet.</p>}
+          </div>}
 
           {active === 'Payments' && <div style={panel}><h3 style={{ marginTop: 0 }}>Payment overview</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Recorded order value', money(totalSales), 'Excluding cancelled orders')}{card('COD orders', orders.filter(o => (o.payment_method || 'COD') === 'COD').length, 'Cash on Delivery')}{card('Online payment orders', orders.filter(o => o.payment_method === 'ONLINE').length, 'Online gateway is not yet enabled')}</div><p style={muted}>COD orders are saved in the store database only. No payment gateway, courier COD collection, merchant bank account, or automatic settlement is connected yet. Online payments are disabled.</p></div>}
 
