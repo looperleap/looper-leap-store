@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import BrandWordmark from '@/components/BrandWordmark';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 export default function Checkout() {
   const [form, setForm] = useState({
@@ -20,13 +21,27 @@ export default function Checkout() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [accessToken, setAccessToken] = useState('');
 
   useEffect(() => {
+    let active = true;
+    try {
+      const supabase = getSupabaseBrowserClient();
+      supabase.auth.getSession().then(({ data }) => {
+        if (!active) return;
+        const session = data.session;
+        if (!session) { window.location.replace('/account?next=/checkout'); return; }
+        setAccessToken(session.access_token);
+        const metadata = session.user.user_metadata || {};
+        setForm(current => ({ ...current, name: metadata.full_name || '', phone: metadata.phone || '', email: session.user.email || '' }));
+      });
+    } catch (error) { setMessage(error.message); }
     try {
       setItems(JSON.parse(localStorage.getItem('looper-cart') || '[]'));
     } catch {
       setItems([]);
     }
+    return () => { active = false; };
   }, []);
 
   const total = items.reduce(
@@ -57,7 +72,8 @@ export default function Checkout() {
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + accessToken
         },
         body: JSON.stringify({
           customer_name: form.name,
@@ -165,13 +181,14 @@ export default function Checkout() {
               }}
             >
               <h2>🚚 Delivery Details</h2>
+              <p style={{ color: '#718096' }}>Signed in as {form.email}</p>
 
               <input
                 type="text"
                 name="name"
                 placeholder="Full Name"
                 value={form.name}
-                onChange={update}
+                readOnly
                 required
                 style={inputStyle}
               />
@@ -181,7 +198,7 @@ export default function Checkout() {
                 name="phone"
                 placeholder="10 Digit Mobile Number"
                 value={form.phone}
-                onChange={update}
+                readOnly
                 required
                 pattern="[0-9]{10}"
                 maxLength={10}
@@ -191,9 +208,9 @@ export default function Checkout() {
               <input
                 type="email"
                 name="email"
-                placeholder="Email Address (Optional)"
+                placeholder="Email Address"
                 value={form.email}
-                onChange={update}
+                readOnly
                 style={inputStyle}
               />
 
