@@ -51,7 +51,7 @@ export async function GET(request) {
 
   const { data, error } = await supabaseAdmin
     .from('products')
-    .select('id,name,slug,category,mrp,sale_price,stock_qty,sizes,image_url,is_active,is_featured,created_at')
+    .select('id,name,slug,category,mrp,sale_price,stock_qty,sizes,image_url,image_urls,is_active,is_featured,created_at')
     .order('created_at', { ascending: false });
 
   if (error) return databaseErrorResponse(error);
