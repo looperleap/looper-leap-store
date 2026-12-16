@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
 
 export default function Cart() {
@@ -10,209 +11,54 @@ export default function Cart() {
 
   useEffect(() => {
     try {
-      setItems(JSON.parse(localStorage.getItem('looper-cart') || '[]'));
-    } catch {
-      setItems([]);
-    }
+      const saved = JSON.parse(localStorage.getItem('looper-cart') || '[]');
+      setItems(Array.isArray(saved) ? saved : []);
+    } catch { setItems([]); }
     setLoaded(true);
   }, []);
 
   useEffect(() => {
-    if (loaded) {
-      localStorage.setItem('looper-cart', JSON.stringify(items));
-    }
+    if (loaded) localStorage.setItem('looper-cart', JSON.stringify(items));
   }, [items, loaded]);
 
-  const updateQuantity = (index, change) => {
-    setItems((current) =>
-      current
-        .map((item, i) =>
-          i === index
-            ? { ...item, quantity: Math.max(1, Number(item.quantity || 1) + change) }
-            : item
-        )
-    );
-  };
+  const updateQuantity = (index, change) => setItems(current => current.map((item, i) =>
+    i === index ? { ...item, quantity: Math.max(1, Number(item.quantity || 1) + change) } : item
+  ));
+  const removeItem = index => setItems(current => current.filter((_, i) => i !== index));
+  const total = items.reduce((sum, item) => sum + Number(item.sale_price || item.mrp || 0) * Number(item.quantity || 1), 0);
+  const count = items.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
 
-  const removeItem = (index) => {
-    setItems((current) => current.filter((_, i) => i !== index));
-  };
-
-  const total = items.reduce(
-    (sum, item) =>
-      sum + Number(item.sale_price || item.mrp || 0) * Number(item.quantity || 1),
-    0
-  );
-
-  if (!loaded) return <main className="kids-store"><p>Loading your bag...</p></main>;
+  if (!loaded) return <main className="ll-storefront ll-cart-page"><p className="ll-cart-loading">Loading shopping bag…</p></main>;
 
   return (
-    <main className="kids-store">
-      <div className="kids-announcement">
-        LITTLE STYLE. BIG SMILE.
-      </div>
-
-      <header className="kids-header">
-        <Link href="/" className="kids-logo">
-          <BrandWordmark />
-        </Link>
-
-        <nav className="kids-nav">
-          <Link href="/">Home</Link>
-          <Link href="/shop">Shop</Link>
-          <Link href="/cart">Cart 🛍️</Link>
-        </nav>
-      </header>
-
-      <section className="section">
-        <div style={{ textAlign: 'center', marginBottom: 30 }}>
-          <h1 style={{ color: '#48a8ef', fontSize: 40 }}>
-            My Shopping Bag 🛍️
-          </h1>
-          <p className="muted">Your little one's favourites are waiting!</p>
-        </div>
-
+    <main className="ll-storefront ll-cart-page">
+      <StoreHeader />
+      <section className="ll-cart-content">
+        <div className="ll-cart-heading"><p className="ll-eyebrow">YOUR LOOPER LEAP SELECTION</p><h1>Shopping Bag</h1><p>{count} {count === 1 ? 'ITEM' : 'ITEMS'} IN YOUR BAG</p></div>
         {items.length === 0 ? (
-          <div style={{
-            textAlign: 'center',
-            padding: 55,
-            background: '#eaf7ff',
-            borderRadius: 25
-          }}>
-            <div style={{ fontSize: 75 }}>🐰</div>
-            <h2>Your bag is empty!</h2>
-            <p>Let's find something cute for your little one.</p>
-            <Link href="/shop" className="kids-button">
-              Explore Shop 💛
-            </Link>
-          </div>
+          <div className="ll-cart-empty"><p className="ll-eyebrow">NOTHING SELECTED YET</p><h2>Your bag is waiting.</h2><p>Explore the collection and find something made for everyday comfort.</p><Link href="/shop" className="ll-matte-button">EXPLORE THE COLLECTION ↗</Link></div>
         ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) minmax(250px, 320px)',
-            gap: 25,
-            alignItems: 'start'
-          }}>
-            <div>
+          <div className="ll-cart-layout">
+            <div className="ll-cart-items">
               {items.map((item, index) => (
-                <div key={`${item.id || item.slug || item.name}-${index}`} style={{
-                  display: 'flex',
-                  gap: 18,
-                  alignItems: 'center',
-                  padding: 18,
-                  marginBottom: 15,
-                  background: '#fff',
-                  borderRadius: 20,
-                  boxShadow: '0 4px 18px #0000000a',
-                  flexWrap: 'wrap'
-                }}>
-                  {item.image_url ? (
-                    <img
-                      src={item.image_url}
-                      alt={item.name}
-                      style={{
-                        width: 100,
-                        height: 110,
-                        objectFit: 'contain',
-                        background: '#eaf7ff',
-                        borderRadius: 15
-                      }}
-                    />
-                  ) : (
-                    <div style={{
-                      width: 100,
-                      height: 110,
-                      display: 'grid',
-                      placeItems: 'center',
-                      background: '#eaf7ff',
-                      borderRadius: 15,
-                      fontSize: 45
-                    }}>
-                      🐰
-                    </div>
-                  )}
-
-                  <div style={{ flex: 1, minWidth: 130 }}>
-                    <h3>{item.name}</h3>
-                    <strong style={{ color: '#239b70', fontSize: 19 }}>
-                      ₹{Number(item.sale_price || item.mrp || 0)}
-                    </strong>
-
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      marginTop: 12
-                    }}>
-                      <button type="button" onClick={() => updateQuantity(index, -1)}>−</button>
-                      <strong>{item.quantity || 1}</strong>
-                      <button type="button" onClick={() => updateQuantity(index, 1)}>+</button>
-                    </div>
+                <article className="ll-cart-item" key={String(item.id || item.slug || item.name) + '-' + index}>
+                  <div className="ll-cart-image">{item.image_url ? <img src={item.image_url} alt={item.name} /> : <span>LOOPER LEAP</span>}</div>
+                  <div className="ll-cart-item-info">
+                    <p className="ll-eyebrow">LOOPER LEAP</p><h2>{item.name}</h2>
+                    <p className="ll-cart-size">SIZE: <strong>{item.size || 'Free Size'}</strong></p>
+                    <p className="ll-cart-unit-price">₹{Number(item.sale_price || item.mrp || 0).toLocaleString('en-IN')} <span> / UNIT</span></p>
+                    <div className="ll-cart-item-controls"><div className="ll-quantity-control"><button type="button" onClick={() => updateQuantity(index, -1)} aria-label="Decrease quantity">−</button><span>{item.quantity || 1}</span><button type="button" onClick={() => updateQuantity(index, 1)} aria-label="Increase quantity">+</button></div><button className="ll-cart-remove" type="button" onClick={() => removeItem(index)}>REMOVE</button></div>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => removeItem(index)}
-                    style={{
-                      border: 0,
-                      background: '#fff0e9',
-                      color: '#d9534f',
-                      padding: '10px 14px',
-                      borderRadius: 20,
-                      cursor: 'pointer',
-                      fontWeight: 800
-                    }}
-                  >
-                    Remove ✕
-                  </button>
-                </div>
+                  <strong className="ll-cart-line-total">₹{(Number(item.sale_price || item.mrp || 0) * Number(item.quantity || 1)).toLocaleString('en-IN')}</strong>
+                </article>
               ))}
+              <Link className="ll-cart-continue" href="/shop">← CONTINUE SHOPPING</Link>
             </div>
-
-            <aside style={{
-              padding: 25,
-              background: '#fff5c9',
-              borderRadius: 22
-            }}>
-              <h2>Order Summary</h2>
-              <p>Items: {items.reduce((sum, item) => sum + Number(item.quantity || 1), 0)}</p>
-              <hr />
-              <h2 style={{ color: '#239b70' }}>
-                Total: ₹{total.toLocaleString('en-IN')}
-              </h2>
-              <Link
-                href="/checkout"
-                className="kids-button"
-                style={{
-                  display: 'block',
-                  textAlign: 'center',
-                  marginTop: 20
-                }}
-              >
-                Proceed to Checkout →
-              </Link>
-              <Link
-                href="/shop"
-                style={{
-                  display: 'block',
-                  textAlign: 'center',
-                  marginTop: 15
-                }}
-              >
-                Continue Shopping
-              </Link>
-            </aside>
+            <aside className="ll-cart-summary"><p className="ll-eyebrow">ORDER SUMMARY</p><div><span>Items</span><strong>{count}</strong></div><div><span>Subtotal</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><div className="ll-cart-total"><span>TOTAL</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><p className="ll-cart-cod-note">Delivery and final order confirmation are shown at checkout.</p><Link href="/checkout" className="ll-matte-button">PROCEED TO CHECKOUT ↗</Link></aside>
           </div>
         )}
       </section>
-
-      <footer className="kids-footer">
-        <div className="footer-logo">
-          <BrandWordmark />
-        </div>
-        <p>Little Style. Big Smile.</p>
-        <small>© 2026. All Rights Reserved.</small>
-      </footer>
+      <footer className="ll-store-footer"><Link href="/" className="ll-store-footer-logo"><BrandWordmark /></Link><p>THE LEADER OF ELITE.</p><div><Link href="/shop">SHOP</Link><Link href="/account">ACCOUNT</Link><Link href="/cart">SHOPPING BAG</Link></div><small>© {new Date().getFullYear()} LOOPER LEAP. ALL RIGHTS RESERVED.</small></footer>
     </main>
   );
 }
