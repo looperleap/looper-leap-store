@@ -74,7 +74,7 @@ export default function Admin() {
       setTrackingDrafts(Object.fromEntries(rows.map(o => [o.id, o.tracking_number || ''])));
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setOrderLoading(false); }
-  }, [password]);
+  }, []);
 
   const loadCustomers = useCallback(async () => {
     setCustomerLoading(true);
@@ -85,7 +85,7 @@ export default function Admin() {
       setRegisteredCustomers(result.customers || []);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setCustomerLoading(false); }
-  }, [password]);
+  }, []);
 
   useEffect(() => {
     if (loggedIn) {
