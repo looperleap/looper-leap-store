@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getProduct } from '@/lib/data';
 import ProductGallery from '@/components/ProductGallery';
+import BrandWordmark from '@/components/BrandWordmark';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ export default async function ProductPage({ params }) {
 
       <header className="kids-header">
         <Link href="/" className="kids-logo">
-          <img src="/brand/looper-leap-neon-wordmark.webp" alt="LOOPER LEAP" className="brand-wordmark-image" />
+          <BrandWordmark />
         </Link>
 
         <nav className="kids-nav">
