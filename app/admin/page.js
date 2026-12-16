@@ -19,6 +19,7 @@ export default function Admin() {
   const [products, setProducts] = useState([]);
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [stockDrafts, setStockDrafts] = useState({});
+  const [categoryDrafts, setCategoryDrafts] = useState({});
   const [newProductImages, setNewProductImages] = useState([]);
 
   const loadProducts = useCallback(async () => {
@@ -44,6 +45,7 @@ export default function Admin() {
       }
       setProducts(result.products || []);
       setStockDrafts(Object.fromEntries((result.products || []).map((item) => [item.slug, String(item.stock_qty ?? 0)])));
+      setCategoryDrafts(Object.fromEntries((result.products || []).map((item) => [item.slug, ['Baby', 'Girls', 'Boys', 'Maternity'].includes(item.category) ? item.category : ''])));
     } catch (error) {
       setMessage('❌ ' + error.message);
     } finally {
@@ -108,8 +110,34 @@ export default function Admin() {
     }
   }
 
+  async function deleteProduct(item) {
+    const confirmed = window.confirm(`Delete ${item.name}? This cannot be undone.`);
+    if (!confirmed) return;
+    setLoading(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/admin/products', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        body: JSON.stringify({ slug: item.slug })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Product delete failed.');
+      setMessage('🗑️ Product deleted: ' + item.name);
+      await loadProducts();
+    } catch (error) {
+      setMessage('❌ ' + error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function saveStock(item) {
     const quantity = Number(stockDrafts[item.slug]);
+    if (!['Baby', 'Girls', 'Boys', 'Maternity'].includes(categoryDrafts[item.slug])) {
+      setMessage('❌ Please select Baby, Girls, Boys or Maternity category.');
+      return;
+    }
     if (!Number.isInteger(quantity) || quantity < 0) {
       setMessage('❌ Stock must be a whole number zero or greater.');
       return;
@@ -125,6 +153,7 @@ export default function Admin() {
           mrp: Number(item.mrp),
           sale_price: Number(item.sale_price),
           stock_qty: quantity,
+          category: categoryDrafts[item.slug],
           sizes: Array.isArray(item.sizes) ? item.sizes : []
         })
       });
@@ -187,15 +216,23 @@ export default function Admin() {
           {inventoryLoading ? <p>Loading products...</p> : products.length === 0 ? <p>No products found yet. Add your first product below.</p> : (
             <div style={{ display: 'grid', gap: 12 }}>
               {products.map((item) => (
-                <div key={item.id || item.slug} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto', alignItems: 'center', gap: 12, padding: 14, border: '1px solid #e4eef5', borderRadius: 15 }}>
+                <div key={item.id || item.slug} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto auto auto', alignItems: 'center', gap: 12, padding: 14, border: '1px solid #e4eef5', borderRadius: 15 }}>
                   <div style={{ minWidth: 0 }}>
                     <strong>{item.name}</strong>
-                    <div className="muted">{item.category} · ₹{item.sale_price} {item.is_active === false ? '· Inactive' : ''}</div>
+                    <div className="muted">₹{item.sale_price} {item.is_active === false ? '· Inactive' : ''}</div>
+                    <label style={{ display: 'block', marginTop: 8, fontSize: 12, fontWeight: 800 }}>Category
+                      <select value={categoryDrafts[item.slug] ?? ''} onChange={(e) => setCategoryDrafts((current) => ({ ...current, [item.slug]: e.target.value }))} style={{ ...inputStyle, maxWidth: 190, padding: 8, marginTop: 4 }}>
+                        <option value="">Select category</option><option value="Baby">Baby</option><option value="Girls">Girls</option><option value="Boys">Boys</option><option value="Maternity">Maternity</option>
+                      </select>
+                    </label>
                   </div>
                   <label style={{ fontSize: 12, fontWeight: 800 }}>Stock
                     <input aria-label={'Stock quantity for ' + item.name} type="number" min="0" step="1" value={stockDrafts[item.slug] ?? ''} onChange={(e) => setStockDrafts((current) => ({ ...current, [item.slug]: e.target.value }))} style={{ ...inputStyle, width: 92, marginTop: 4, padding: 9 }} />
                   </label>
-                  <button type="button" className="kids-button" disabled={loading} onClick={() => saveStock(item)}>Save</button>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <button type="button" className="kids-button" disabled={loading} onClick={() => saveStock(item)}>Save</button>
+                    <button type="button" className="kids-button" disabled={loading} onClick={() => deleteProduct(item)} style={{ background: '#b42318', color: '#fff' }}>Delete</button>
+                  </div>
                   <div style={{ gridColumn: '1 / -1' }}>
                     <ProductImageManager
                       slug={item.slug}
@@ -218,7 +255,7 @@ export default function Admin() {
           <input name="slug" value={product.slug} onChange={update} placeholder="cute-cotton-t-shirt" style={inputStyle} required />
           <label>Category</label>
           <select name="category" value={product.category} onChange={update} style={inputStyle}>
-            <option>Baby</option><option>Kids</option><option>Girls</option><option>Boys</option><option>Maternity</option>
+            <option value="Baby">Baby</option><option value="Girls">Girls</option><option value="Boys">Boys</option><option value="Maternity">Maternity</option>
           </select>
           <label>Description</label>
           <textarea name="description" value={product.description} onChange={update} placeholder="Describe your product..." rows={4} style={inputStyle} />
