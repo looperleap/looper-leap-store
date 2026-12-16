@@ -927,3 +927,13 @@ footer,
 .ll-footer-bottom>div{display:flex;gap:20px;flex-wrap:wrap}
 @media(max-width:900px){.ll-department-home .ll-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:28px}.ll-department-home .ll-entry-photo{height:clamp(250px,48vw,420px)}}
 @media(max-width:600px){.ll-department-home .ll-entry-grid{gap:11px;padding:18px 12px 35px}.ll-department-home .ll-entry-photo{height:clamp(205px,64vw,300px)}.ll-department-home .ll-entry-caption{left:13px;bottom:15px}.ll-department-home .ll-entry-caption h1{font-size:18px}.ll-department-home .ll-entry-arrow{right:10px;bottom:14px}.ll-department-home .ll-entry-meta{padding-top:9px}.ll-department-home .ll-entry-meta span{font-size:8px}.ll-department-home .ll-entry-meta b{font-size:8px}.ll-footer-top{grid-template-columns:1fr;gap:30px}.ll-footer-brand-panel{padding-left:0}.ll-footer-directory{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 18px}.ll-footer-bottom{align-items:flex-start;flex-direction:column}.ll-directory-footer{padding:35px 20px 18px}}
+
+
+/* Registered LOOPER LEAP cheetah brand mark */
+.ll-home .ll-wordmark{display:inline-flex;align-items:center;gap:9px}
+.ll-home .ll-cheetah-mark{display:block;width:64px;height:30px;object-fit:contain;flex:none}
+.ll-home .ll-footer-wordmark{display:inline-flex;align-items:center;gap:13px}
+.ll-home .ll-footer-cheetah-mark{width:108px;height:48px;object-fit:contain;display:block}
+.ll-home .ll-footer-bottom-brand{display:inline-flex;align-items:center;gap:9px}
+.ll-home .ll-footer-bottom-brand img{width:52px;height:25px;object-fit:contain;display:block}
+@media(max-width:700px){.ll-home .ll-cheetah-mark{width:48px;height:24px}.ll-home .ll-footer-cheetah-mark{width:82px;height:38px}}
