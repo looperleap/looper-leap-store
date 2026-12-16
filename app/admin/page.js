@@ -47,6 +47,14 @@ export default function Admin() {
   const [newImages, setNewImages] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState('All');
 
+  useEffect(() => {
+    let active = true;
+    getSupabaseBrowserClient().auth.getSession().then(({ data, error }) => {
+      if (active && !error && data?.session) setLoggedIn(true);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const loadProducts = useCallback(async () => {
     setProductLoading(true);
     try {
