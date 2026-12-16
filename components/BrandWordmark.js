@@ -5,7 +5,7 @@ export default function BrandWordmark({ className = '' }) {
         <span className="brand-wordmark-looper">LOOPER</span>
         <span className="brand-wordmark-leap">LEAP</span>
       </span>
-      <sup>TM</sup>
+      <sup>™</sup>
     </span>
   );
 }

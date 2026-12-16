@@ -1054,3 +1054,19 @@ footer,
   background: transparent !important;
   border: 0 !important;
 }
+
+
+/* LOOPER LEAP admin brand: precise alignment, flat matte finish, real trademark glyph */
+.ll-admin-brand{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;line-height:1;text-align:center}
+.ll-admin-brand .brand-wordmark{display:inline-flex;align-items:flex-start;justify-content:center;gap:0;font-family:Arial,Helvetica,sans-serif!important;font-size:clamp(28px,4vw,38px)!important;font-weight:800!important;letter-spacing:-1.35px!important;line-height:1!important;text-transform:uppercase!important;text-shadow:none!important;-webkit-font-smoothing:antialiased}
+.ll-admin-brand .brand-wordmark-main{display:inline-flex!important;align-items:baseline;gap:5px!important;font-size:1em!important;line-height:1!important}
+.ll-admin-brand .brand-wordmark-looper{color:#168da6!important;-webkit-text-fill-color:#168da6!important;text-shadow:none!important}
+.ll-admin-brand .brand-wordmark-leap{color:#b38c3d!important;-webkit-text-fill-color:#b38c3d!important;text-shadow:none!important}
+.ll-admin-brand .brand-wordmark sup{align-self:flex-start!important;margin:1px 0 0 4px!important;font:700 10px/1 Arial,Helvetica,sans-serif!important;color:#333!important;-webkit-text-fill-color:#333!important;text-shadow:none!important}
+.ll-admin-brand-caption{font:600 9px/1.2 Arial,Helvetica,sans-serif;letter-spacing:2.1px;color:#78818a;text-transform:uppercase}
+.ll-admin-brand-header{align-items:flex-start;text-align:left;gap:5px}
+.ll-admin-brand-header .brand-wordmark{font-size:25px!important;letter-spacing:-.9px!important}
+.ll-admin-brand-header .brand-wordmark-main{gap:4px!important}
+.ll-admin-brand-header .brand-wordmark sup{font-size:8px!important;margin-top:0!important}
+.ll-admin-brand-header .ll-admin-brand-caption{font-size:8px;letter-spacing:1.8px}
+@media(max-width:480px){.ll-admin-brand-header .brand-wordmark{font-size:22px!important}.ll-admin-brand .brand-wordmark{font-size:27px!important}}

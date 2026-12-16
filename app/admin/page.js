@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import ProductImageManager from '@/components/admin/ProductImageManager';
+import BrandWordmark from '@/components/BrandWordmark';
 
 const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
 const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
@@ -171,7 +172,7 @@ export default function Admin() {
   if (!loggedIn) return (
     <main className="kids-store" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20, background: '#f4f8fc' }}>
       <form onSubmit={e => { e.preventDefault(); if (password.trim()) { setMessage(''); setLoggedIn(true); } }} style={{ ...panel, width: 'min(100%,390px)', textAlign: 'center', padding: 30 }}>
-        <div style={{ fontSize: 42, fontWeight: 950, letterSpacing: -2 }}><span style={{ color: '#08b8e8' }}>LOOPER</span> <span style={{ color: '#ffc900' }}>LEAP</span></div>
+        <div className="ll-admin-brand"><BrandWordmark /></div>
         <h2 style={{ marginBottom: 6 }}>Admin Sign In</h2><p style={muted}>Store management portal</p>
         <input type="password" placeholder="Admin password" value={password} onChange={e => setPassword(e.target.value)} style={field} required />
         <button type="submit" style={{ ...primary, width: '100%', marginTop: 14 }}>Sign in</button>
@@ -197,7 +198,7 @@ export default function Admin() {
   return (
     <main className="kids-store" style={{ minHeight: '100vh', background: '#f4f7fb', color: '#172536' }}>
       <header style={{ background: '#fff', borderBottom: '1px solid #e5ebf2', padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 23, fontWeight: 950, letterSpacing: -1 }}><span style={{ color: '#08b8e8' }}>LOOPER</span> <span style={{ color: '#ffc900' }}>LEAP</span><span style={{ ...muted, display: 'block', letterSpacing: 1, fontSize: 10 }}>STORE MANAGEMENT</span></div>
+        <div className="ll-admin-brand ll-admin-brand-header"><BrandWordmark /><span className="ll-admin-brand-caption">STORE MANAGEMENT</span></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={() => { setLoggedIn(false); setPassword(''); setProducts([]); setOrders([]); }} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)', minHeight: 'calc(100vh - 68px)' }}>
@@ -261,7 +262,7 @@ export default function Admin() {
 
           {active === 'Customers' && <div style={panel}><h3 style={{ marginTop: 0 }}>Customer directory · {customers.length}</h3>{customers.map((c, i) => <div key={c.phone || c.email || i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: 12, borderTop: '1px solid #edf1f5' }}><b>{c.name}</b><span style={muted}>{c.phone}</span><span style={muted}>{c.email}</span><span style={muted}>{c.count} order(s)</span><b>{money(c.spent)}</b></div>)}{!customers.length && <p style={muted}>Customer records will appear after the first order.</p>}</div>}
 
-          {active === 'Payments' && <div style={panel}><h3 style={{ marginTop: 0 }}>Payment overview</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Recorded order value', money(totalSales), 'Excluding cancelled orders')}{card('COD orders', orders.filter(o => (o.payment_method || 'COD') === 'COD').length, 'Cash on Delivery')}{card('Online payment orders', orders.filter(o => o.payment_method === 'ONLINE').length, 'Online gateway is not yet enabled')}</div><p style={muted}>This section reports the payment method saved with each order. It does not process or reconcile payments.</p></div>}
+          {active === 'Payments' && <div style={panel}><h3 style={{ marginTop: 0 }}>Payment overview</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Recorded order value', money(totalSales), 'Excluding cancelled orders')}{card('COD orders', orders.filter(o => (o.payment_method || 'COD') === 'COD').length, 'Cash on Delivery')}{card('Online payment orders', orders.filter(o => o.payment_method === 'ONLINE').length, 'Online gateway is not yet enabled')}</div><p style={muted}>COD orders are saved in the store database only. No payment gateway, courier COD collection, merchant bank account, or automatic settlement is connected yet. Online payments are disabled.</p></div>}
 
           {active === 'Shipping' && <div style={{ display: 'grid', gap: 10 }}>{orders.filter(o => ['Shipped', 'Delivered'].includes(o.status)).map(o => <div key={o.id} style={panel}><b>#{String(o.id).slice(0, 8).toUpperCase()} · {o.customer_name}</b><div style={muted}>{o.phone} · {o.status}</div><div style={{ marginTop: 8 }}>Tracking: {o.tracking_number || 'Not added'}</div></div>)}{!orders.some(o => ['Shipped', 'Delivered'].includes(o.status)) && <div style={panel}>No shipped orders yet. Update an order status and tracking number in Orders.</div>}<p style={muted}>Carrier booking and live courier tracking are not connected yet.</p></div>}
 
