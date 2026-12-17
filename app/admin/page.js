@@ -278,7 +278,7 @@ export default function Admin() {
     <main className="kids-store" style={{ minHeight: '100vh', background: '#f4f7fb', color: '#172536' }}>
       <header style={{ background: '#fff', borderBottom: '1px solid #e5ebf2', padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div className="ll-admin-brand ll-admin-brand-header"><BrandWordmark /><span className="ll-admin-brand-caption">STORE MANAGEMENT</span></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={signOutAdmin} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/admin/coupons" style={{ ...muted, textDecoration: 'none', fontWeight: 800 }}>Coupons & Marketing ↗</Link><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={signOutAdmin} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)', minHeight: 'calc(100vh - 68px)' }}>
         <aside style={{ background: '#fff', borderRight: '1px solid #e5ebf2', padding: 14 }}>
