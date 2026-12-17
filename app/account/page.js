@@ -220,7 +220,7 @@ export default function AccountPage() {
               <label style={labelStyle}>PIN code{input(address.pincode, e => setAddress({ ...address, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) }), '6-digit PIN code', { inputMode: 'numeric', maxLength: 6, pattern: '[1-9][0-9]{5}', required: true })}</label>
               <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Saving…' : 'Save profile & address'}</button>
             </form>
-            <p style={{ marginTop: 18 }}><Link href="/checkout" style={{ color: '#087fa0', fontWeight: 700 }}>Continue to checkout →</Link></p><p style={{ marginTop: 12 }}><Link href="/account/returns" style={{ color: '#087fa0', fontWeight: 700 }}>Request a return →</Link></p>
+            <p style={{ marginTop: 18 }}><Link href="/account/orders" style={{ color: '#087fa0', fontWeight: 700 }}>View order history →</Link></p><p style={{ marginTop: 18 }}><Link href="/checkout" style={{ color: '#087fa0', fontWeight: 700 }}>Continue to checkout →</Link></p><p style={{ marginTop: 12 }}><Link href="/account/returns" style={{ color: '#087fa0', fontWeight: 700 }}>Request a return →</Link></p>
             <button type="button" onClick={logout} style={{ ...submitStyle, marginTop: 10, background: '#fff', borderColor: '#deded9' }}>Sign out</button>
           </>
         ) : (
