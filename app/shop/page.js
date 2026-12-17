@@ -30,6 +30,9 @@ const styleTerms = {
   'Knit Pants': ['pant', 'pants', 'trouser', 'jogger'],
   'Knit Shorts': ['short'],
   'Knit Nightwear': ['nightwear', 'night suit', 'sleepwear', 'pyjama', 'pajama'],
+  'Pyjama Sets': ['pyjama', 'pajama', 'night suit', 'sleepwear'],
+  'Night Suits': ['night suit', 'nightwear', 'sleepwear', 'pyjama', 'pajama'],
+  'Sleepwear': ['sleepwear', 'nightwear', 'night suit', 'pyjama', 'pajama'],
   'Knit Co-ord Sets': ['co-ord', 'coord', 'co ord', 'set', 'combo'],
   'Tops': ['top', 'tops'], 'T-Shirts': ['t-shirt', 'tshirt', 'tee'],
   'Bottoms': ['pant', 'pants', 'trouser', 'jogger', 'legging', 'short'],
@@ -134,6 +137,7 @@ export default async function Shop({ searchParams }) {
           <form action="/shop" method="GET" className="ll-search-form">
             {category !== 'All' && <input type="hidden" name="category" value={category} />}
             {style && <input type="hidden" name="style" value={style} />}
+            {sort !== 'newest' && <input type="hidden" name="sort" value={sort} />}
             {collection && <input type="hidden" name="collection" value={collection} />}
             {saleOnly && <input type="hidden" name="sale" value="true" />}
             <input type="search" name="search" placeholder="Search the collection" defaultValue={search} aria-label="Search products" />
