@@ -6,7 +6,7 @@ export async function POST(request) {
  try {
   const body = await request.json();
   const email = String(body.email || '').trim().toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
   if (body.consent !== true) return NextResponse.json({ error: 'Please provide consent to receive LOOPER LEAP updates.' }, { status: 400 });
   const { error } = await supabaseAdmin.from('newsletter_subscribers').upsert({ email, is_subscribed: true, consented_at: new Date().toISOString(), consent_source: 'storefront', unsubscribed_at: null, updated_at: new Date().toISOString() }, { onConflict: 'email' });
   if (error) throw error;
