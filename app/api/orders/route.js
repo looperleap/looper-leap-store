@@ -119,14 +119,17 @@ export async function POST(request) {
     if (error) {
       const conflict = /only .* left|insufficient stock|unavailable|no longer available|invalid item quantity or size/i.test(error.message || '');
       const couponFailure = /COUPON:/i.test(error.message || '');
+      const couponSchemaMissing = Boolean(orderPayload.coupon_code) && /function .*place_order_with_stock_and_coupon.*(not found|schema cache)|could not find the function/i.test(error.message || '');
       // Never expose internal stock quantities or raw database messages to customers.
       return NextResponse.json({
-        error: couponFailure
+        error: couponSchemaMissing
+          ? 'Coupon checkout is not enabled yet. The Stage 12 database migration must be applied after backup and approval.'
+          : couponFailure
           ? (error.message.split('COUPON:')[1] || 'Coupon is no longer valid. Please reapply it.').trim()
           : conflict
             ? 'Sorry, this size is currently unavailable or the requested quantity cannot be fulfilled. Please update your bag.'
             : 'We could not place your order right now. Please try again.'
-      }, { status: couponFailure ? 422 : conflict ? 409 : 500 });
+      }, { status: couponSchemaMissing ? 503 : couponFailure ? 422 : conflict ? 409 : 500 });
     }
     return NextResponse.json({ order: data }, { status: 201 });
   } catch (error) {
