@@ -19,5 +19,11 @@ export async function GET(request) {
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) return NextResponse.json({ error: 'Could not load your order history.' }, { status: 500 });
-  return NextResponse.json({ orders: data || [] });
+  const orderRows = data || [];
+  let invoiceOrderIds = new Set();
+  if (orderRows.length) {
+    const invoiceResult = await supabaseAdmin.from('invoices').select('order_id').in('order_id', orderRows.map(order => order.id));
+    if (!invoiceResult.error) invoiceOrderIds = new Set((invoiceResult.data || []).map(invoice => invoice.order_id));
+  }
+  return NextResponse.json({ orders: orderRows.map(order => ({ ...order, invoice_available: invoiceOrderIds.has(order.id) })) });
 }

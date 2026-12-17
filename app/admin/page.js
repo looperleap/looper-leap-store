@@ -15,7 +15,7 @@ const NAV = [
 ];
 const EMPTY_PRODUCT = {
   name: '', slug: '', category: 'Baby', description: '', fabric_details: '', care_instructions: '', mrp: '',
-  sale_price: '', stock_qty: '', sizes: '', size_stock: '', image_url: '', is_featured: false
+  sale_price: '', stock_qty: '', sizes: '', size_stock: '', image_url: '', hsn_code: '', gst_rate: '', is_featured: false
 };
 const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 18, padding: 20, boxShadow: '0 8px 28px #12233b08' };
 const field = { width: '100%', padding: '11px 12px', border: '1px solid #d9e2ec', borderRadius: 10, marginTop: 6, boxSizing: 'border-box', fontSize: 14, background: '#fff' };
@@ -278,7 +278,7 @@ export default function Admin() {
     <main className="kids-store" style={{ minHeight: '100vh', background: '#f4f7fb', color: '#172536' }}>
       <header style={{ background: '#fff', borderBottom: '1px solid #e5ebf2', padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div className="ll-admin-brand ll-admin-brand-header"><BrandWordmark /><span className="ll-admin-brand-caption">STORE MANAGEMENT</span></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/admin/coupons" style={{ ...muted, textDecoration: 'none', fontWeight: 800 }}>Coupons & Marketing ↗</Link><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={signOutAdmin} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/admin/invoices" style={{ ...muted, textDecoration: 'none', fontWeight: 800 }}>GST Invoices ↗</Link><Link href="/admin/coupons" style={{ ...muted, textDecoration: 'none', fontWeight: 800 }}>Coupons & Marketing ↗</Link><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={signOutAdmin} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)', minHeight: 'calc(100vh - 68px)' }}>
         <aside style={{ background: '#fff', borderRight: '1px solid #e5ebf2', padding: 14 }}>
@@ -344,7 +344,8 @@ export default function Admin() {
               <label style={muted}>Fabric & feel<textarea name="fabric_details" value={newProduct.fabric_details} onChange={updateNewProduct} rows={2} style={field} placeholder="Example: Premium combed cotton, soft and breathable." /></label>
               <label style={muted}>Care instructions<textarea name="care_instructions" value={newProduct.care_instructions} onChange={updateNewProduct} rows={2} style={field} placeholder="Example: Machine wash cold with similar colours." /></label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>MRP<input name="mrp" type="number" min="0" step="0.01" value={newProduct.mrp} onChange={updateNewProduct} style={field} required /></label><label style={muted}>Sale price<input name="sale_price" type="number" min="0" step="0.01" value={newProduct.sale_price} onChange={updateNewProduct} style={field} required /></label></div>
-              <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>HSN code<input name="hsn_code" inputMode="numeric" pattern="[0-9]{4,8}" value={newProduct.hsn_code} onChange={updateNewProduct} style={field} placeholder="4, 6 or 8 digit HSN" /></label><label style={muted}>GST rate (%)<input name="gst_rate" type="number" min="0" max="100" step="0.01" value={newProduct.gst_rate} onChange={updateNewProduct} style={field} placeholder="As per HSN classification" /></label></div>
+               <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
               <label style={muted}>Sizes (comma separated)<input name="sizes" value={newProduct.sizes} onChange={updateNewProduct} style={field} placeholder="0-3M, 3-6M, 6-9M" /></label>
               <label style={muted}>Opening stock by size (size:qty)<input name="size_stock" value={newProduct.size_stock} onChange={updateNewProduct} style={field} placeholder="0-3M:10, 3-6M:15, 6-9M:20" /></label>
               <label style={muted}>Images (up to 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 8) { setMessage('❌ Maximum 8 images.'); e.target.value = ''; return; } setNewImages(files); }} style={field} /></label>

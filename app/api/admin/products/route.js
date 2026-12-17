@@ -48,11 +48,16 @@ export async function GET(request) {
 
   const { data, error } = await supabaseAdmin
     .from('products')
-    .select('id,name,slug,category,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
+    .select('id,name,slug,category,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate')
     .order('created_at', { ascending: false });
 
+  if (error && /hsn_code|gst_rate|schema cache/i.test(error.message || '')) {
+    const fallback = await supabaseAdmin.from('products').select('id,name,slug,category,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at').order('created_at', { ascending: false });
+    if (fallback.error) return databaseErrorResponse(fallback.error);
+    return NextResponse.json({ products: fallback.data || [], gst_fields_pending: true });
+  }
   if (error) return databaseErrorResponse(error);
-  return NextResponse.json({ products: data || [] });
+  return NextResponse.json({ products: data || [], gst_fields_pending: false });
 }
 
 export async function POST(request) {
@@ -75,6 +80,11 @@ export async function POST(request) {
     if (![mrp, salePrice, stockQty].every(Number.isFinite) || mrp < 0 || salePrice < 0 || stockQty < 0) {
       return NextResponse.json({ error: 'Enter valid non-negative prices and stock quantity.' }, { status: 400 });
     }
+    const hsnCode = String(body.hsn_code || '').trim();
+    const gstRateInput = body.gst_rate === '' || body.gst_rate == null ? null : Number(body.gst_rate);
+    if ((hsnCode && !/^[0-9]{4,8}$/.test(hsnCode)) || (gstRateInput !== null && (!Number.isFinite(gstRateInput) || gstRateInput < 0 || gstRateInput > 100)) || Boolean(hsnCode) !== (gstRateInput !== null)) {
+      return NextResponse.json({ error: 'Enter both a valid 4–8 digit HSN code and a valid GST rate from 0 to 100.' }, { status: 400 });
+    }
     if (salePrice > mrp) {
       return NextResponse.json({ error: 'Sale price cannot be higher than the MRP.' }, { status: 400 });
     }
@@ -94,6 +104,8 @@ export async function POST(request) {
       is_featured: Boolean(body.is_featured),
       is_active: body.is_active !== false
     };
+
+    if (hsnCode && gstRateInput !== null) { product.hsn_code = hsnCode; product.gst_rate = gstRateInput; }
 
     if (body.stock_by_size && typeof body.stock_by_size === 'object' && !Array.isArray(body.stock_by_size)) {
       const cleanStock = {};
@@ -120,7 +132,7 @@ export async function POST(request) {
     const { data, error } = await supabaseAdmin
       .from('products')
       .upsert(product, { onConflict: 'slug' })
-      .select('id,name,slug,category,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,is_active,is_featured,created_at')
+      .select(hsnCode ? 'id,name,slug,category,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,is_active,is_featured,created_at,hsn_code,gst_rate' : 'id,name,slug,category,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,is_active,is_featured,created_at')
       .single();
 
     if (error) return databaseErrorResponse(error);

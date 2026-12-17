@@ -74,6 +74,7 @@ export default function OrderHistoryPage() {
             </div>
             <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 14 }}>
               <Link href="/track-order" style={{ color: '#087fa0', fontWeight: 700 }}>Track order ↗</Link>
+              {order.invoice_available && <Link href={'/account/orders/' + order.id + '/invoice'} style={{ color: '#087fa0', fontWeight: 700 }}>Download GST invoice ↗</Link>}
               {order.status === 'Delivered' && <Link href="/account/returns" style={{ color: '#087fa0', fontWeight: 700 }}>Request return ↗</Link>}
               {canCustomerCancelOrder(order.status) && <button type="button" disabled={busyId === order.id} onClick={() => cancelOrder(order)} style={{ border: '1px solid #d92d20', background: '#fff', color: '#b42318', padding: '8px 12px', borderRadius: 4 }}>{busyId === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
             </div>
