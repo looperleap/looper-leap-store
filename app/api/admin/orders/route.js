@@ -36,7 +36,8 @@ export async function PATCH(request) {
     const body = await request.json();
     const id = typeof body.id === 'string' ? body.id.trim() : '';
     const status = typeof body.status === 'string' ? body.status.trim() : '';
-    if (!/^[0-9a-f-]{36}$/i.test(id) || !STATUSES.includes(status)) {
+    const trackingNumber = typeof body.tracking_number === 'string' ? body.tracking_number.trim() : undefined;
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !STATUSES.includes(status) || (trackingNumber !== undefined && trackingNumber.length > 100)) {
       return NextResponse.json({ error: 'Choose a valid order status. Shipping statuses will be enabled after courier setup.' }, { status: 400 });
     }
 
@@ -52,7 +53,7 @@ export async function PATCH(request) {
     }
 
     const { data, error } = await supabaseAdmin.from('orders')
-      .update({ status })
+      .update({ status, ...(trackingNumber !== undefined ? { tracking_number: trackingNumber || null } : {}) })
       .eq('id', id)
       .eq('status', oldStatus)
       .select('id, status, total_amount')
