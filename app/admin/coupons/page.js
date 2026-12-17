@@ -6,7 +6,7 @@ import BrandWordmark from '@/components/BrandWordmark';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
-const EMPTY = { id: '', code: '', discount_type: 'percentage', discount_value: '10', min_order: '0', max_discount: '', starts_at: '', expires_at: '', eligible_product_ids: '', eligible_categories: [], per_customer_limit: '1', total_usage_limit: '', active: true };
+const EMPTY = { id: '', code: '', discount_type: 'percent', discount_value: '10', min_order: '0', max_discount: '', starts_at: '', expires_at: '', eligible_product_ids: '', eligible_categories: [], per_customer_limit: '1', total_usage_limit: '', active: true };
 const field = { width: '100%', boxSizing: 'border-box', padding: 11, border: '1px solid #d9e2ec', borderRadius: 8, marginTop: 5, font: 'inherit' };
 const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 14, padding: 18 };
 const localDate = value => { if (!value) return ''; const date = new Date(value); if (!Number.isFinite(date.getTime())) return ''; return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
@@ -110,7 +110,7 @@ export default function AdminCouponsPage() {
           <h2 style={{ marginTop: 0 }}>{form.id ? 'Edit coupon' : 'Create coupon'}</h2>
           <form onSubmit={save} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 13 }}>
             <label>Coupon code<input required maxLength={32} value={form.code} onChange={e => update('code', e.target.value.toUpperCase())} style={field} placeholder="WELCOME10" /></label>
-            <label>Discount type<select value={form.discount_type} onChange={e => update('discount_type', e.target.value)} style={field}><option value="percentage">Percentage (%)</option><option value="fixed">Fixed amount (₹)</option></select></label>
+            <label>Discount type<select value={form.discount_type} onChange={e => update('discount_type', e.target.value)} style={field}><option value="percent">Percentage (%)</option><option value="flat">Fixed amount (₹)</option></select></label>
             <label>Discount value<input type="number" min="0.01" step="0.01" required value={form.discount_value} onChange={e => update('discount_value', e.target.value)} style={field} /></label>
             <label>Minimum order (₹)<input type="number" min="0" step="0.01" value={form.min_order} onChange={e => update('min_order', e.target.value)} style={field} /></label>
             <label>Maximum discount (₹)<input type="number" min="0.01" step="0.01" value={form.max_discount} onChange={e => update('max_discount', e.target.value)} style={field} placeholder="No cap" /></label>
@@ -127,7 +127,7 @@ export default function AdminCouponsPage() {
         <section style={panel}>
           <h2 style={{ marginTop: 0 }}>Coupon list</h2>
           {coupons.map(coupon => <article key={coupon.id} style={{ borderTop: '1px solid #edf1f5', padding: '13px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div><b>{coupon.code}</b> · {coupon.discount_type === 'percentage' ? coupon.discount_value + '%' : '₹' + coupon.discount_value} <span style={{ color: coupon.active ? '#087a48' : '#9a3412' }}>{coupon.active ? 'Active' : 'Inactive'}</span><div style={{ color: '#718096', fontSize: 12 }}>Used {coupon.usage_count || 0}{coupon.total_usage_limit ? ' / ' + coupon.total_usage_limit : ''} · Min ₹{coupon.min_order || 0} · Per customer {coupon.per_customer_limit || 1}</div></div>
+            <div><b>{coupon.code}</b> · {coupon.discount_type === 'percent' ? coupon.discount_value + '%' : '₹' + coupon.discount_value} <span style={{ color: coupon.active ? '#087a48' : '#9a3412' }}>{coupon.active ? 'Active' : 'Inactive'}</span><div style={{ color: '#718096', fontSize: 12 }}>Used {coupon.usage_count || 0}{coupon.total_usage_limit ? ' / ' + coupon.total_usage_limit : ''} · Min ₹{coupon.min_order || 0} · Per customer {coupon.per_customer_limit || 1}</div></div>
             <div style={{ display: 'flex', gap: 8 }}><button type="button" onClick={() => edit(coupon)} disabled={busy}>Edit</button><button type="button" onClick={() => archive(coupon)} disabled={busy || !coupon.active}>Deactivate</button></div>
           </article>)}
           {!coupons.length && <p style={{ color: '#718096' }}>No coupons found, or database migration is pending.</p>}
