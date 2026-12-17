@@ -17,7 +17,7 @@ export async function POST(request) {
   const sellerGstin = process.env.GST_SELLER_GSTIN || '', sellerName = process.env.GST_SELLER_LEGAL_NAME || '';
   const sellerAddress = process.env.GST_SELLER_ADDRESS || '', sellerStateCode = process.env.GST_SELLER_STATE_CODE || '';
   const sellerPincode = process.env.GST_SELLER_PINCODE || '';
-  if (process.env.GST_PRICE_INCLUDES_TAX !== 'true' || !sellerGstin || !sellerName || !sellerAddress || !sellerStateCode || !sellerPincode) {
+  if (process.env.GST_PRICE_INCLUDES_TAX !== 'true' || !sellerGstin || !sellerName || !sellerAddress || !sellerStateCode || !sellerPincode || sellerGstin.slice(0, 2) !== sellerStateCode) {
     return NextResponse.json({ error: 'Configure seller GSTIN, legal name, registered address, state code, PIN code and confirm GST-inclusive product pricing before issuing invoices.' }, { status: 503 });
   }
   try {

@@ -58,12 +58,16 @@ export async function POST(request) {
     }
 
     const productIds = [...new Set(requested.map(item => item.id))];
-    const { data: products, error: productError } = await supabaseAdmin
+    let { data: products, error: productError } = await supabaseAdmin
       .from('products')
-      .select('id,name,slug,sale_price,mrp,stock_qty,stock_by_size,sizes,image_url,is_active')
+      .select('id,name,slug,sale_price,mrp,stock_qty,stock_by_size,sizes,image_url,is_active,hsn_code,gst_rate')
       .in('id', productIds)
       .eq('is_active', true);
-    if (productError) throw productError;
+    if (productError && /hsn_code|gst_rate|schema cache/i.test(productError.message || '')) {
+      const fallback = await supabaseAdmin.from('products').select('id,name,slug,sale_price,mrp,stock_qty,stock_by_size,sizes,image_url,is_active').in('id', productIds).eq('is_active', true);
+      if (fallback.error) throw fallback.error;
+      products = fallback.data;
+    } else if (productError) throw productError;
     if (!products || products.length !== productIds.length) {
       return NextResponse.json({ error: 'A product in your bag is no longer available.' }, { status: 400 });
     }
@@ -88,7 +92,8 @@ export async function POST(request) {
         size: item.size,
         quantity: item.qty,
         sale_price: price,
-        image_url: product.image_url || null
+        image_url: product.image_url || null,
+        ...(product.hsn_code && product.gst_rate !== null && product.gst_rate !== undefined ? { hsn_code: product.hsn_code, gst_rate: Number(product.gst_rate) } : {})
       });
     }
     const totalAmount = normalizedItems.reduce((sum, item) => sum + item.sale_price * item.quantity, 0);

@@ -48,7 +48,7 @@ declare
   v_order public.orders%rowtype;
   v_existing public.invoices%rowtype;
   v_item jsonb;
-  v_product public.products%rowtype;
+  v_product_id uuid;
   v_lines jsonb := '[]'::jsonb;
   v_gross numeric(12,2);
   v_discount numeric(12,2);
@@ -93,12 +93,10 @@ begin
   loop
     v_qty := greatest(0,coalesce((v_item->>'quantity')::integer,0));
     if v_qty = 0 then continue; end if;
-    select * into v_product from public.products where id = (v_item->>'id')::uuid;
-    if not found or coalesce(v_product.hsn_code,'') !~ '^[0-9]{4}([0-9]{2}){0,2}$' or v_product.gst_rate is null then
-      raise exception 'HSN code and GST rate are required for every invoice product';
-    end if;
-    v_hsn := v_product.hsn_code;
-    v_rate := v_product.gst_rate;
+    v_product_id := (v_item->>'id')::uuid;
+    v_hsn := coalesce(v_item->>'hsn_code','');
+    v_rate := nullif(v_item->>'gst_rate','')::numeric;
+    if v_hsn !~ '^[0-9]{4}([0-9]{2}){0,2}
     if v_rate < 0 or v_rate > 100 then raise exception 'Product GST rate is invalid'; end if;
     v_gross := round(coalesce((v_item->>'sale_price')::numeric,0) * v_qty,2);
     if v_gross <= 0 then raise exception 'Invoice line amount is invalid'; end if;
@@ -119,7 +117,68 @@ begin
     v_taxable_total := v_taxable_total + v_taxable;
     v_invoice_total := v_invoice_total + v_gross;
     v_lines := v_lines || jsonb_build_array(jsonb_build_object(
-      'product_id',v_product.id,'description',coalesce(v_item->>'name',v_product.name),
+      'product_id',v_product_id,'description',coalesce(v_item->>'name','Product'),
+      'hsn_code',v_hsn,'gst_rate',v_rate,'size',coalesce(v_item->>'size',''),
+      'quantity',v_qty,'unit_price',round(coalesce((v_item->>'sale_price')::numeric,0),2),
+      'taxable_value',v_taxable,'cgst',case when v_same_state then round(v_tax/2,2) else 0 end,
+      'sgst',case when v_same_state then v_tax-round(v_tax/2,2) else 0 end,
+      'igst',case when not v_same_state then v_tax else 0 end,'line_total',v_gross
+    ));
+  end loop;
+
+  if abs(v_invoice_total - coalesce(v_order.total_amount,0)) > 0.05 then
+    raise exception 'GST invoice total does not reconcile with the paid order total';
+  end if;
+
+  v_fy_start := case when extract(month from current_date) >= 4 then extract(year from current_date)::integer else extract(year from current_date)::integer - 1 end;
+  v_fy_label := v_fy_start::text || '-' || right((v_fy_start + 1)::text,2);
+  v_invoice_number := 'LL/' || v_fy_label || '/' || lpad(nextval('public.looper_leap_invoice_seq')::text,6,'0');
+
+  insert into public.invoices(
+    invoice_number,order_id,seller_gstin,seller_legal_name,seller_address,seller_state_code,seller_pincode,
+    customer_state_code,place_of_supply,taxable_amount,cgst_amount,sgst_amount,igst_amount,invoice_total,invoice_data
+  ) values (
+    v_invoice_number,p_order_id,p_seller_gstin,trim(p_seller_legal_name),trim(p_seller_address),p_seller_state_code,p_seller_pincode,
+    p_customer_state_code,p_customer_state_code,v_taxable_total,v_cgst,v_sgst,v_igst,v_invoice_total,
+    jsonb_build_object(
+      'invoice_number',v_invoice_number,'invoice_date',now(),'currency','INR',
+      'seller',jsonb_build_object('gstin',p_seller_gstin,'legal_name',trim(p_seller_legal_name),'address',trim(p_seller_address),'state_code',p_seller_state_code,'pincode',p_seller_pincode),
+      'buyer',jsonb_build_object('name',v_order.customer_name,'email',v_order.email,'phone',v_order.phone,'address',v_order.address,'city',v_order.city,'state',v_order.state,'pincode',v_order.pincode,'state_code',p_customer_state_code),
+      'place_of_supply',p_customer_state_code,'supply_type',case when v_same_state then 'Intra-state' else 'Inter-state' end,
+      'lines',v_lines,'taxable_amount',v_taxable_total,'cgst',v_cgst,'sgst',v_sgst,'igst',v_igst,'invoice_total',v_invoice_total,
+      'order_id',v_order.id,'payment_method',v_order.payment_method,'payment_status',v_order.payment_status
+    )
+  ) returning * into v_existing;
+  return to_jsonb(v_existing);
+end;
+$function$;
+
+revoke all on function public.create_gst_invoice(uuid,text,text,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.create_gst_invoice(uuid,text,text,text,text,text,text) to service_role;
+ or v_rate is null then
+      raise exception 'Order snapshot is missing verified HSN code or GST rate; do not derive tax from current product settings';
+    end if;
+    if v_rate < 0 or v_rate > 100 then raise exception 'Product GST rate is invalid'; end if;
+    v_gross := round(coalesce((v_item->>'sale_price')::numeric,0) * v_qty,2);
+    if v_gross <= 0 then raise exception 'Invoice line amount is invalid'; end if;
+    -- Store prices are treated as GST-inclusive; tax is backed out of the discounted line value.
+    v_share := case when coalesce(v_order.total_amount,0) + v_discount > 0
+      then round(v_discount * v_gross / (coalesce((select sum((x->>'sale_price')::numeric * (x->>'quantity')::integer)
+        from jsonb_array_elements(coalesce(v_order.items,'[]'::jsonb)) as e(x)),0)),2)
+      else 0 end;
+    v_gross := greatest(v_gross - v_share,0);
+    v_taxable := case when v_rate = 0 then v_gross else round(v_gross * 100 / (100 + v_rate),2) end;
+    v_tax := round(v_gross - v_taxable,2);
+    if v_same_state then
+      v_cgst := v_cgst + round(v_tax / 2,2);
+      v_sgst := v_sgst + (v_tax - round(v_tax / 2,2));
+    else
+      v_igst := v_igst + v_tax;
+    end if;
+    v_taxable_total := v_taxable_total + v_taxable;
+    v_invoice_total := v_invoice_total + v_gross;
+    v_lines := v_lines || jsonb_build_array(jsonb_build_object(
+      'product_id',v_product_id,'description',coalesce(v_item->>'name','Product'),
       'hsn_code',v_hsn,'gst_rate',v_rate,'size',coalesce(v_item->>'size',''),
       'quantity',v_qty,'unit_price',round(coalesce((v_item->>'sale_price')::numeric,0),2),
       'taxable_value',v_taxable,'cgst',case when v_same_state then round(v_tax/2,2) else 0 end,

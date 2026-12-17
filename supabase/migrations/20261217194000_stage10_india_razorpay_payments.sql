@@ -1,6 +1,8 @@
 -- Stage 10: India-only Razorpay payments with time-limited stock reservation.
 -- Source migration only. Do not execute against Production without a verified backup and explicit approval.
 
+alter table public.products add column if not exists hsn_code text, add column if not exists gst_rate numeric(5,2);
+
 alter table public.orders
   add column if not exists payment_status text not null default 'Pending',
   add column if not exists payment_provider text,
@@ -90,7 +92,7 @@ begin
     v_subtotal := v_subtotal + v_price * v_qty;
     v_items := v_items || jsonb_build_array(jsonb_build_object(
       'id',v_product.id,'slug',v_product.slug,'name',v_product.name,'category',v_product.category,
-      'size',v_size,'quantity',v_qty,'sale_price',v_price,'image_url',v_product.image_url
+      'size',v_size,'quantity',v_qty,'sale_price',v_price,'image_url',v_product.image_url,'hsn_code',v_product.hsn_code,'gst_rate',v_product.gst_rate
     ));
   end loop;
 
