@@ -47,7 +47,7 @@ export async function GET(request) {
 
   const { data, error } = await supabaseAdmin
     .from('products')
-    .select('id,name,slug,category,mrp,sale_price,country_pricing,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
+    .select('id,name,slug,category,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
     .order('created_at', { ascending: false });
 
   if (error) return databaseErrorResponse(error);
@@ -78,6 +78,15 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Sale price cannot be higher than the MRP.' }, { status: 400 });
     }
 
+    // Keep any legacy market metadata untouched in the database; it is no longer
+    // returned to the admin UI or used by the India-only storefront.
+    const { data: existingProduct, error: existingProductError } = await supabaseAdmin
+      .from('products')
+      .select('country_pricing')
+      .eq('slug', body.slug.trim())
+      .maybeSingle();
+    if (existingProductError) return databaseErrorResponse(existingProductError);
+
     const product = {
       name: body.name.trim(),
       slug: body.slug.trim(),
@@ -85,7 +94,7 @@ export async function POST(request) {
       description: body.description || '',
       mrp,
       sale_price: salePrice,
-      country_pricing: body.country_pricing && typeof body.country_pricing === 'object' && !Array.isArray(body.country_pricing) ? body.country_pricing : {},
+      country_pricing: existingProduct?.country_pricing && typeof existingProduct.country_pricing === 'object' ? existingProduct.country_pricing : {},
       fabric_details: String(body.fabric_details || '').trim(),
       care_instructions: String(body.care_instructions || '').trim(),
       stock_qty: Math.floor(stockQty),
@@ -94,20 +103,6 @@ export async function POST(request) {
       is_featured: Boolean(body.is_featured),
       is_active: body.is_active !== false
     };
-
-    for (const code of ['AE', 'SA']) {
-      const price = product.country_pricing[code];
-      if (price === undefined) continue;
-      if (!price || typeof price !== 'object' || Array.isArray(price)) {
-        return NextResponse.json({ error: 'Country prices must be valid objects.' }, { status: 400 });
-      }
-      const localMrp = Number(price.mrp || 0);
-      const localSale = Number(price.sale_price || 0);
-      if (![localMrp, localSale].every(Number.isFinite) || localMrp < 0 || localSale < 0 || (price.enabled === true && (localMrp <= 0 || localSale <= 0 || localSale > localMrp))) {
-        return NextResponse.json({ error: 'Enter valid MRP and sale price for each enabled country.' }, { status: 400 });
-      }
-      product.country_pricing[code] = { mrp: localMrp, sale_price: localSale, enabled: price.enabled === true };
-    }
 
     if (body.stock_by_size && typeof body.stock_by_size === 'object' && !Array.isArray(body.stock_by_size)) {
       const cleanStock = {};
@@ -134,7 +129,7 @@ export async function POST(request) {
     const { data, error } = await supabaseAdmin
       .from('products')
       .upsert(product, { onConflict: 'slug' })
-      .select()
+      .select('id,name,slug,category,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,is_active,is_featured,created_at')
       .single();
 
     if (error) return databaseErrorResponse(error);
