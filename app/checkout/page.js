@@ -24,6 +24,10 @@ export default function Checkout() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [accessToken, setAccessToken] = useState('');
+  const [couponCode, setCouponCode] = useState('');
+  const [couponQuote, setCouponQuote] = useState(null);
+  const [couponMessage, setCouponMessage] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -51,6 +55,24 @@ export default function Checkout() {
       sum + Number(p.sale_price || p.mrp || 0) * Number(p.quantity || 1),
     0
   );
+
+  async function applyCoupon() {
+    const code = couponCode.trim().toUpperCase();
+    if (!code) { setCouponMessage('Enter a coupon code.'); setCouponQuote(null); return; }
+    if (!accessToken) { setCouponMessage('Sign in again to apply a coupon.'); return; }
+    setCouponLoading(true); setCouponMessage(''); setCouponQuote(null);
+    try {
+      const response = await fetch('/api/coupons/validate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ code, items: items.map(item => ({ id: item.id, quantity: Number(item.quantity || 1) })) })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Coupon could not be applied.');
+      setCouponQuote(result.quote);
+      setCouponMessage('Coupon applied successfully.');
+    } catch (error) { setCouponMessage(error.message || 'Coupon could not be applied.'); }
+    finally { setCouponLoading(false); }
+  }
 
   function update(e) {
     const value = e.target.name === 'pincode'
@@ -93,7 +115,8 @@ export default function Checkout() {
           pincode: form.pincode,
           items,
           total_amount: total,
-          payment_method: 'COD'
+          payment_method: 'COD',
+          coupon_code: couponQuote?.code || null
         })
       });
 
@@ -105,6 +128,8 @@ export default function Checkout() {
 
       localStorage.removeItem('looper-cart');
       setItems([]);
+      setCouponQuote(null);
+      setCouponCode('');
       setSuccess(true);
 
       setMessage(
@@ -289,6 +314,14 @@ export default function Checkout() {
               borderRadius: 22
             }}>
               <h2>Order Summary 🛍️</h2>
+              <div style={{ margin: '14px 0', padding: 14, background: '#fff', borderRadius: 12 }}>
+                <label htmlFor="coupon-code" style={{ display: 'block', fontWeight: 700, marginBottom: 8 }}>Coupon code</label>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <input id="coupon-code" value={couponCode} onChange={e => { setCouponCode(e.target.value.toUpperCase().slice(0, 32)); setCouponQuote(null); setCouponMessage(''); }} placeholder="Enter coupon code" maxLength={32} style={{ ...inputStyle, flex: '1 1 130px', minWidth: 0, marginBottom: 0 }} />
+                  <button type="button" onClick={applyCoupon} disabled={couponLoading || !couponCode.trim()} className="kids-button">{couponLoading ? 'Checking…' : 'Apply'}</button>
+                </div>
+                {couponMessage && <p role="status" aria-live="polite" style={{ color: couponQuote ? '#16834c' : '#b42318', fontSize: 13 }}>{couponMessage}</p>}
+              </div>
 
               {items.map((item, index) => (
                 <div key={`${item.id || item.slug || item.name}-${index}`} style={{
@@ -311,8 +344,9 @@ export default function Checkout() {
 
               <hr />
 
+              {couponQuote && <p style={{ color: '#16834c' }}>Coupon discount: −₹{Number(couponQuote.discount_amount || 0).toLocaleString('en-IN')}</p>}
               <h2 style={{ color: '#239b70' }}>
-                Total: ₹{total.toLocaleString('en-IN')}
+                Total: ₹{Number(couponQuote?.final_total ?? total).toLocaleString('en-IN')}
               </h2>
 
               <Link
