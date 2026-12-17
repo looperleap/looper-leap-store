@@ -211,12 +211,12 @@ export default function AccountPage() {
             <p style={{ color: '#68716b', fontSize: 13 }}>Signed in as <b>{user.email}</b></p>
             <form onSubmit={saveProfile}>
               <label style={labelStyle}>Full name{input(name, e => setName(e.target.value), 'Full name', { autoComplete: 'name', required: true })}</label>
-              <label style={labelStyle}>Mobile number{input(phone, e => setPhone(e.target.value.replace(/\\D/g, '').slice(0, 10)), '10-digit mobile number', { type: 'tel', inputMode: 'numeric', maxLength: 10, pattern: '[0-9]{10}', required: true })}</label>
+              <label style={labelStyle}>Mobile number{input(phone, e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10)), '10-digit mobile number', { type: 'tel', inputMode: 'numeric', maxLength: 10, pattern: '[0-9]{10}', required: true })}</label>
               <h2 style={{ margin: '18px 0 15px', fontSize: 17 }}>Default delivery address</h2>
               <label style={labelStyle}>House / Street / Area{input(address.address, e => setAddress({ ...address, address: e.target.value }), 'Door number, street, area', { required: true })}</label>
               <label style={labelStyle}>City{input(address.city, e => setAddress({ ...address, city: e.target.value }), 'City', { required: true })}</label>
               <label style={labelStyle}>State{input(address.state, e => setAddress({ ...address, state: e.target.value }), 'State', { required: true })}</label>
-              <label style={labelStyle}>PIN code{input(address.pincode, e => setAddress({ ...address, pincode: e.target.value.replace(/\\D/g, '').slice(0, 6) }), '6-digit PIN code', { inputMode: 'numeric', maxLength: 6, pattern: '[0-9]{6}', required: true })}</label>
+              <label style={labelStyle}>PIN code{input(address.pincode, e => setAddress({ ...address, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) }), '6-digit PIN code', { inputMode: 'numeric', maxLength: 6, pattern: '[0-9]{6}', required: true })}</label>
               <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Saving…' : 'Save profile & address'}</button>
             </form>
             <p style={{ marginTop: 18, display: 'flex', gap: 16, flexWrap: 'wrap' }}><Link href="/account/orders" style={{ color: '#087fa0', fontWeight: 700 }}>View my orders →</Link><Link href="/checkout" style={{ color: '#087fa0', fontWeight: 700 }}>Continue to checkout →</Link></p>
@@ -274,7 +274,7 @@ export default function AccountPage() {
                 </form>
               ) : (
                 <form onSubmit={verifyOtpAndReset}>
-                  <label style={labelStyle}>Email verification code{input(otp, e => setOtp(e.target.value.replace(/\\D/g, '').slice(0, 8)), 'Enter the code from your email', { inputMode: 'numeric', autoComplete: 'one-time-code', required: true })}</label>
+                  <label style={labelStyle}>Email verification code{input(otp, e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8)), 'Enter the code from your email', { inputMode: 'numeric', autoComplete: 'one-time-code', required: true })}</label>
                   <label style={labelStyle}>New password{input(password, e => setPassword(e.target.value), 'Create a new password', { type: 'password', minLength: 8, autoComplete: 'new-password', required: true })}</label>
                   <label style={labelStyle}>Confirm new password{input(confirmPassword, e => setConfirmPassword(e.target.value), 'Re-enter your new password', { type: 'password', minLength: 8, autoComplete: 'new-password', required: true })}</label>
                   <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Verifying…' : 'Verify code & reset password'}</button>
@@ -286,7 +286,7 @@ export default function AccountPage() {
                 {mode === 'signup' && (
                   <>
                     <label style={labelStyle}>Full name{input(name, e => setName(e.target.value), 'Enter your full name', { autoComplete: 'name', required: true })}</label>
-                    <label style={labelStyle}>Mobile number{input(phone, e => setPhone(e.target.value.replace(/\\D/g, '').slice(0, 10)), '10-digit mobile number', { type: 'tel', inputMode: 'numeric', maxLength: 10, pattern: '[0-9]{10}', required: true })}</label>
+                    <label style={labelStyle}>Mobile number{input(phone, e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10)), '10-digit mobile number', { type: 'tel', inputMode: 'numeric', maxLength: 10, pattern: '[0-9]{10}', required: true })}</label>
                   </>
                 )}
                 <label style={labelStyle}>Email address{input(email, e => setEmail(e.target.value), 'you@example.com', { type: 'email', autoComplete: 'email', required: true })}</label>
