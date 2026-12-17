@@ -22,8 +22,8 @@ export default function MarketingAdmin(){
  <label>Minimum order (INR)<input type="number" min="0" step="0.01" value={form.minimum_order} onChange={e=>change('minimum_order',e.target.value)} style={input}/></label>
  <label>Maximum discount<input type="number" min="0" step="0.01" value={form.maximum_discount} onChange={e=>change('maximum_discount',e.target.value)} style={input}/></label>
  <label>Usage limit<input type="number" min="1" step="1" value={form.usage_limit} onChange={e=>change('usage_limit',e.target.value)} style={input}/></label>
- <label>Starts at<input type="datetime-local" value={form.starts_at} onChange={e=>change('starts_at',e.target.value?new Date(e.target.value).toISOString(): '')} style={input}/></label>
- <label>Ends at<input type="datetime-local" value={form.ends_at} onChange={e=>change('ends_at',e.target.value?new Date(e.target.value).toISOString(): '')} style={input}/></label>
+ <label>Starts at<input type="datetime-local" value={form.starts_at} onChange={e=>change('starts_at',e.target.value?e.target.value: '')} style={input}/></label>
+ <label>Ends at<input type="datetime-local" value={form.ends_at} onChange={e=>change('ends_at',e.target.value?e.target.value: '')} style={input}/></label>
  <fieldset style={{gridColumn:'1/-1',border:'1px solid #ddd',borderRadius:8}}><legend>Markets</legend>{markets.map(m=><label key={m} style={{marginRight:18}}><input type="checkbox" checked={form.market_codes.includes(m)} onChange={e=>change('market_codes',e.target.checked?[...form.market_codes,m]:form.market_codes.filter(x=>x!==m))}/> {m}</label>)}</fieldset>
  <label style={{gridColumn:'1/-1'}}><input type="checkbox" checked={form.is_active} onChange={e=>change('is_active',e.target.checked)}/> Active immediately</label>
  <button disabled={busy} style={{padding:12,border:0,borderRadius:8,background:'#08b8e8',fontWeight:700}}>Save campaign</button></form></section>
