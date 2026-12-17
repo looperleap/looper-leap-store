@@ -14,7 +14,7 @@ export default function ReturnsPage() {
   const [existingReturns, setExistingReturns] = useState([]);
 
   useEffect(() => {
-    getSupabaseBrowserClient().auth.getSession().then(({ data }) => {
+    getSupabaseBrowserClient().auth.getSession().then(async ({ data }) => {
       if (!data.session) window.location.replace('/account?next=/account/returns');
       else {
         setToken(data.session.access_token);
