@@ -14,8 +14,7 @@ export async function POST(request) {
 
     // Enforce the storefront's international-checkout hold on the server as well as in the UI.
     // The selected country is stored in the ll-country cookie by the country selector.
-    const countryCookie = (request.headers.get('cookie') || '').match(/(?:^|;\\s*)ll-country=([^;]+)/);
-    const selectedCountry = countryCookie ? decodeURIComponent(countryCookie[1]) : 'IN';
+    const selectedCountry = request.cookies?.get('ll-country')?.value || 'IN';
     if (selectedCountry === 'AE' || selectedCountry === 'SA') {
       return NextResponse.json({
         error: 'International checkout is not open yet. Please switch your country to India for domestic ordering.'
