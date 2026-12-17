@@ -1,17 +1,41 @@
-# LOOPER LEAP Store — Starter
+# LOOPER LEAP Store
 
-Premium responsive Next.js storefront starter with home, category/shop pages, product details, browser cart, COD checkout, Supabase order storage, and a password-gated starter admin for manual product pricing and stock management.
+LOOPER LEAP is a Next.js storefront and admin application for India, UAE and Saudi Arabia catalogue experiences. The repository includes product catalogue and inventory management, customer accounts, wishlist/cart, order management, India COD/Razorpay checkout code, manual shipping updates, market pricing, coupons/newsletter foundations and admin analytics.
 
-## Important status
-This is a **starter project, not a finished production e-commerce platform**. Supabase must be configured before admin product management and order saving work. Demo products are shown until then. Online payments are intentionally disabled. Razorpay server-side order creation, signature verification and webhooks must be implemented and tested before accepting online payments. Shiprocket shipping/tracking, customer OTP login, account/order history, wishlist, reviews, coupon redemption, returns/refunds UI, notifications, invoices, tax configuration, analytics and production security hardening are not implemented yet.
+## Current release boundaries
+- India is the only market enabled for checkout. UAE and Saudi Arabia catalogue pricing may be shown, but international checkout remains disabled pending payment, tax, shipping, customs, returns and legal setup.
+- Razorpay integration requires production credentials and webhook configuration and must be tested before live use.
+- Courier updates are currently manual; no carrier booking or live carrier-event integration is implied.
+- Database migrations are stored under `supabase/migrations/`. Review and apply them in dependency order against the target schema; do not assume they have run because files exist in GitHub.
+- Feature branches are not production releases. Merge and deploy only after review and explicit release approval.
 
-## Setup
-Requires Node.js 20+. Run `npm install`, copy `.env.example` to `.env.local`, fill the Supabase URL and service-role key, set a strong unique `ADMIN_PASSWORD`, then run `npm run dev`.
+## Local development
+Requires Node.js 20+.
 
-In Supabase SQL Editor run `supabase/schema.sql`. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only; never prefix it with `NEXT_PUBLIC_` or expose it in the browser.
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill the required values.
+3. `npm run dev`
+4. Open `http://localhost:3000`.
 
-## Deploy
-Upload the **contents of this folder**, not the ZIP itself, to the private GitHub repository. Import that repository in Vercel as a Next.js project. Add the environment variables in Vercel project settings and redeploy. Add `looperleap.com` and `www.looperleap.com` in Vercel Domains, then copy the exact DNS records Vercel provides into Spaceship DNS.
+`SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` are server-only secrets. Never commit real credentials or expose them through `NEXT_PUBLIC_` variables.
 
-## Routes
-`/` home · `/shop` catalogue · `/product/[slug]` details · `/cart` · `/checkout` COD · `/admin` starter admin.
+## Main environment variables
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SITE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `ADMIN_EMAILS` (comma-separated allowlist of verified admin emails)
+- `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
+
+See `.env.example` and `docs/project-10-final-launch-operations.md`.
+
+## Operations endpoints
+- `GET /api/health` – liveness check only; does not confirm database or payment readiness.
+- `/robots.txt` and `/sitemap.xml` – generated SEO metadata routes.
+- `/admin/analytics` – admin-only analytics dashboard.
+
+## CI
+GitHub Actions runs a Node 20 production build for pushes to the Project 10 branch and pull requests targeting `main`. The CI uses placeholder credentials and does not connect to production services.
+
+## Launch procedure
+Use the Project 10 operations runbook for migration order, environment setup, checkout verification, monitoring, backup and rollback. Do not deploy or run production database migrations without explicit approval.
