@@ -8,6 +8,7 @@ const text = value => typeof value === 'string' ? value.trim() : '';
 
 export async function POST(request) {
   try {
+    if (process.env.RAZORPAY_CHECKOUT_ENABLED !== 'true') return NextResponse.json({ error: 'Online payment verification is disabled.' }, { status: 503 });
     const secret = process.env.RAZORPAY_KEY_SECRET;
     if (!secret || !supabaseAdmin) return NextResponse.json({ error: 'Payment verification is unavailable.' }, { status: 503 });
 
