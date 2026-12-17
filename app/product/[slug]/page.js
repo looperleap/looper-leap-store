@@ -5,7 +5,7 @@ import ProductGallery from '@/components/ProductGallery';
 import ProductPurchase from '@/components/components/ProductPurchase';
 import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
-import CountryPrice from '@/components/CountryPrice';
+import IndiaPrice from '@/components/IndiaPrice';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +26,7 @@ export default async function ProductPage({ params }) {
           {product.fabric_details && <section className="ll-product-spec"><h2>Fabric & feel</h2><p>{product.fabric_details}</p></section>}
           {product.care_instructions && <section className="ll-product-spec"><h2>Care instructions</h2><p>{product.care_instructions}</p></section>}
           {Array.isArray(product.sizes) && product.sizes.length > 0 && <section className="ll-product-spec"><h2>Available sizes</h2><p>{product.sizes.join(' · ')}</p></section>}
-          <div className="ll-product-detail-price"><strong><CountryPrice product={product} /></strong></div>
+          <div className="ll-product-detail-price"><strong><IndiaPrice product={product} /></strong></div>
           {!product.in_stock && <p className="ll-stock-unavailable">CURRENTLY UNAVAILABLE</p>}
           <ProductPurchase product={product} />
           <div className="ll-product-secondary-actions"><Link href="/cart">VIEW SHOPPING BAG ↗</Link><Link href="/shop">CONTINUE SHOPPING</Link></div>

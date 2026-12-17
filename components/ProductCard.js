@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import CountryPrice from '@/components/CountryPrice';
+import IndiaPrice from '@/components/IndiaPrice';
 
 export default function ProductCard({ product }) {
   const image = product.image_urls?.[0] || product.image_url;
@@ -13,7 +13,7 @@ export default function ProductCard({ product }) {
       <div className="ll-product-card-info">
         <span className="ll-product-category">{product.category || 'LOOPER LEAP'}</span>
         <h3>{product.name}</h3>
-        <div className="ll-product-prices"><strong><CountryPrice product={product} /></strong></div>
+        <div className="ll-product-prices"><strong><IndiaPrice product={product} /></strong></div>
       </div>
     </Link>
   );
