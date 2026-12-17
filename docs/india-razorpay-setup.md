@@ -12,7 +12,7 @@ Never commit these values or expose them with a `NEXT_PUBLIC_` prefix.
 
 ## Webhook
 
-Configure `https://YOUR_STORE_DOMAIN/api/payments/webhook` for the `payment.captured` event and use the same secret as `RAZORPAY_WEBHOOK_SECRET`.
+Configure `https://YOUR_STORE_DOMAIN/api/payments/webhook` for both `payment.captured` and `payment.failed` events, and use the same secret as `RAZORPAY_WEBHOOK_SECRET`. The captured event confirms paid orders; the failed event records failed attempts while keeping an unexpired stock reservation available for retry.
 
 ## Database activation gate
 
