@@ -119,7 +119,7 @@ begin
       greatest(coalesce((item->>'quantity')::integer, 0), 0)
     ), 0)
     into v_eligible
-    from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) as item
+    from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) as items(item)
     where (
       coalesce(cardinality(v_coupon.eligible_product_ids), 0) = 0
       or (item->>'id')::uuid = any(v_coupon.eligible_product_ids)
