@@ -21,7 +21,7 @@ export async function GET(request) {
 
   const { data, error } = await supabaseAdmin
     .from('orders')
-    .select('id, user_id, customer_name, email, phone, address, city, state, pincode, payment_method, total_amount, status, tracking_number, items, created_at')
+    .select('id, user_id, customer_name, email, phone, address, city, state, pincode, payment_method, payment_status, payment_provider, gateway_order_id, gateway_payment_id, total_amount, status, tracking_number, items, created_at')
     .order('created_at', { ascending: false })
     .limit(250);
 
