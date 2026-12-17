@@ -39,6 +39,7 @@ export default function Admin() {
   const [returns, setReturns] = useState([]);
   const [returnLoading, setReturnLoading] = useState(false);
   const [returnDrafts, setReturnDrafts] = useState({});
+  const [refundDrafts, setRefundDrafts] = useState({});
   const [registeredCustomers, setRegisteredCustomers] = useState([]);
   const [customerLoading, setCustomerLoading] = useState(false);
   const [productLoading, setProductLoading] = useState(false);
@@ -199,7 +200,7 @@ export default function Admin() {
       const response = await fetch('/api/admin/returns', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
-        body: JSON.stringify({ id: item.id, status: returnDrafts[item.id] || item.status || 'Requested' })
+        body: JSON.stringify({ id: item.id, status: returnDrafts[item.id] || item.status || 'Requested', ...(returnDrafts[item.id] === 'Refunded' ? (refundDrafts[item.id] || {}) : {}) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Return update failed.');
@@ -331,11 +332,18 @@ export default function Admin() {
                 <span style={muted}>{item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : ''}</span>
               </div>
               <p style={{ whiteSpace: 'pre-wrap' }}>{item.reason}</p>
+              {item.refund_processed_at && <p style={muted}>Refund recorded: {money(item.refund_amount)} · {item.refund_method} · Ref: {item.refund_reference} · {new Date(item.refund_processed_at).toLocaleString('en-IN')}</p>}
               <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
                 <label style={{ ...muted, minWidth: 180 }}>Return status<select value={returnDrafts[item.id] || item.status || 'Requested'} onChange={e => setReturnDrafts(current => ({ ...current, [item.id]: e.target.value }))} style={field}>{RETURN_STATUSES.map(status => <option key={status}>{status}</option>)}</select></label>
+                {(returnDrafts[item.id] || item.status) === 'Refunded' && item.status !== 'Refunded' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, width: '100%' }}>
+                  <label style={muted}>Refund amount (₹)<input type="number" min="0.01" step="0.01" value={refundDrafts[item.id]?.refund_amount || ''} onChange={e => setRefundDrafts(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), refund_amount: e.target.value } }))} style={field} /></label>
+                  <label style={muted}>Settlement method<select value={refundDrafts[item.id]?.refund_method || 'RAZORPAY'} onChange={e => setRefundDrafts(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), refund_method: e.target.value } }))} style={field}><option value="RAZORPAY">Razorpay (manual record)</option><option value="BANK_TRANSFER">Bank transfer</option><option value="UPI">UPI</option><option value="COD_MANUAL">COD manual settlement</option></select></label>
+                  <label style={muted}>Transaction / settlement reference<input value={refundDrafts[item.id]?.refund_reference || ''} onChange={e => setRefundDrafts(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), refund_reference: e.target.value } }))} style={field} maxLength={100} /></label>
+                  <label style={muted}>Internal note<input value={refundDrafts[item.id]?.refund_note || ''} onChange={e => setRefundDrafts(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), refund_note: e.target.value } }))} style={field} maxLength={500} /></label>
+                </div>}
                 <button onClick={() => saveReturn(item)} disabled={busy} style={primary}>Save status</button>
               </div>
-              <p style={muted}>COD refunds, if approved, must be settled manually outside the website. No payment or refund is triggered here.</p>
+              <p style={muted}>Refunded status records an externally completed settlement after entering its transaction reference. This does not initiate a Razorpay, bank or UPI payment.</p>
             </article>)}
             {!returnLoading && !returns.length && <div style={panel}>No return requests received.</div>}
           </div>}

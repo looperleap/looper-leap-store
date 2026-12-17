@@ -11,11 +11,17 @@ export default function ReturnsPage() {
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [existingReturns, setExistingReturns] = useState([]);
 
   useEffect(() => {
     getSupabaseBrowserClient().auth.getSession().then(({ data }) => {
       if (!data.session) window.location.replace('/account?next=/account/returns');
-      else setToken(data.session.access_token);
+      else {
+        setToken(data.session.access_token);
+        const response = await fetch('/api/returns', { headers: { Authorization: 'Bearer ' + data.session.access_token }, cache: 'no-store' });
+        const result = await response.json();
+        if (response.ok) setExistingReturns(result.returns || []);
+      }
     }).catch(() => setMessage('Please sign in to continue.'));
   }, []);
 
@@ -32,6 +38,7 @@ export default function ReturnsPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Return request failed.');
       setMessage('Return request submitted. Reference: ' + result.return_request.id);
+      setExistingReturns(current => [result.return_request, ...current]);
       setOrderId('');
       setReason('');
     } catch (error) {
@@ -47,6 +54,14 @@ export default function ReturnsPage() {
       <section className="section" style={{ maxWidth: 720, margin: '0 auto' }}>
         <h1 style={{ fontSize: 34 }}>Request a return</h1>
         <p className="muted">Returns can be requested for delivered orders linked to your signed-in account. Our team will review your request.</p>
+        {existingReturns.length > 0 && <section style={{ margin: '20px 0', padding: 18, border: '1px solid #e8edf2', borderRadius: 12, background: '#fff' }}>
+          <h2 style={{ fontSize: 20 }}>Your return requests</h2>
+          {existingReturns.map(item => <article key={item.id} style={{ padding: '12px 0', borderTop: '1px solid #edf1f5' }}>
+            <b>Order #{String(item.order_id).slice(0, 8).toUpperCase()}</b> · {item.status}
+            <p style={{ margin: '6px 0', color: '#667085' }}>{item.reason}</p>
+            {item.status === 'Refunded' && <p style={{ margin: 0 }}>Refund recorded: ₹{Number(item.refund_amount).toFixed(2)} · {item.refund_method} · Ref: {item.refund_reference}</p>}
+          </article>)}
+        </section>}
         <form onSubmit={submit} style={{ display: 'grid', gap: 14, maxWidth: 560, padding: 24, background: '#fff', border: '1px solid #e8edf2', borderRadius: 12 }}>
           <label>Order ID<input value={orderId} onChange={e => setOrderId(e.target.value)} required placeholder="Paste the order ID from your confirmation" style={fieldStyle} /></label>
           <label>Reason for return<textarea value={reason} onChange={e => setReason(e.target.value)} required minLength={10} maxLength={1000} rows={5} placeholder="Tell us why you would like to return this order" style={fieldStyle} /></label>

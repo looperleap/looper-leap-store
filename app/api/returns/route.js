@@ -4,6 +4,24 @@ import { parseReturnRequest } from '@/lib/india-only.mjs';
 
 export const dynamic = 'force-dynamic';
 
+export async function GET(request) {
+  const authorization = request.headers.get('authorization') || '';
+  const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+  if (!token) return NextResponse.json({ error: 'Sign in to view return requests.' }, { status: 401 });
+  if (!supabaseAdmin) return NextResponse.json({ error: 'Returns are temporarily unavailable.' }, { status: 503 });
+  const { data: auth, error: authError } = await supabaseAdmin.auth.getUser(token);
+  if (authError || !auth.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
+  const { data: orders, error: orderError } = await supabaseAdmin.from('orders').select('id').eq('user_id', auth.user.id);
+  if (orderError) return NextResponse.json({ error: 'Could not load your return requests.' }, { status: 500 });
+  const ids = (orders || []).map(order => order.id);
+  if (!ids.length) return NextResponse.json({ returns: [] });
+  const { data, error } = await supabaseAdmin.from('order_returns')
+    .select('id,order_id,reason,status,refund_amount,refund_method,refund_reference,refund_processed_at,created_at,updated_at')
+    .in('order_id', ids).order('created_at', { ascending: false });
+  if (error) return NextResponse.json({ error: 'Could not load your return requests.' }, { status: 500 });
+  return NextResponse.json({ returns: data || [] });
+}
+
 export async function POST(request) {
   try {
     const authorization = request.headers.get('authorization') || '';
@@ -44,7 +62,10 @@ export async function POST(request) {
       .insert({ order_id: input.orderId, customer_phone: order.phone, reason: input.reason, status: 'Requested' })
       .select('id,order_id,reason,status,created_at')
       .single();
-    if (error) throw error;
+    if (error) {
+      if (error.code === '23505') return NextResponse.json({ error: 'A return request already exists for this order.' }, { status: 409 });
+      throw error;
+    }
 
     return NextResponse.json({ success: true, return_request: data }, { status: 201 });
   } catch (error) {
