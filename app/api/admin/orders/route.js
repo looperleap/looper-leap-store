@@ -52,7 +52,18 @@ export async function PATCH(request) {
     if (readError || !current) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
     const oldStatus = current.status || 'Placed';
     if (oldStatus === status) {
-      return NextResponse.json({ success: true, order: { ...current, tracking_number: trackingNumber || null } });
+      if (status === 'Shipped' && trackingNumber) {
+        const { data, error } = await supabaseAdmin
+          .from('orders')
+          .update({ tracking_number: trackingNumber })
+          .eq('id', id)
+          .eq('status', 'Shipped')
+          .select('id, status, tracking_number')
+          .single();
+        if (error) return NextResponse.json({ error: 'Could not update the tracking reference.' }, { status: 409 });
+        return NextResponse.json({ success: true, order: data });
+      }
+      return NextResponse.json({ success: true, order: current });
     }
     if (!(NEXT_STATUS[oldStatus] || []).includes(status)) {
       return NextResponse.json({ error: `Order cannot move from ${oldStatus} to ${status}.` }, { status: 409 });
