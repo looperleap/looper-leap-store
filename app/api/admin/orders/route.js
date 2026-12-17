@@ -3,68 +3,71 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { isAdminRequest } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
-const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Cancelled'];
 const NEXT_STATUS = {
-  Placed: ['Confirmed', 'Cancelled'], Confirmed: ['Processing', 'Cancelled'],
-  Processing: ['Packed'], Packed: ['Shipped'], Shipped: ['Delivered'], Delivered: [], Cancelled: []
+  Placed: ['Confirmed', 'Cancelled'],
+  Confirmed: ['Processing', 'Cancelled'],
+  Processing: ['Packed'],
+  Packed: [],
+  Cancelled: []
 };
-const cleanText = (value, max = 160) => typeof value === 'string' ? value.trim().slice(0, max) : '';
-function safeTrackingUrl(value) {
-  const raw = cleanText(value, 1000);
-  if (!raw) return '';
-  try {
-    const url = new URL(raw);
-    return url.protocol === 'https:' && !url.username && !url.password ? url.toString() : null;
-  } catch { return null; }
-}
 
 export async function GET(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
+
   const { data, error } = await supabaseAdmin.from('orders')
-    .select('id, user_id, customer_name, email, phone, address, city, state, pincode, payment_method, payment_status, payment_provider, gateway_order_id, gateway_payment_id, total_amount, status, tracking_number, carrier_name, tracking_url, estimated_delivery, shipped_at, delivered_at, items, created_at')
-    .order('created_at', { ascending: false }).limit(250);
-  if (error) return NextResponse.json({ error: 'Could not load orders. Apply the Project 7 shipping migration if shipping fields are missing.' }, { status: 500 });
-  return NextResponse.json({ orders: data || [] });
+    .select('id, user_id, customer_name, email, phone, address, city, state, pincode, payment_method, total_amount, status, tracking_number, items, created_at')
+    .order('created_at', { ascending: false })
+    .limit(250);
+  if (error) return NextResponse.json({ error: 'Could not load orders from the current store database.' }, { status: 500 });
+
+  // Payment and courier metadata are intentionally omitted until those integrations are configured.
+  return NextResponse.json({
+    orders: (data || []).map(order => ({ ...order, payment_status: null, payment_provider: null, gateway_order_id: null, gateway_payment_id: null }))
+  }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
 }
 
 export async function PATCH(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
+
   try {
     const body = await request.json();
-    const id = cleanText(body.id, 64), status = cleanText(body.status, 30);
-    const trackingNumber = cleanText(body.tracking_number, 120);
-    const carrierName = cleanText(body.carrier_name, 100);
-    const trackingUrl = safeTrackingUrl(body.tracking_url);
-    const estimatedDelivery = cleanText(body.estimated_delivery, 10);
-    if (!/^[0-9a-f-]{36}$/i.test(id) || !STATUSES.includes(status)) return NextResponse.json({ error: 'Select a valid order and status.' }, { status: 400 });
-    if (trackingUrl === null) return NextResponse.json({ error: 'Tracking link must be a valid HTTPS URL.' }, { status: 400 });
-    if (estimatedDelivery && !/^\d{4}-\d{2}-\d{2}$/.test(estimatedDelivery)) return NextResponse.json({ error: 'Estimated delivery must be a valid date.' }, { status: 400 });
-    if (status === 'Shipped' && (!trackingNumber || !carrierName)) return NextResponse.json({ error: 'Enter both courier name and tracking reference before marking an order as shipped.' }, { status: 400 });
+    const id = typeof body.id === 'string' ? body.id.trim() : '';
+    const status = typeof body.status === 'string' ? body.status.trim() : '';
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !STATUSES.includes(status)) {
+      return NextResponse.json({ error: 'Choose a valid order status. Shipping statuses will be enabled after courier setup.' }, { status: 400 });
+    }
 
     const { data: current, error: readError } = await supabaseAdmin.from('orders')
-      .select('id, status, shipped_at, delivered_at').eq('id', id).maybeSingle();
+      .select('id, status')
+      .eq('id', id)
+      .maybeSingle();
     if (readError || !current) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
-    const oldStatus = current.status || 'Placed';
-    const isTransition = oldStatus !== status;
-    if (isTransition && !(NEXT_STATUS[oldStatus] || []).includes(status)) return NextResponse.json({ error: `Order cannot move from ${oldStatus} to ${status}.` }, { status: 409 });
 
-    if (status === 'Cancelled' && isTransition) {
+    const oldStatus = current.status || 'Placed';
+    if (oldStatus !== status && !(NEXT_STATUS[oldStatus] || []).includes(status)) {
+      return NextResponse.json({ error: 'This order status transition is not allowed.' }, { status: 409 });
+    }
+
+    if (status === 'Cancelled' && oldStatus !== 'Cancelled') {
       const { data, error } = await supabaseAdmin.rpc('cancel_order_and_restore_stock', { p_order_id: id, p_user_id: null });
       if (error) {
-        const cannotCancel = /cannot be cancelled|already cancelled/i.test(error.message || '');
-        return NextResponse.json({ error: cannotCancel ? 'This order can no longer be cancelled.' : 'Cancellation and stock restoration are not available yet. Apply the Project 4 database migration first.' }, { status: 409 });
+        return NextResponse.json({ error: 'Order cancellation is not enabled in the database yet. It needs the approved cancellation setup.' }, { status: 409 });
       }
       return NextResponse.json({ success: true, order: data });
     }
 
-    const update = { status, tracking_number: trackingNumber || null, carrier_name: carrierName || null, tracking_url: trackingUrl || null, estimated_delivery: estimatedDelivery || null };
-    if (status === 'Shipped' && !current.shipped_at) update.shipped_at = new Date().toISOString();
-    if (status === 'Delivered' && !current.delivered_at) update.delivered_at = new Date().toISOString();
-    const { data, error } = await supabaseAdmin.from('orders').update(update).eq('id', id).eq('status', oldStatus)
-      .select('id, status, tracking_number, carrier_name, tracking_url, estimated_delivery, shipped_at, delivered_at').single();
-    if (error) return NextResponse.json({ error: 'Could not update shipping details. Apply the Project 7 migration, refresh and try again.' }, { status: 409 });
+    const { data, error } = await supabaseAdmin.from('orders')
+      .update({ status })
+      .eq('id', id)
+      .eq('status', oldStatus)
+      .select('id, status, total_amount')
+      .single();
+    if (error) return NextResponse.json({ error: 'Could not update order status.' }, { status: 409 });
     return NextResponse.json({ success: true, order: data });
-  } catch { return NextResponse.json({ error: 'Order or shipping update failed. Please try again.' }, { status: 500 }); }
+  } catch {
+    return NextResponse.json({ error: 'Order update failed. Please try again.' }, { status: 500 });
+  }
 }
