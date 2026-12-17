@@ -34,7 +34,7 @@ export async function PATCH(request) {
   try {
     const body = await request.json();
     const id = typeof body.id === 'string' ? body.id.trim() : '';
-    if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id)) return NextResponse.json({ error: 'Valid coupon ID is required.' }, { status: 400 });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return NextResponse.json({ error: 'Valid coupon ID is required.' }, { status: 400 });
     const validated = validateCouponDefinition(body);
     if (validated.error) return NextResponse.json({ error: validated.error }, { status: 400 });
     const { data, error } = await supabaseAdmin.from('coupons').update({ ...validated.value, updated_at: new Date().toISOString() }).eq('id', id).select(COLUMNS).maybeSingle();
