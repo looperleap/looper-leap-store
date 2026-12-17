@@ -68,7 +68,7 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Product name and slug are required.' }, { status: 400 });
     }
 
-    const allowedCategories = ['Baby', 'Boys', 'Girls', 'Nightwear', 'Maternity'];
+    const allowedCategories = ['Baby', 'Boys', 'Girls', 'Maternity'];
     const category = String(body.category || 'Baby').trim();
     if (!allowedCategories.includes(category)) {
       return NextResponse.json({ error: 'Choose a valid LOOPER LEAP category.' }, { status: 400 });
