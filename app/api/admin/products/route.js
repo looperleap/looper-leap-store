@@ -74,6 +74,9 @@ export async function POST(request) {
     if (![mrp, salePrice, stockQty].every(Number.isFinite) || mrp < 0 || salePrice < 0 || stockQty < 0) {
       return NextResponse.json({ error: 'Enter valid non-negative prices and stock quantity.' }, { status: 400 });
     }
+    if (salePrice > mrp) {
+      return NextResponse.json({ error: 'Sale price cannot be higher than the MRP.' }, { status: 400 });
+    }
 
     const product = {
       name: body.name.trim(),
