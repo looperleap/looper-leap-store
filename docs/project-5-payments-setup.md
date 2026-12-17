@@ -1,33 +1,21 @@
 # Project 5 – Payments setup
 
-The payment integration is source-complete on this feature branch, but it is not live until the merchant account and environment configuration are completed.
+The Razorpay API integration is present on the integration branch, but online checkout is intentionally feature-gated OFF. This is a safety hold, not a live payment launch.
 
-## Razorpay environment variables
+## Environment variables
+- `RAZORPAY_KEY_ID` – server-side Razorpay Key ID.
+- `RAZORPAY_KEY_SECRET` – server-side private key.
+- `RAZORPAY_WEBHOOK_SECRET` – webhook signing secret.
+- `RAZORPAY_CHECKOUT_ENABLED=false` – server-side kill switch; must remain false until the safeguards below pass.
+- `NEXT_PUBLIC_RAZORPAY_CHECKOUT_ENABLED=false` – hides the online payment option in the storefront.
 
-Configure these only in the deployment environment (never commit real secrets):
+Never commit real credentials. Do not enable the flags just because credentials exist.
 
-- `NEXT_PUBLIC_RAZORPAY_KEY_ID` – optional browser-facing key identifier if needed by future UI; the current checkout reads the key ID from the server response.
-- `RAZORPAY_KEY_ID` – Razorpay Key ID.
-- `RAZORPAY_KEY_SECRET` – Razorpay Key Secret. Keep private.
-- `RAZORPAY_WEBHOOK_SECRET` – the webhook secret configured in the Razorpay dashboard. Keep private.
+## Required before enabling online checkout
+1. Implement and apply a reviewed stock-reservation/expiry mechanism so inventory is reserved before payment is captured, including cleanup of abandoned payments.
+2. Add idempotent payment/order reconciliation for the case where Razorpay captures money but order creation fails.
+3. Verify webhook idempotency and reconciliation of captured, failed, refunded and disputed payments.
+4. Run Razorpay test-mode end-to-end cases, including simultaneous checkouts for the last unit of a size.
+5. Confirm the refund/support workflow and customer notification process.
 
-## Razorpay webhook
-
-Configure a webhook URL at:
-
-`https://YOUR_STORE_DOMAIN/api/payments/webhook`
-
-Subscribe to `payment.captured` and `payment.failed`. Use the same secret configured as `RAZORPAY_WEBHOOK_SECRET`.
-
-## Checkout behavior
-
-- Cash on Delivery remains available.
-- Online payment is India-only; AE and SA checkout remain blocked.
-- The server calculates prices from active catalogue records, creates the Razorpay order, verifies the payment signature and confirms the payment amount/status with Razorpay before creating the order.
-- The database function locks product rows and deducts size-wise or aggregate stock in the same transaction as order creation.
-- Payment metadata is stored with the order for reconciliation.
-- Do not apply the SQL migration until Razorpay merchant credentials and webhook settings are ready and the schema has been reviewed.
-
-## Not included
-
-Refund processing, partial refunds, settlement reconciliation, tax invoices, and international payment methods are not enabled by this phase.
+Until these conditions pass, Cash on Delivery is the only checkout method exposed. AE and SA remain closed. The payment SQL migration remains source-only and has not been applied.
