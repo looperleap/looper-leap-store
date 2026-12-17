@@ -5,11 +5,10 @@ import Link from 'next/link';
 import BrandWordmark from '@/components/BrandWordmark';
 
 const departments = [
-  { name: 'Nightwear', href: '/shop?style=Nightwear', links: ['Pyjama Sets', 'Night Suits', 'Sleepwear'] },
-  { name: 'Baby', href: '/shop?category=Baby', links: ['Tops', 'T-Shirts', 'Bottoms', 'Sets', 'Rompers', 'Bodysuits', 'Nightwear'] },
-  { name: 'Boys', href: '/shop?category=Boys', links: ['T-Shirts', 'Shirts', 'Bottoms', 'Shorts', 'Sets', 'Nightwear'] },
-  { name: 'Girls', href: '/shop?category=Girls', links: ['Tops', 'Dresses', 'Bottoms', 'Sets', 'Leggings', 'Nightwear'] },
-  { name: 'Maternity', href: '/shop?category=Maternity', links: ['Tops', 'Bottoms', 'Dresses', 'Co-ord Sets', 'Nightwear'] },
+  { name: 'Baby', href: '/shop?category=Baby', links: ['Tops', 'T-Shirts', 'Bottoms', 'Sets', 'Rompers', 'Bodysuits', 'Nightwear', 'Pyjama Sets'] },
+  { name: 'Boys', href: '/shop?category=Boys', links: ['T-Shirts', 'Shirts', 'Bottoms', 'Shorts', 'Sets', 'Nightwear', 'Pyjama Sets'] },
+  { name: 'Girls', href: '/shop?category=Girls', links: ['Tops', 'Dresses', 'Bottoms', 'Sets', 'Leggings', 'Nightwear', 'Pyjama Sets'] },
+  { name: 'Maternity', href: '/shop?category=Maternity', links: ['Tops', 'Bottoms', 'Dresses', 'Co-ord Sets', 'Nightwear', 'Pyjama Sets'] },
 ];
 
 export default function StoreHeader() {
