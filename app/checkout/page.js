@@ -24,6 +24,8 @@ export default function Checkout() {
   const [success, setSuccess] = useState(false);
   const [accessToken, setAccessToken] = useState('');
   const [country, setCountry] = useState('IN');
+  const [paymentMethod, setPaymentMethod] = useState('COD');
+  const [razorpayReady, setRazorpayReady] = useState(false);
 
   useEffect(() => {
     const countryMatch = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
@@ -53,6 +55,20 @@ export default function Checkout() {
     return () => { active = false; window.removeEventListener('ll-country-change', syncCountry); };
   }, []);
 
+  useEffect(() => {
+    if (document.querySelector('script[data-razorpay-checkout]')) {
+      setRazorpayReady(Boolean(window.Razorpay));
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.dataset.razorpayCheckout = 'true';
+    script.onload = () => setRazorpayReady(true);
+    script.onerror = () => setMessage('Online payment could not be loaded. Please choose Cash on Delivery.');
+    document.body.appendChild(script);
+  }, []);
+
   const total = items.reduce(
     (sum, p) =>
       sum + Number(p.sale_price || p.mrp || 0) * Number(p.quantity || 1),
@@ -70,55 +86,92 @@ export default function Checkout() {
     e.preventDefault();
     setMessage('');
     if (country !== 'IN') {
-      setMessage('International checkout is not available yet. Please switch to India or contact LOOPER LEAP.');
+      setMessage('International checkout is not available yet. Please switch to India.');
       return;
     }
-
     if (!items.length) {
       setMessage('Your shopping bag is empty.');
       return;
     }
+    if (!accessToken) {
+      setMessage('Please sign in again before checkout.');
+      return;
+    }
 
     setLoading(true);
-
     try {
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + accessToken
-        },
-        body: JSON.stringify({
-          customer_name: form.name,
-          phone: form.phone,
-          email: form.email,
-          address: form.address,
-          city: form.city,
-          state: form.state,
-          pincode: form.pincode,
-          items,
-          total_amount: total,
-          payment_method: 'COD'
-        })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || 'Order failed.');
+      if (paymentMethod === 'COD') {
+        const response = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+          body: JSON.stringify({
+            customer_name: form.name, phone: form.phone, email: form.email,
+            address: form.address, city: form.city, state: form.state, pincode: form.pincode,
+            items, payment_method: 'COD'
+          })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Order failed.');
+        localStorage.removeItem('looper-cart');
+        setItems([]);
+        setSuccess(true);
+        setMessage('Your order has been placed successfully! Order ID: ' + (result.order?.id || 'Confirmed'));
+        return;
       }
 
-      localStorage.removeItem('looper-cart');
-      setItems([]);
-      setSuccess(true);
+      if (!razorpayReady || typeof window.Razorpay !== 'function') {
+        throw new Error('Online payment is not ready. Please choose Cash on Delivery.');
+      }
+      const createResponse = await fetch('/api/payments/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ items: items.map(item => ({ id: item.id, size: item.size, quantity: item.quantity || 1 })) })
+      });
+      const gateway = await createResponse.json();
+      if (!createResponse.ok) throw new Error(gateway.error || 'Could not start online payment.');
 
-      setMessage(
-        `Your order has been placed successfully! Order ID: ${result.order?.id || 'Confirmed'}`
-      );
-
+      const options = {
+        key: gateway.key_id,
+        amount: gateway.amount,
+        currency: gateway.currency,
+        name: 'LOOPER LEAP',
+        description: 'Secure order payment',
+        order_id: gateway.gateway_order_id,
+        prefill: { name: form.name || gateway.customer?.name, email: form.email || gateway.customer?.email, contact: form.phone || gateway.customer?.contact },
+        theme: { color: '#08b8e8' },
+        handler: async (payment) => {
+          try {
+            const verifyResponse = await fetch('/api/payments/verify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+              body: JSON.stringify({
+                ...payment, customer_name: form.name, phone: form.phone,
+                address: form.address, city: form.city, state: form.state, pincode: form.pincode,
+                items: items.map(item => ({ id: item.id, size: item.size, quantity: item.quantity || 1 }))
+              })
+            });
+            const verified = await verifyResponse.json();
+            if (!verifyResponse.ok) throw new Error(verified.error || 'Payment verification failed.');
+            localStorage.removeItem('looper-cart');
+            setItems([]);
+            setSuccess(true);
+            setMessage('Payment successful. Your order ID: ' + (verified.order?.id || 'Confirmed'));
+          } catch (error) {
+            setMessage(error.message || 'Payment was received but order confirmation needs support.');
+          } finally {
+            setLoading(false);
+          }
+        },
+        modal: { ondismiss: () => setLoading(false) }
+      };
+      const checkout = new window.Razorpay(options);
+      checkout.on('payment.failed', (event) => {
+        setMessage(event.error?.description || 'Payment failed. You can retry or choose Cash on Delivery.');
+        setLoading(false);
+      });
+      checkout.open();
     } catch (error) {
       setMessage(error.message || 'Something went wrong.');
-    } finally {
       setLoading(false);
     }
   }
@@ -258,14 +311,15 @@ export default function Checkout() {
               <h3>💵 Payment Method</h3>
               {country !== 'IN' && <p role="status" style={{ color: '#8a5a00', fontWeight: 700 }}>International checkout is not available yet. Please switch the country to India to continue.</p>}
 
-              <div style={{
-                padding: 15,
-                background: '#fff5c9',
-                borderRadius: 15,
-                marginBottom: 20,
-                fontWeight: 800
-              }}>
-                ✓ Cash on Delivery (COD)
+              <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 14, border: paymentMethod === 'COD' ? '2px solid #08b8e8' : '1px solid #e3e8ed', borderRadius: 12, cursor: 'pointer' }}>
+                  <input type="radio" name="paymentMethod" value="COD" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} />
+                  <span><b>Cash on Delivery</b><small style={{ display: 'block', color: '#718096' }}>Pay when your order arrives</small></span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 14, border: paymentMethod === 'ONLINE' ? '2px solid #08b8e8' : '1px solid #e3e8ed', borderRadius: 12, cursor: 'pointer', opacity: razorpayReady ? 1 : 0.65 }}>
+                  <input type="radio" name="paymentMethod" value="ONLINE" checked={paymentMethod === 'ONLINE'} onChange={() => setPaymentMethod('ONLINE')} />
+                  <span><b>Pay Online</b><small style={{ display: 'block', color: '#718096' }}>{razorpayReady ? 'Secure payment powered by Razorpay' : 'Loading secure payment…'}</small></span>
+                </label>
               </div>
 
               <button
@@ -279,7 +333,7 @@ export default function Checkout() {
                   opacity: loading ? 0.6 : 1
                 }}
               >
-                {loading ? 'Placing Your Order...' : 'Place My Order 🎁'}
+                {loading ? 'Please wait…' : paymentMethod === 'ONLINE' ? 'Pay Securely 🎁' : 'Place My Order 🎁'}
               </button>
 
               {message && (
