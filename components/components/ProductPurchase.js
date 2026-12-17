@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 export default function ProductPurchase({ product }) {
@@ -8,6 +8,17 @@ export default function ProductPurchase({ product }) {
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState('');
   const [added, setAdded] = useState(false);
+  const [country, setCountry] = useState('IN');
+
+  useEffect(() => {
+    const read = () => {
+      const match = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
+      setCountry(match && ['IN', 'AE', 'SA'].includes(decodeURIComponent(match[1])) ? decodeURIComponent(match[1]) : 'IN');
+    };
+    read();
+    window.addEventListener('ll-country-change', read);
+    return () => window.removeEventListener('ll-country-change', read);
+  }, []);
 
   const sizes = Array.isArray(product.sizes) ? product.sizes : [];
   const sizeAvailability = product.size_availability && typeof product.size_availability === 'object'
@@ -18,6 +29,10 @@ export default function ProductPurchase({ product }) {
 
   function addToCart() {
     setMessage('');
+    if (country !== 'IN') {
+      setMessage('International ordering is not open yet. Please contact LOOPER LEAP for availability.');
+      return;
+    }
     setAdded(false);
     if (!productAvailable || !selectedSizeAvailable) {
       setMessage('Currently unavailable.');
@@ -56,7 +71,7 @@ export default function ProductPurchase({ product }) {
     setMessage('Product added to your shopping bag.');
   }
 
-  const canAdd = productAvailable && selectedSizeAvailable;
+  const canAdd = country === 'IN' && productAvailable && selectedSizeAvailable;
 
   return (
     <div style={{ marginTop: 20 }}>
@@ -99,6 +114,7 @@ export default function ProductPurchase({ product }) {
         </button>
         {added && <Link href="/cart" className="kids-button">View Bag / Checkout →</Link>}
       </div>
+      {country !== 'IN' && <p role="status" style={{ marginTop: 12, color: '#8a5a00', fontWeight: 700 }}>International ordering is being prepared. Please contact LOOPER LEAP for current availability.</p>}
       {!productAvailable && <p role="status" style={{ marginTop: 12, color: '#b42318', fontWeight: 700 }}>Currently unavailable.</p>}
       {message && <p role="status" aria-live="polite" style={{ marginTop: 12, color: added ? '#16834c' : '#b42318', fontWeight: 700 }}>{message}</p>}
     </div>
