@@ -8,6 +8,7 @@ import StoreHeader from '@/components/StoreHeader';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 export default function Checkout() {
+  const onlinePaymentsEnabled = process.env.NEXT_PUBLIC_RAZORPAY_CHECKOUT_ENABLED === 'true';
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -58,6 +59,7 @@ export default function Checkout() {
   }, []);
 
   useEffect(() => {
+    if (!onlinePaymentsEnabled) { setRazorpayReady(false); return; }
     if (document.querySelector('script[data-razorpay-checkout]')) {
       setRazorpayReady(Boolean(window.Razorpay));
       return;
@@ -69,7 +71,7 @@ export default function Checkout() {
     script.onload = () => setRazorpayReady(true);
     script.onerror = () => setMessage('Online payment could not be loaded. Please choose Cash on Delivery.');
     document.body.appendChild(script);
-  }, []);
+  }, [onlinePaymentsEnabled]);
 
   useEffect(() => {
     let active = true;
@@ -357,10 +359,10 @@ export default function Checkout() {
                   <input type="radio" name="paymentMethod" value="COD" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} />
                   <span><b>Cash on Delivery</b><small style={{ display: 'block', color: '#718096' }}>Pay when your order arrives</small></span>
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 14, border: paymentMethod === 'ONLINE' ? '2px solid #08b8e8' : '1px solid #e3e8ed', borderRadius: 12, cursor: 'pointer', opacity: razorpayReady ? 1 : 0.65 }}>
-                  <input type="radio" name="paymentMethod" value="ONLINE" checked={paymentMethod === 'ONLINE'} onChange={() => setPaymentMethod('ONLINE')} />
-                  <span><b>Pay Online</b><small style={{ display: 'block', color: '#718096' }}>{razorpayReady ? 'Secure payment powered by Razorpay' : 'Loading secure payment…'}</small></span>
-                </label>
+                {onlinePaymentsEnabled && <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 14, border: paymentMethod === 'ONLINE' ? '2px solid #08b8e8' : '1px solid #e3e8ed', borderRadius: 12, cursor: razorpayReady ? 'pointer' : 'not-allowed', opacity: razorpayReady ? 1 : 0.65 }}>
+                  <input type="radio" name="paymentMethod" value="ONLINE" checked={paymentMethod === 'ONLINE'} disabled={!razorpayReady} onChange={() => setPaymentMethod('ONLINE')} />
+                  <span><b>Pay Online</b><small style={{ display: 'block', color: '#718096' }}>{razorpayReady ? 'Secure payment powered by Razorpay' : 'Online payment is not enabled yet'}</small></span>
+                </label>}
               </div>
 
               <button
