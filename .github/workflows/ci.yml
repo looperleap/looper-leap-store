@@ -4,28 +4,30 @@ on:
   pull_request:
     branches:
       - main
-      - security/zero-cost-hardening
   push:
     branches:
-      - security/zero-cost-hardening
-      - feature/global-storefront-phase1
+      - feature/project-10-final-launch-operations
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storefront-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   production-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
-
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-
       - name: Build production app
         run: npm run build
         env:
@@ -33,3 +35,4 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
           ADMIN_EMAILS: admin@example.com
+          NEXT_PUBLIC_SITE_URL: https://looperleap.com
