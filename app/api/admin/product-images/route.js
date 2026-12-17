@@ -10,6 +10,7 @@ export async function POST(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
+  const uploadedPaths = [];
   try {
     const form = await request.formData();
     const slug = String(form.get('slug') || '').trim();
@@ -47,6 +48,7 @@ export async function POST(request) {
         .from('product-images')
         .upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
+      uploadedPaths.push(path);
       const { data } = supabaseAdmin.storage.from('product-images').getPublicUrl(path);
       uploaded.push(data.publicUrl);
     }
@@ -62,6 +64,9 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, product: updated, uploadedCount: uploaded.length });
   } catch (error) {
+    if (uploadedPaths.length) {
+      await supabaseAdmin.storage.from('product-images').remove(uploadedPaths).catch(() => {});
+    }
     return NextResponse.json({ error: error.message || 'Image upload failed.' }, { status: 500 });
   }
 }
@@ -90,16 +95,20 @@ export async function PUT(request) {
       .eq('id', product.id).select('id,slug,image_url,image_urls').single();
     if (updateError) throw updateError;
 
+    const marker = '/storage/v1/object/public/product-images/';
     const removedPaths = previous.filter((url) => !images.includes(url)).map((url) => {
-      const marker = '/storage/v1/object/public/product-images/';
       const index = url.indexOf(marker);
-      return index >= 0 ? decodeURIComponent(url.slice(index + marker.length)) : null;
+      if (index < 0) return null;
+      try { return decodeURIComponent(url.slice(index + marker.length)); }
+      catch { return null; }
     }).filter(Boolean);
+
+    let warning = null;
     if (removedPaths.length) {
       const { error: removeError } = await supabaseAdmin.storage.from('product-images').remove(removedPaths);
-      if (removeError) throw removeError;
+      if (removeError) warning = 'Gallery saved, but one or more removed image files could not be deleted.';
     }
-    return NextResponse.json({ success: true, product: updated });
+    return NextResponse.json({ success: true, product: updated, warning });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Could not update product gallery.' }, { status: 500 });
   }
