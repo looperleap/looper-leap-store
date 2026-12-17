@@ -7,8 +7,8 @@ import BrandWordmark from '@/components/BrandWordmark';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
-const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Cancelled'];
-const NEXT_ORDER_STATUSES = { Placed: ['Placed', 'Confirmed'], Confirmed: ['Confirmed', 'Processing'], Processing: ['Processing', 'Packed'], Packed: ['Packed'], Cancelled: ['Cancelled'] };
+const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+const NEXT_ORDER_STATUSES = { Placed: ['Placed', 'Confirmed'], Confirmed: ['Confirmed', 'Processing'], Processing: ['Processing', 'Packed'], Packed: ['Packed', 'Shipped'], Shipped: ['Shipped', 'Delivered'], Delivered: ['Delivered'], Cancelled: ['Cancelled'] };
 const NAV = [
   ['Overview', '▦'], ['Orders', '▤'], ['Products', '◇'], ['Inventory', '▥'],
   ['Categories', '▧'], ['Customers', '♙'], ['Reports', '▤']
