@@ -1,0 +1,8 @@
+'use client';
+import { useState } from 'react';
+
+export default function MarketingSignup(){
+ const [email,setEmail]=useState(''); const [consent,setConsent]=useState(false); const [message,setMessage]=useState(''); const [busy,setBusy]=useState(false);
+ async function submit(e){e.preventDefault();setBusy(true);setMessage('');try{const r=await fetch('/api/marketing/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,consent})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Subscription failed');setMessage('Thank you. You are subscribed to LOOPER LEAP updates.');setEmail('');setConsent(false);}catch(e){setMessage(e.message);}finally{setBusy(false);}}
+ return <form onSubmit={submit} style={{marginTop:16,maxWidth:430}}><label htmlFor="ll-newsletter-email" style={{display:'block',fontSize:13,marginBottom:6}}>Email address</label><input id="ll-newsletter-email" type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" style={{width:'100%',padding:12,border:'1px solid #d9e2ec',borderRadius:8,boxSizing:'border-box'}}/><label style={{display:'flex',gap:8,alignItems:'flex-start',fontSize:12,margin:'12px 0'}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/><span>I agree to receive LOOPER LEAP product and collection updates by email. I can opt out later.</span></label><button disabled={busy} style={{padding:'11px 16px',border:0,borderRadius:8,background:'#08b8e8',fontWeight:700,cursor:'pointer'}}>{busy?'Submitting…':'Subscribe'}</button>{message&&<p role="status" style={{fontSize:13,marginTop:10}}>{message}</p>}</form>;
+}
