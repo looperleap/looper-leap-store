@@ -34,7 +34,16 @@ export default function Cart() {
     i === index ? { ...item, quantity: Math.min(20, Math.max(1, Number(item.quantity || 1) + change)) } : item
   ));
   const removeItem = index => setItems(current => current.filter((_, i) => i !== index));
-  const total = items.reduce((sum, item) => sum + Number(item.sale_price || item.mrp || 0) * Number(item.quantity || 1), 0);
+  const currency = { IN: { symbol: '₹', locale: 'en-IN' }, AE: { symbol: 'AED ', locale: 'en-AE' }, SA: { symbol: 'SAR ', locale: 'en-SA' } }[country] || { symbol: '₹', locale: 'en-IN' };
+  const itemPrice = item => {
+    if (country === 'IN') return Number(item.sale_price || item.mrp || 0);
+    const market = item.country_pricing?.[country];
+    if (!market || market.enabled !== true || !Number(market.sale_price || market.mrp)) return null;
+    return Number(market.sale_price || market.mrp);
+  };
+  const pricesAvailable = items.every(item => itemPrice(item) !== null);
+  const total = pricesAvailable ? items.reduce((sum, item) => sum + itemPrice(item) * Number(item.quantity || 1), 0) : null;
+  const formatMoney = value => currency.symbol + Number(value || 0).toLocaleString(currency.locale, { maximumFractionDigits: 2 });
   const count = items.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
 
   if (!loaded) return <main className="ll-storefront ll-cart-page"><p className="ll-cart-loading">Loading shopping bag…</p></main>;
@@ -55,15 +64,15 @@ export default function Cart() {
                   <div className="ll-cart-item-info">
                     <p className="ll-eyebrow">LOOPER LEAP</p><h2>{item.name}</h2>
                     <p className="ll-cart-size">SIZE: <strong>{item.size || 'Free Size'}</strong></p>
-                    <p className="ll-cart-unit-price">₹{Number(item.sale_price || item.mrp || 0).toLocaleString('en-IN')} <span> / UNIT</span></p>
+                    <p className="ll-cart-unit-price">{itemPrice(item) === null ? 'International price coming soon' : formatMoney(itemPrice(item))} <span> / UNIT</span></p>
                     <div className="ll-cart-item-controls"><div className="ll-quantity-control"><button type="button" onClick={() => updateQuantity(index, -1)} aria-label="Decrease quantity">−</button><span>{item.quantity || 1}</span><button type="button" onClick={() => updateQuantity(index, 1)} aria-label="Increase quantity">+</button></div><button className="ll-cart-remove" type="button" onClick={() => removeItem(index)}>REMOVE</button></div>
                   </div>
-                  <strong className="ll-cart-line-total">₹{(Number(item.sale_price || item.mrp || 0) * Number(item.quantity || 1)).toLocaleString('en-IN')}</strong>
+                  <strong className="ll-cart-line-total">{itemPrice(item) === null ? '—' : formatMoney(itemPrice(item) * Number(item.quantity || 1))}</strong>
                 </article>
               ))}
               <Link className="ll-cart-continue" href="/shop">← CONTINUE SHOPPING</Link>
             </div>
-            <aside className="ll-cart-summary"><p className="ll-eyebrow">ORDER SUMMARY</p><div><span>Items</span><strong>{count}</strong></div><div><span>Subtotal</span><strong>₹{total.toLocaleString('en-IN')}</strong></div><div className="ll-cart-total"><span>TOTAL</span><strong>₹{total.toLocaleString('en-IN')}</strong></div>{country === 'IN' ? <><p className="ll-cart-cod-note">Delivery and final order confirmation are shown at checkout.</p><Link href="/checkout" className="ll-matte-button">PROCEED TO CHECKOUT ↗</Link></> : <p className="ll-cart-cod-note">International checkout is not open yet. Switch your country to India to place a domestic order. Your current bag uses India pricing.</p>}</aside>
+            <aside className="ll-cart-summary"><p className="ll-eyebrow">ORDER SUMMARY</p><div><span>Items</span><strong>{count}</strong></div><div><span>Subtotal</span><strong>{total === null ? 'Price unavailable' : formatMoney(total)}</strong></div><div className="ll-cart-total"><span>TOTAL</span><strong>{total === null ? 'Price unavailable' : formatMoney(total)}</strong></div>{country === 'IN' ? <><p className="ll-cart-cod-note">Delivery and final order confirmation are shown at checkout.</p><Link href="/checkout" className="ll-matte-button">PROCEED TO CHECKOUT ↗</Link></> : <p className="ll-cart-cod-note">International checkout is not open yet. Switch your country to India to place a domestic order. Prices are shown only where a market price has been configured.</p>}</aside>
           </div>
         )}
       </section>
