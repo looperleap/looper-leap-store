@@ -3,6 +3,7 @@ import { getProducts } from '@/lib/data';
 import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
 import ProductCard from '@/components/ProductCard';
+import MarketingSignup from '@/components/MarketingSignup';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,7 +88,7 @@ export default async function Home() {
 
       <footer className="ll-directory-footer">
         <div className="ll-footer-top">
-          <div className="ll-footer-signup"><span className="ll-footer-kicker">THE LOOPER LEAP LETTER</span><h2>Little updates.<br/><em>Lovely everyday style.</em></h2><p>Discover new collections, product stories and updates from LOOPER LEAP.</p><Link href="/shop" className="ll-footer-cta">EXPLORE THE COLLECTIONS ↗</Link></div>
+          <div className="ll-footer-signup"><span className="ll-footer-kicker">THE LOOPER LEAP LETTER</span><h2>Little updates.<br/><em>Lovely everyday style.</em></h2><p>Discover new collections, product stories and updates from LOOPER LEAP.</p><MarketingSignup /><Link href="/shop" className="ll-footer-cta">EXPLORE THE COLLECTIONS ↗</Link></div>
           <div className="ll-footer-brand-panel"><Link className="ll-footer-wordmark" href="/"><BrandWordmark /></Link><p>THE LEADER OF ELITE.</p><small>EVERYDAY COMFORT, THOUGHTFULLY MADE.</small></div>
         </div>
         <div className="ll-footer-directory">
