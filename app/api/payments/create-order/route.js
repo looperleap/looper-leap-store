@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -87,7 +88,7 @@ export async function POST(request) {
       body: JSON.stringify({
         amount: paise,
         currency: 'INR',
-        receipt: 'll_' + crypto.randomUUID().replace(/-/g, '').slice(0, 20),
+        receipt: 'll_' + randomUUID().replace(/-/g, '').slice(0, 20),
         notes: { customer_user_id: authData.user.id }
       }),
       cache: 'no-store'
