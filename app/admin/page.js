@@ -268,7 +268,7 @@ export default function Admin() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Product save failed.');
       if (newImages.length) {
-        const form = new FormData(); form.append('slug', slug); form.append('replace', 'true');
+        const form = new FormData(); form.append('slug', slug); form.append('replace', editingSlug ? 'false' : 'true');
         newImages.forEach(file => form.append('images', file));
         const imageResponse = await fetch('/api/admin/product-images', { method: 'POST', headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, body: form });
         const imageResult = await imageResponse.json();
