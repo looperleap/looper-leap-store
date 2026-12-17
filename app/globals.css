@@ -1519,3 +1519,33 @@ footer,
     padding: 48px 18px 52px;
   }
 }
+
+
+/* Integration fix: keep the global storefront header in one predictable desktop row. */
+.ll-home .ll-retail-header {
+  grid-template-columns: minmax(170px, 220px) minmax(105px, 125px) minmax(0, 1fr) minmax(190px, 220px);
+  grid-template-rows: 1fr;
+}
+.ll-home .ll-retail-header > .ll-wordmark { grid-column: 1; grid-row: 1; }
+.ll-home .ll-retail-header > .ll-country-switch { grid-column: 2; grid-row: 1; justify-self: center; }
+.ll-home .ll-retail-header > nav { grid-column: 3; grid-row: 1; }
+.ll-home .ll-retail-header > .ll-header-actions { grid-column: 4; grid-row: 1; }
+@media (max-width: 1120px) and (min-width: 701px) {
+  .ll-home .ll-retail-header {
+    grid-template-columns: 160px 105px minmax(0, 1fr) 160px;
+  }
+  .ll-home .ll-retail-header > nav { gap: 8px !important; }
+  .ll-home .ll-retail-header > nav button,
+  .ll-home .ll-retail-header > nav a { font-size: 9px !important; }
+  .ll-home .ll-header-actions { gap: 8px !important; font-size: 9px !important; }
+  .ll-home .ll-country-switch select { max-width: 100px; }
+}
+@media (max-width: 700px) {
+  .ll-home .ll-retail-header > .ll-country-switch {
+    order: 3;
+    flex: 0 0 100%;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  .ll-home .ll-retail-header > .ll-country-switch select { max-width: 130px; }
+}
