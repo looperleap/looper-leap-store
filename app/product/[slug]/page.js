@@ -6,6 +6,7 @@ import ProductPurchase from '@/components/components/ProductPurchase';
 import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
 import IndiaPrice from '@/components/IndiaPrice';
+import WishlistButton from '@/components/WishlistButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,7 @@ export default async function ProductPage({ params }) {
           {product.care_instructions && <section className="ll-product-spec"><h2>Care instructions</h2><p>{product.care_instructions}</p></section>}
           {Array.isArray(product.sizes) && product.sizes.length > 0 && <section className="ll-product-spec"><h2>Available sizes</h2><p>{product.sizes.join(' · ')}</p></section>}
           <div className="ll-product-detail-price"><strong><IndiaPrice product={product} /></strong></div>
+          <WishlistButton product={product} />
           {!product.in_stock && <p className="ll-stock-unavailable">CURRENTLY UNAVAILABLE</p>}
           <ProductPurchase product={product} />
           <div className="ll-product-secondary-actions"><Link href="/cart">VIEW SHOPPING BAG ↗</Link><Link href="/shop">CONTINUE SHOPPING</Link></div>
