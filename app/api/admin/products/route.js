@@ -47,7 +47,7 @@ export async function GET(request) {
 
   const { data, error } = await supabaseAdmin
     .from('products')
-    .select('id,name,slug,category,mrp,sale_price,country_pricing,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
+    .select('id,name,slug,category,description,mrp,sale_price,country_pricing,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
     .order('created_at', { ascending: false });
 
   if (error) return databaseErrorResponse(error);
@@ -68,17 +68,27 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Product name and slug are required.' }, { status: 400 });
     }
 
+    const allowedCategories = ['Baby', 'Boys', 'Girls', 'Nightwear', 'Maternity'];
+    const category = String(body.category || 'Baby').trim();
+    if (!allowedCategories.includes(category)) {
+      return NextResponse.json({ error: 'Choose a valid LOOPER LEAP category.' }, { status: 400 });
+    }
+    const slug = String(body.slug).trim().toLowerCase();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      return NextResponse.json({ error: 'Product slug may contain lowercase letters, numbers and single hyphens only.' }, { status: 400 });
+    }
+
     const mrp = Number(body.mrp);
     const salePrice = Number(body.sale_price);
     const stockQty = Number(body.stock_qty);
-    if (![mrp, salePrice, stockQty].every(Number.isFinite) || mrp < 0 || salePrice < 0 || stockQty < 0) {
+    if (![mrp, salePrice, stockQty].every(Number.isFinite) || mrp <= 0 || salePrice <= 0 || salePrice > mrp || !Number.isInteger(stockQty) || stockQty < 0) {
       return NextResponse.json({ error: 'Enter valid non-negative prices and stock quantity.' }, { status: 400 });
     }
 
     const product = {
       name: body.name.trim(),
-      slug: body.slug.trim(),
-      category: body.category || 'Baby',
+      slug,
+      category,
       description: body.description || '',
       mrp,
       sale_price: salePrice,
@@ -86,7 +96,7 @@ export async function POST(request) {
       fabric_details: String(body.fabric_details || '').trim(),
       care_instructions: String(body.care_instructions || '').trim(),
       stock_qty: Math.floor(stockQty),
-      sizes: Array.isArray(body.sizes) ? body.sizes : [],
+      sizes: Array.isArray(body.sizes) ? [...new Set(body.sizes.map(size => String(size).trim()).filter(Boolean))] : [],
       image_url: body.image_url || null,
       is_featured: Boolean(body.is_featured),
       is_active: body.is_active !== false
