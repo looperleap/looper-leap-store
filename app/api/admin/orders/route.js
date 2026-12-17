@@ -3,12 +3,14 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { isAdminRequest } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
-const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Cancelled'];
+const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
 const NEXT_STATUS = {
   Placed: ['Confirmed'],
   Confirmed: ['Processing'],
   Processing: ['Packed'],
-  Packed: [],
+  Packed: ['Shipped'],
+  Shipped: ['Delivered'],
+  Delivered: [],
   Cancelled: []
 };
 
@@ -48,6 +50,9 @@ export async function PATCH(request) {
     if (readError || !current) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
 
     const oldStatus = current.status || 'Placed';
+    if (status === 'Shipped' && !((oldStatus === 'Packed' && trackingNumber) || (oldStatus === 'Shipped' && current.tracking_number))) {
+      return NextResponse.json({ error: 'Add a courier tracking number before marking this order as shipped.' }, { status: 400 });
+    }
     if (oldStatus !== status && !(NEXT_STATUS[oldStatus] || []).includes(status)) {
       return NextResponse.json({ error: 'This order status transition is not allowed.' }, { status: 409 });
     }
