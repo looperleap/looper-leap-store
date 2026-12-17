@@ -5,8 +5,8 @@ import { isAdminRequest } from '@/lib/admin-auth';
 export const dynamic = 'force-dynamic';
 const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Cancelled'];
 const NEXT_STATUS = {
-  Placed: ['Confirmed', 'Cancelled'],
-  Confirmed: ['Processing', 'Cancelled'],
+  Placed: ['Confirmed'],
+  Confirmed: ['Processing'],
   Processing: ['Packed'],
   Packed: [],
   Cancelled: []
@@ -49,14 +49,6 @@ export async function PATCH(request) {
     const oldStatus = current.status || 'Placed';
     if (oldStatus !== status && !(NEXT_STATUS[oldStatus] || []).includes(status)) {
       return NextResponse.json({ error: 'This order status transition is not allowed.' }, { status: 409 });
-    }
-
-    if (status === 'Cancelled' && oldStatus !== 'Cancelled') {
-      const { data, error } = await supabaseAdmin.rpc('cancel_order_and_restore_stock', { p_order_id: id, p_user_id: null });
-      if (error) {
-        return NextResponse.json({ error: 'Order cancellation is not enabled in the database yet. It needs the approved cancellation setup.' }, { status: 409 });
-      }
-      return NextResponse.json({ success: true, order: data });
     }
 
     const { data, error } = await supabaseAdmin.from('orders')
