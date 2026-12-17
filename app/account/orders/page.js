@@ -110,6 +110,7 @@ export default function CustomerOrdersPage() {
                 {(order.carrier_name || order.tracking_number || order.estimated_delivery) && <div style={{ marginTop: 12, padding: 13, border: '1px solid #dce9e8', borderRadius: 9, background: '#f8fcfb' }}>
                   <b style={{ fontSize: 13 }}>Shipment details</b>
                   {order.carrier_name && <p style={{ margin: '6px 0 0', fontSize: 13 }}>Courier: <b>{order.carrier_name}</b></p>}
+                  {order.tracking_number && <p style={{ margin: '6px 0 0', fontSize: 13 }}>Tracking number: <b>{order.tracking_number}</b></p>}
                   {order.tracking_number && <p style={{ margin: '4px 0 0', fontSize: 13 }}>Tracking reference: <b>{order.tracking_number}</b></p>}
                   {order.estimated_delivery && <p style={{ margin: '4px 0 0', fontSize: 13 }}>Estimated delivery: <b>{new Date(order.estimated_delivery + 'T00:00:00').toLocaleDateString('en-IN')}</b></p>}
                   {order.shipped_at && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#737d75' }}>Shipped on {new Date(order.shipped_at).toLocaleDateString('en-IN')}</p>}
