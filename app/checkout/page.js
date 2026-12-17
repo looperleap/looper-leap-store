@@ -29,7 +29,7 @@ export default function Checkout() {
   const [couponMessage, setCouponMessage] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('COD');
-  const [razorpayReady, setRazorpayReady] = useState(false);
+  const [razorpayReady, setRazorpayReady] = useState(false);\n  const [paymentAttemptKey, setPaymentAttemptKey] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -123,13 +123,13 @@ export default function Checkout() {
         if (!razorpayReady || typeof window.Razorpay !== 'function') {
           throw new Error('Secure online payment is still loading. Please try again or choose Cash on Delivery.');
         }
-        const createResponse = await fetch('/api/payments/create-order', {
+        const attemptKey = paymentAttemptKey || (window.crypto?.randomUUID ? window.crypto.randomUUID() : '');\n        if (!attemptKey) throw new Error('Secure payment retry key is unavailable. Please reload checkout.');\n        if (!paymentAttemptKey) setPaymentAttemptKey(attemptKey);\n        const createResponse = await fetch('/api/payments/create-order', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
           body: JSON.stringify({
             customer_name: form.name, phone: form.phone, email: form.email,
             address: form.address, city: form.city, state: form.state, pincode: form.pincode,
             items: items.map(item => ({ id: item.id, size: item.size, quantity: Number(item.quantity || 1) })),
-            coupon_code: couponQuote?.code || null,
+            coupon_code: couponQuote?.code || null, idempotency_key: attemptKey,
           }),
         });
         const gateway = await createResponse.json();
@@ -150,13 +150,13 @@ export default function Checkout() {
               const verified = await verifyResponse.json();
               if (!verifyResponse.ok) throw new Error(verified.error || 'Payment verification failed.');
               localStorage.removeItem('looper-cart'); setItems([]); setCouponQuote(null); setCouponCode('');
-              setSuccess(true); setMessage('Payment confirmed. Your order ID: ' + (verified.order?.id || 'Confirmed'));
+              setSuccess(true); setPaymentAttemptKey(''); setMessage('Payment confirmed. Your order ID: ' + (verified.order?.id || 'Confirmed'));
             } catch (error) { setMessage(error.message || 'Payment needs support review.'); }
             finally { setLoading(false); }
           },
           modal: { ondismiss: () => setMessage('Payment was not completed. Reserved stock will be released after the payment hold expires.') },
         });
-        modal.on('payment.failed', event => setMessage(event.error?.description || 'Payment failed. You may try again.'));
+        modal.on('payment.failed', event => setMessage((event.error?.description || 'Payment failed.') + ' Your stock hold remains available for a retry until it expires. You may retry payment.'));
         modal.open();
         return;
       }

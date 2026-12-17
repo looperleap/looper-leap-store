@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { verifyRazorpayPaymentSignature, normalizeRazorpayCapturedPayment } from '@/lib/razorpay.mjs';
 import { supabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
@@ -17,9 +17,7 @@ export async function POST(request) {
     const body = await request.json();
     const gatewayOrderId = text(body.razorpay_order_id), paymentId = text(body.razorpay_payment_id), signature = text(body.razorpay_signature);
     if (!gatewayOrderId || !paymentId || !/^[a-f0-9]{64}$/i.test(signature)) return NextResponse.json({ error: 'Payment verification details are incomplete.' }, { status: 400 });
-    const expected = createHmac('sha256', secret).update(gatewayOrderId + '|' + paymentId).digest('hex');
-    const a = Buffer.from(expected,'hex'), b = Buffer.from(signature,'hex');
-    if (a.length !== b.length || !timingSafeEqual(a,b)) return NextResponse.json({ error: 'Payment signature could not be verified.' }, { status: 400 });
+    if (!verifyRazorpayPaymentSignature(gatewayOrderId, paymentId, signature, secret)) return NextResponse.json({ error: 'Payment signature could not be verified.' }, { status: 400 });
     const { data: intent, error: intentError } = await supabaseAdmin.from('payment_intents')
       .select('id,user_id,total_amount,status').eq('gateway_order_id',gatewayOrderId).eq('user_id',auth.user.id).maybeSingle();
     if (intentError || !intent) return NextResponse.json({ error: 'Payment reservation not found for this account.' }, { status: 404 });
@@ -30,7 +28,8 @@ export async function POST(request) {
     ]);
     if (!orderResponse.ok || !paymentResponse.ok) return NextResponse.json({ error: 'Could not confirm payment with the gateway.' }, { status: 502 });
     const gatewayOrder = await orderResponse.json(), payment = await paymentResponse.json();
-    if (payment.order_id !== gatewayOrderId || payment.status !== 'captured' || payment.currency !== 'INR' || payment.amount !== gatewayOrder.amount || payment.amount !== Math.round(Number(intent.total_amount)*100)) {
+    const captured = normalizeRazorpayCapturedPayment(payment, gatewayOrderId, Math.round(Number(intent.total_amount) * 100));
+    if (captured.error || gatewayOrder.amount !== captured.amount || gatewayOrder.currency !== 'INR' || gatewayOrder.status !== 'paid') {
       return NextResponse.json({ error: 'Captured payment does not match this order. Contact support with payment ID: ' + paymentId }, { status: 409 });
     }
     const { data, error } = await supabaseAdmin.rpc('complete_payment_intent', { p_gateway_order_id: gatewayOrderId, p_gateway_payment_id: paymentId, p_amount_paise: payment.amount });
