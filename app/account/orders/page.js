@@ -107,7 +107,15 @@ export default function CustomerOrdersPage() {
                   </div>)}
                 </div>
                 <p style={{ color: '#737d75', fontSize: 12, marginBottom: 0 }}>Delivery: {[order.address, order.city, order.state, order.pincode].filter(Boolean).join(', ')}</p>
-                {order.tracking_number && <p style={{ fontSize: 13, marginBottom: 0 }}>Tracking reference: <b>{order.tracking_number}</b></p>}
+                {(order.carrier_name || order.tracking_number || order.estimated_delivery) && <div style={{ marginTop: 12, padding: 13, border: '1px solid #dce9e8', borderRadius: 9, background: '#f8fcfb' }}>
+                  <b style={{ fontSize: 13 }}>Shipment details</b>
+                  {order.carrier_name && <p style={{ margin: '6px 0 0', fontSize: 13 }}>Courier: <b>{order.carrier_name}</b></p>}
+                  {order.tracking_number && <p style={{ margin: '4px 0 0', fontSize: 13 }}>Tracking reference: <b>{order.tracking_number}</b></p>}
+                  {order.estimated_delivery && <p style={{ margin: '4px 0 0', fontSize: 13 }}>Estimated delivery: <b>{new Date(order.estimated_delivery + 'T00:00:00').toLocaleDateString('en-IN')}</b></p>}
+                  {order.shipped_at && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#737d75' }}>Shipped on {new Date(order.shipped_at).toLocaleDateString('en-IN')}</p>}
+                  {order.delivered_at && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#087a48' }}>Delivered on {new Date(order.delivered_at).toLocaleDateString('en-IN')}</p>}
+                  {order.tracking_url && <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 8, color: '#087fa0', fontWeight: 800, fontSize: 13 }}>Track shipment ↗</a>}
+                </div>}
                 {canCancel && <button type="button" onClick={() => cancelOrder(order)} disabled={busyId === order.id} style={{ marginTop: 14, padding: '10px 14px', border: '1px solid #c83d3d', borderRadius: 7, color: '#b42318', background: '#fff', fontWeight: 800, cursor: 'pointer' }}>{busyId === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
               </article>;
             })}
