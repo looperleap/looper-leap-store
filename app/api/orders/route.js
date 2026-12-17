@@ -18,6 +18,10 @@ export async function POST(request) {
     const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !authData.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
 
+    // Release any expired online-payment stock holds before accepting another order.
+    // This is optional until the reviewed payment migration is activated.
+    await supabaseAdmin.rpc('release_expired_payment_intents');
+
     const body = await request.json();
     const address = text(body.address);
     const city = text(body.city);

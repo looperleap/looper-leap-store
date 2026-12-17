@@ -28,6 +28,8 @@ export default function Checkout() {
   const [couponQuote, setCouponQuote] = useState(null);
   const [couponMessage, setCouponMessage] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('COD');
+  const [razorpayReady, setRazorpayReady] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -49,6 +51,23 @@ export default function Checkout() {
     }
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (paymentMethod !== 'ONLINE') return;
+    if (typeof window !== 'undefined' && typeof window.Razorpay === 'function') { setRazorpayReady(true); return; }
+    const existing = document.querySelector('script[data-razorpay-checkout]');
+    if (existing) {
+      existing.addEventListener('load', () => setRazorpayReady(typeof window.Razorpay === 'function'), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.async = true;
+    script.dataset.razorpayCheckout = 'true';
+    script.onload = () => setRazorpayReady(typeof window.Razorpay === 'function');
+    script.onerror = () => setMessage('Secure online payment could not be loaded. Please choose Cash on Delivery.');
+    document.body.appendChild(script);
+  }, [paymentMethod]);
 
   const total = items.reduce(
     (sum, p) =>
@@ -89,60 +108,73 @@ export default function Checkout() {
   async function placeOrder(e) {
     e.preventDefault();
     setMessage('');
-    if (!items.length) {
-      setMessage('Your shopping bag is empty.');
-      return;
-    }
+    if (!items.length) { setMessage('Your shopping bag is empty.'); return; }
     if (!isValidIndianMobile(form.phone) || !isValidIndianPincode(form.pincode)) {
-      setMessage('Enter a valid Indian 10-digit mobile number and 6-digit PIN code.');
-      return;
+      setMessage('Enter a valid Indian 10-digit mobile number and 6-digit PIN code.'); return;
     }
+    if (!form.name.trim() || !form.address.trim() || !form.city.trim() || !form.state.trim()) {
+      setMessage('Complete your name and full Indian delivery address.'); return;
+    }
+    if (!accessToken) { setMessage('Please sign in again before checkout.'); return; }
 
     setLoading(true);
-
     try {
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + accessToken
-        },
-        body: JSON.stringify({
-          customer_name: form.name,
-          phone: form.phone,
-          email: form.email,
-          address: form.address,
-          city: form.city,
-          state: form.state,
-          pincode: form.pincode,
-          items,
-          total_amount: total,
-          payment_method: 'COD',
-          coupon_code: couponQuote?.code || null
-        })
-      });
+      if (paymentMethod === 'ONLINE') {
+        if (!razorpayReady || typeof window.Razorpay !== 'function') {
+          throw new Error('Secure online payment is still loading. Please try again or choose Cash on Delivery.');
+        }
+        const createResponse = await fetch('/api/payments/create-order', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+          body: JSON.stringify({
+            customer_name: form.name, phone: form.phone, email: form.email,
+            address: form.address, city: form.city, state: form.state, pincode: form.pincode,
+            items: items.map(item => ({ id: item.id, size: item.size, quantity: Number(item.quantity || 1) })),
+            coupon_code: couponQuote?.code || null,
+          }),
+        });
+        const gateway = await createResponse.json();
+        if (!createResponse.ok) throw new Error(gateway.error || 'Could not start secure online payment.');
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || 'Order failed.');
+        const modal = new window.Razorpay({
+          key: gateway.key_id, amount: gateway.amount, currency: gateway.currency,
+          name: 'LOOPER LEAP', description: 'Secure India order payment', order_id: gateway.gateway_order_id,
+          prefill: { name: form.name, email: form.email, contact: form.phone },
+          theme: { color: '#08b8e8' },
+          handler: async payment => {
+            setLoading(true); setMessage('Verifying your payment securely…');
+            try {
+              const verifyResponse = await fetch('/api/payments/verify', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+                body: JSON.stringify(payment),
+              });
+              const verified = await verifyResponse.json();
+              if (!verifyResponse.ok) throw new Error(verified.error || 'Payment verification failed.');
+              localStorage.removeItem('looper-cart'); setItems([]); setCouponQuote(null); setCouponCode('');
+              setSuccess(true); setMessage('Payment confirmed. Your order ID: ' + (verified.order?.id || 'Confirmed'));
+            } catch (error) { setMessage(error.message || 'Payment needs support review.'); }
+            finally { setLoading(false); }
+          },
+          modal: { ondismiss: () => setMessage('Payment was not completed. Reserved stock will be released after the payment hold expires.') },
+        });
+        modal.on('payment.failed', event => setMessage(event.error?.description || 'Payment failed. You may try again.'));
+        modal.open();
+        return;
       }
 
-      localStorage.removeItem('looper-cart');
-      setItems([]);
-      setCouponQuote(null);
-      setCouponCode('');
-      setSuccess(true);
-
-      setMessage(
-        `Your order has been placed successfully! Order ID: ${result.order?.id || 'Confirmed'}`
-      );
-
-    } catch (error) {
-      setMessage(error.message || 'Something went wrong.');
-    } finally {
-      setLoading(false);
-    }
+      const response = await fetch('/api/orders', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({
+          customer_name: form.name, phone: form.phone, email: form.email,
+          address: form.address, city: form.city, state: form.state, pincode: form.pincode,
+          items, payment_method: 'COD', coupon_code: couponQuote?.code || null,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Order failed.');
+      localStorage.removeItem('looper-cart'); setItems([]); setCouponQuote(null); setCouponCode(''); setSuccess(true);
+      setMessage('Your order has been placed successfully! Order ID: ' + (result.order?.id || 'Confirmed'));
+    } catch (error) { setMessage(error.message || 'Something went wrong.'); }
+    finally { setLoading(false); }
   }
 
   return (
@@ -280,16 +312,16 @@ export default function Checkout() {
                 style={inputStyle}
               />
 
-              <h3>💵 Payment Method</h3>
-
-              <div style={{
-                padding: 15,
-                background: '#fff5c9',
-                borderRadius: 15,
-                marginBottom: 20,
-                fontWeight: 800
-              }}>
-                ✓ Cash on Delivery (COD)
+              <h3>Payment Method</h3>
+              <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
+                <label style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 14, border: paymentMethod === 'COD' ? '2px solid #08b8e8' : '1px solid #dfe5e8', borderRadius: 10, background: '#fff' }}>
+                  <input type="radio" name="payment_method" value="COD" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} />
+                  <span><strong>Cash on Delivery</strong><small style={{ display: 'block', color: '#667085' }}>Pay when your order is delivered.</small></span>
+                </label>
+                <label style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 14, border: paymentMethod === 'ONLINE' ? '2px solid #08b8e8' : '1px solid #dfe5e8', borderRadius: 10, background: '#fff' }}>
+                  <input type="radio" name="payment_method" value="ONLINE" checked={paymentMethod === 'ONLINE'} onChange={() => setPaymentMethod('ONLINE')} />
+                  <span><strong>Secure Online Payment</strong><small style={{ display: 'block', color: '#667085' }}>{razorpayReady ? 'UPI, cards and supported payment methods via Razorpay.' : 'Loading secure payment checkout…'}</small></span>
+                </label>
               </div>
 
               <button
