@@ -45,6 +45,7 @@ export default function Admin() {
   const [trackingDrafts, setTrackingDrafts] = useState({});
   const [newProduct, setNewProduct] = useState(EMPTY_PRODUCT);
   const [newImages, setNewImages] = useState([]);
+  const [editingSlug, setEditingSlug] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
 
   useEffect(() => {
@@ -170,6 +171,46 @@ export default function Admin() {
     finally { setBusy(false); }
   }
 
+  function editProduct(product) {
+    const pricing = product.country_pricing || {};
+    setEditingSlug(product.slug);
+    setNewImages([]);
+    setNewProduct({
+      ...EMPTY_PRODUCT,
+      name: product.name || '',
+      slug: product.slug || '',
+      category: product.category || 'Baby',
+      description: product.description || '',
+      fabric_details: product.fabric_details || '',
+      care_instructions: product.care_instructions || '',
+      mrp: String(product.mrp ?? ''),
+      sale_price: String(product.sale_price ?? ''),
+      price_ae_mrp: String(pricing.AE?.mrp ?? ''),
+      price_ae_sale: String(pricing.AE?.sale_price ?? ''),
+      price_sa_mrp: String(pricing.SA?.mrp ?? ''),
+      price_sa_sale: String(pricing.SA?.sale_price ?? ''),
+      available_ae: pricing.AE?.enabled === true,
+      available_sa: pricing.SA?.enabled === true,
+      stock_qty: String(product.stock_qty ?? 0),
+      sizes: Array.isArray(product.sizes) ? product.sizes.join(', ') : '',
+      size_stock: product.stock_by_size && typeof product.stock_by_size === 'object'
+        ? Object.entries(product.stock_by_size).map(([size, qty]) => size + ':' + qty).join(', ')
+        : '',
+      image_url: product.image_url || '',
+      is_featured: product.is_featured === true
+    });
+    setActive('Products');
+    setMessage('Editing ' + product.name + '. Save changes when ready.');
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelProductEdit() {
+    setEditingSlug('');
+    setNewProduct(EMPTY_PRODUCT);
+    setNewImages([]);
+    setMessage('Product editing cancelled.');
+  }
+
   async function addProduct(event) {
     event.preventDefault(); setBusy(true); setMessage('');
     const slug = newProduct.slug.trim();
@@ -201,7 +242,8 @@ export default function Admin() {
         const imageResult = await imageResponse.json();
         if (!imageResponse.ok) throw new Error('Product saved, image upload failed: ' + (imageResult.error || 'Upload failed'));
       }
-      setNewProduct(EMPTY_PRODUCT); setNewImages([]); setMessage('✅ Product created.'); await loadProducts();
+      const wasEditing = Boolean(editingSlug);
+      setNewProduct(EMPTY_PRODUCT); setNewImages([]); setEditingSlug(''); setMessage(wasEditing ? '✅ Product changes saved.' : '✅ Product created.'); await loadProducts();
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
@@ -299,9 +341,9 @@ export default function Admin() {
           </div>}
 
           {active === 'Products' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14, alignItems: 'start' }}>
-            <form onSubmit={addProduct} style={panel}><h3 style={{ marginTop: 0 }}>Add product</h3>
+            <form onSubmit={addProduct} style={panel}><h3 style={{ marginTop: 0 }}>{editingSlug ? 'Edit product' : 'Add product'}</h3>
               <label style={muted}>Product name<input name="name" value={newProduct.name} onChange={updateNewProduct} style={field} required /></label>
-              <label style={muted}>Product slug<input name="slug" value={newProduct.slug} onChange={updateNewProduct} style={field} required /></label>
+              <label style={muted}>Product slug<input name="slug" value={newProduct.slug} onChange={updateNewProduct} style={field} required disabled={Boolean(editingSlug)} /></label>
               <label style={muted}>Category<select name="category" value={newProduct.category} onChange={updateNewProduct} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
               <label style={muted}>Description<textarea name="description" value={newProduct.description} onChange={updateNewProduct} rows={3} style={field} /></label>
               <label style={muted}>Fabric & feel<textarea name="fabric_details" value={newProduct.fabric_details} onChange={updateNewProduct} rows={2} style={field} placeholder="Example: Premium combed cotton, soft and breathable." /></label>
@@ -322,9 +364,9 @@ export default function Admin() {
               <label style={muted}>Opening stock by size (size:qty)<input name="size_stock" value={newProduct.size_stock} onChange={updateNewProduct} style={field} placeholder="0-3M:10, 3-6M:15, 6-9M:20" /></label>
               <label style={muted}>Images (up to 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 8) { setMessage('❌ Maximum 8 images.'); e.target.value = ''; return; } setNewImages(files); }} style={field} /></label>
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}><input type="checkbox" name="is_featured" checked={newProduct.is_featured} onChange={updateNewProduct} /> Set as this category’s front cover</label>
-              <button type="submit" disabled={busy} style={{ ...primary, width: '100%', marginTop: 16 }}>Save product</button>
+              <button type="submit" disabled={busy} style={{ ...primary, width: '100%', marginTop: 16 }}>{busy ? 'Saving…' : editingSlug ? 'Save product changes' : 'Save product'}</button>{editingSlug && <button type="button" onClick={cancelProductEdit} disabled={busy} style={{ ...primary, width: '100%', marginTop: 8, background: '#edf1f5', color: '#172536' }}>Cancel editing</button>}
             </form>
-            <div style={panel}><h3 style={{ marginTop: 0 }}>Product catalogue ({products.length})</h3>{products.map(p => <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #edf1f5', padding: '11px 0' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Stock {p.stock_qty}</div></div><button onClick={() => setActive('Inventory')} style={{ ...primary, padding: '7px 10px' }}>Manage</button></div>)}</div>
+            <div style={panel}><h3 style={{ marginTop: 0 }}>Product catalogue ({products.length})</h3>{products.map(p => <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #edf1f5', padding: '11px 0' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Stock {p.stock_qty} · {p.is_active === false ? 'Inactive' : 'Active'}</div></div><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button onClick={() => editProduct(p)} style={{ ...primary, padding: '7px 10px' }}>Edit</button><button onClick={() => setActive('Inventory')} style={{ ...primary, padding: '7px 10px', background: '#172536', color: '#fff' }}>Manage stock & images</button></div></div>)}</div>
           </div>}
 
           {active === 'Inventory' && <div style={{ display: 'grid', gap: 14 }}><div style={panel}><h3 style={{ marginTop: 0 }}>Size-wise stock levels</h3><p style={muted}>Enter the available quantity separately for every size. Saving updates the total stock automatically.</p>{productLoading ? <p>Loading products…</p> : products.map(p => <div key={p.id} style={{ padding: '15px 0', borderTop: '1px solid #edf1f5' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Total stock: {p.stock_qty}</div></div><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label></div>{(Array.isArray(p.sizes) ? p.sizes : []).length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(105px,1fr))', gap: 9, marginTop: 12 }}>{p.sizes.map(size => <label key={size} style={muted}>{size} Qty<input type="number" min="0" step="1" value={sizeStockDrafts[p.slug]?.[size] ?? ''} placeholder={p.stock_by_size ? '0' : 'Set qty'} onChange={e => setSizeStockDrafts(current => ({ ...current, [p.slug]: { ...(current[p.slug] || {}), [size]: e.target.value } }))} style={field} /></label>)}</div> : <p style={muted}>Add sizes to this product before setting size-wise stock.</p>}<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button onClick={() => { const values = sizeStockDrafts[p.slug] || {}; if ((p.sizes || []).some(size => values[size] === '' || values[size] === undefined || !Number.isInteger(Number(values[size])) || Number(values[size]) < 0)) { setMessage('❌ Enter a whole-number stock quantity for every size.'); return; } saveStock({ ...p, stock_by_size: values, stock_qty: Object.values(values).reduce((sum, qty) => sum + Number(qty), 0) }); }} disabled={busy || !(p.sizes || []).length} style={primary}>Save size stock</button>{p.is_featured ? <span style={{ ...muted, alignSelf: 'center', color: '#087a48', fontWeight: 800 }}>✓ Category cover</span> : <button onClick={() => setCategoryCover(p)} disabled={busy} style={{ ...primary, background: '#ffc900', color: '#172536' }}>Set as Category Cover</button>}</div><div style={{ marginTop: 12 }}><ProductImageManager slug={p.slug}  initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={loadProducts} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', marginTop: 9 }}>Delete product</button></div></div>)}</div></div>}
