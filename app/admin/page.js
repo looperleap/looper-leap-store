@@ -44,6 +44,9 @@ export default function Admin() {
   const [categoryDrafts, setCategoryDrafts] = useState({});
   const [orderDrafts, setOrderDrafts] = useState({});
   const [trackingDrafts, setTrackingDrafts] = useState({});
+  const [carrierDrafts, setCarrierDrafts] = useState({});
+  const [trackingUrlDrafts, setTrackingUrlDrafts] = useState({});
+  const [deliveryDateDrafts, setDeliveryDateDrafts] = useState({});
   const [newProduct, setNewProduct] = useState(EMPTY_PRODUCT);
   const [newImages, setNewImages] = useState([]);
   const [editingSlug, setEditingSlug] = useState('');
@@ -82,6 +85,9 @@ export default function Admin() {
       setOrders(rows);
       setOrderDrafts(Object.fromEntries(rows.map(o => [o.id, o.status || 'Placed'])));
       setTrackingDrafts(Object.fromEntries(rows.map(o => [o.id, o.tracking_number || ''])));
+      setCarrierDrafts(Object.fromEntries(rows.map(o => [o.id, o.carrier_name || ''])));
+      setTrackingUrlDrafts(Object.fromEntries(rows.map(o => [o.id, o.tracking_url || ''])));
+      setDeliveryDateDrafts(Object.fromEntries(rows.map(o => [o.id, o.estimated_delivery || ''])));
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setOrderLoading(false); }
   }, []);
@@ -115,7 +121,7 @@ export default function Admin() {
       const response = await fetch('/api/admin/orders', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
-        body: JSON.stringify({ id: order.id, status: orderDrafts[order.id] || order.status || 'Placed', tracking_number: trackingDrafts[order.id] || '' })
+        body: JSON.stringify({ id: order.id, status: orderDrafts[order.id] || order.status || 'Placed', tracking_number: trackingDrafts[order.id] || '', carrier_name: carrierDrafts[order.id] || '', tracking_url: trackingUrlDrafts[order.id] || '', estimated_delivery: deliveryDateDrafts[order.id] || '' })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Order update failed.');
@@ -368,7 +374,7 @@ export default function Admin() {
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><div><b>Order #{String(order.id).slice(0, 8).toUpperCase()}</b><div style={muted}>{order.created_at ? new Date(order.created_at).toLocaleString('en-IN') : ''}</div></div><strong style={{ fontSize: 19 }}>{money(order.total_amount)}</strong></div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 13 }}><div><b>{order.customer_name}</b><div style={muted}>{order.phone} · {order.email || 'No email'}</div></div><div style={muted}>{[order.address, order.city, order.state, order.pincode].filter(Boolean).join(', ')}</div><div><b>{order.payment_method || 'COD'}</b><div style={muted}>{Array.isArray(order.items) ? order.items.length : 0} item line(s)</div></div></div>
               <div style={{ background: '#f7f9fc', padding: 10, borderRadius: 10, marginTop: 12 }}>{Array.isArray(order.items) ? order.items.map((item, i) => <div key={item.id || item.key || i} style={muted}>{item.name || item.title || 'Product'} · {item.size || '—'} · Qty {item.quantity || item.qty || 1} · {money(item.sale_price || item.price)}</div>) : <span style={muted}>Items not available</span>}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9, marginTop: 12 }}><label style={muted}>Status<select value={orderDrafts[order.id] || order.status || 'Placed'} onChange={e => setOrderDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field}>{(NEXT_ORDER_STATUSES[order.status || 'Placed'] || [order.status || 'Placed']).map(s => <option key={s}>{s}</option>)}</select></label><label style={muted}>Tracking number<input value={trackingDrafts[order.id] || ''} onChange={e => setTrackingDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} placeholder="Enter tracking number" /></label><button onClick={() => saveOrder(order)} disabled={busy} style={{ ...primary, alignSelf: 'end' }}>Save order</button></div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9, marginTop: 12 }}><label style={muted}>Status<select value={orderDrafts[order.id] || order.status || 'Placed'} onChange={e => setOrderDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field}>{(NEXT_ORDER_STATUSES[order.status || 'Placed'] || [order.status || 'Placed']).map(s => <option key={s}>{s}</option>)}</select></label><label style={muted}>Courier name<input value={carrierDrafts[order.id] || ''} onChange={e => setCarrierDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} placeholder="e.g. DTDC / Delhivery" /></label><label style={muted}>Tracking number<input value={trackingDrafts[order.id] || ''} onChange={e => setTrackingDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} placeholder="Courier tracking reference" /></label><label style={muted}>Tracking URL<input type="url" value={trackingUrlDrafts[order.id] || ''} onChange={e => setTrackingUrlDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} placeholder="https://courier-tracking-link" /></label><label style={muted}>Estimated delivery<input type="date" value={deliveryDateDrafts[order.id] || ''} onChange={e => setDeliveryDateDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} /></label><button onClick={() => saveOrder(order)} disabled={busy} style={{ ...primary, alignSelf: 'end' }}>Save order & shipping</button></div>
             </article>)}
             {!orderLoading && !orders.length && <div style={panel}>No orders found yet.</div>}
           </div>}
