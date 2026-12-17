@@ -12,6 +12,14 @@ async function getVerifiedUser(request) {
   return data.user;
 }
 
+export async function GET(request) {
+  const user = await getVerifiedUser(request);
+  if (!user) return NextResponse.json({ error: 'Sign in with a verified email address to manage newsletter preferences.' }, { status: 401 });
+  const { data, error } = await supabaseAdmin.from('newsletter_subscribers').select('status,consent_at').eq('email', user.email.trim().toLowerCase()).maybeSingle();
+  if (error) return NextResponse.json({ error: 'Newsletter preferences are not available until the Stage 12 migration is applied.' }, { status: 503 });
+  return NextResponse.json({ subscribed: data?.status === 'subscribed', status: data?.status || 'not_subscribed' });
+}
+
 export async function POST(request) {
   try {
     const user = await getVerifiedUser(request);
