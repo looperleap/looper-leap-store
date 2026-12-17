@@ -7,6 +7,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
+  const uploadedPaths = [];
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
@@ -30,20 +31,26 @@ export async function POST(request) {
       return NextResponse.json({ error: `This product already has ${current.length} image(s). Maximum is 8.` }, { status: 400 });
     }
 
-    const uploaded = [];
+    // Validate every file before uploading any of them, so one invalid file
+    // cannot leave earlier uploads orphaned in Storage.
     for (const file of files) {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
         return NextResponse.json({ error: 'Only JPG, PNG and WebP images are allowed.' }, { status: 400 });
       }
-      if (file.size > 8 * 1024 * 1024) {
-        return NextResponse.json({ error: 'Each image must be 8 MB or smaller.' }, { status: 400 });
+      if (file.size <= 0 || file.size > 8 * 1024 * 1024) {
+        return NextResponse.json({ error: 'Each image must be greater than 0 bytes and 8 MB or smaller.' }, { status: 400 });
       }
+    }
+
+    const uploaded = [];
+    for (const file of files) {
       const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
       const path = `${slug}/${randomUUID()}.${extension}`;
       const { error: uploadError } = await supabaseAdmin.storage
         .from('product-images')
         .upload(path, Buffer.from(await file.arrayBuffer()), { contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
+      uploadedPaths.push(path);
       const { data } = supabaseAdmin.storage.from('product-images').getPublicUrl(path);
       uploaded.push(data.publicUrl);
     }
@@ -59,6 +66,10 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, product: updated, uploadedCount: uploaded.length });
   } catch (error) {
+    // Best-effort rollback for files uploaded before a later upload/database error.
+    if (uploadedPaths.length) {
+      await supabaseAdmin.storage.from('product-images').remove(uploadedPaths).catch(() => {});
+    }
     return NextResponse.json({ error: error.message || 'Image upload failed.' }, { status: 500 });
   }
 }
