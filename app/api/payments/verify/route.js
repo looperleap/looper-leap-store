@@ -50,6 +50,7 @@ export async function POST(request) {
     }
     const gatewayOrder = await gatewayOrderResponse.json();
     const gatewayPayment = await paymentResponse.json();
+    const user = authData.user;
     if (gatewayOrder.notes?.customer_user_id !== user.id || gatewayPayment.order_id !== gatewayOrderId ||
         gatewayPayment.status !== 'captured' || gatewayPayment.currency !== 'INR' ||
         gatewayPayment.amount !== gatewayOrder.amount) {
@@ -68,7 +69,6 @@ export async function POST(request) {
     const city = text(body.city);
     const state = text(body.state);
     const pincode = text(body.pincode);
-    const user = authData.user;
     const customerName = text(user.user_metadata?.full_name || body.customer_name);
     const phone = text(user.user_metadata?.phone || body.phone);
     if (!customerName || !/^[0-9]{10}$/.test(phone) || !address || !city || !state || !/^[0-9]{6}$/.test(pincode)) {
