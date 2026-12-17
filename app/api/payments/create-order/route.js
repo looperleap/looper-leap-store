@@ -7,6 +7,7 @@ const text = value => typeof value === 'string' ? value.trim() : '';
 
 export async function POST(request) {
   try {
+    if (process.env.RAZORPAY_CHECKOUT_ENABLED !== 'true') return NextResponse.json({ error: 'Online payment is temporarily disabled while payment and stock safeguards are being completed. Please choose Cash on Delivery.' }, { status: 503 });
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
     if (!keyId || !keySecret) return NextResponse.json({ error: 'Online payment is not configured yet. Please use Cash on Delivery.' }, { status: 503 });
