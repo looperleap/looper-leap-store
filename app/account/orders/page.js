@@ -116,7 +116,7 @@ export default function CustomerOrdersPage() {
                   {order.delivered_at && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#087a48' }}>Delivered on {new Date(order.delivered_at).toLocaleDateString('en-IN')}</p>}
                   {order.tracking_url && <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 8, color: '#087fa0', fontWeight: 800, fontSize: 13 }}>Track shipment ↗</a>}
                 </div>}
-                {canCancel && <button type="button" onClick={() => cancelOrder(order)} disabled={busyId === order.id} style={{ marginTop: 14, padding: '10px 14px', border: '1px solid #c83d3d', borderRadius: 7, color: '#b42318', background: '#fff', fontWeight: 800, cursor: 'pointer' }}>{busyId === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
+                {canCancel && <p style={{ marginTop: 14, fontSize: 12, color: '#737d75' }}>Need to cancel this order? Please contact <a href="mailto:looperleap@gmail.com" style={{ color: '#087fa0', fontWeight: 800 }}>customer support</a>. Online self-service cancellation will be enabled after stock-restoration setup.</p>}
               </article>;
             })}
           </div>
