@@ -12,17 +12,7 @@ export async function POST(request) {
     if (!token) return NextResponse.json({ error: 'Please sign in before placing an order.' }, { status: 401 });
     if (!supabaseAdmin) return NextResponse.json({ error: 'Database not connected. Complete Supabase setup first.' }, { status: 503 });
 
-    // Enforce the storefront's international-checkout hold on the server as well as in the UI.
-    // The selected country is stored in the ll-country cookie by the country selector.
-    const selectedCountry = request.cookies?.get('ll-country')?.value || 'IN';
-    if (selectedCountry === 'AE' || selectedCountry === 'SA') {
-      return NextResponse.json({
-        error: 'International checkout is not open yet. Please switch your country to India for domestic ordering.'
-      }, { status: 403 });
-    }
-    if (!['IN', 'AE', 'SA'].includes(selectedCountry)) {
-      return NextResponse.json({ error: 'Please select a supported shopping country.' }, { status: 400 });
-    }
+    // India-only Phase 1: this order endpoint accepts domestic Indian delivery details only.
 
     const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !authData.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
