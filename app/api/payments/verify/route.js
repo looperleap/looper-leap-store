@@ -34,6 +34,28 @@ export async function POST(request) {
     const country = request.cookies?.get('ll-country')?.value || 'IN';
     if (country !== 'IN') return NextResponse.json({ error: 'Online checkout is currently available for India only.' }, { status: 403 });
 
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    if (!keyId) return NextResponse.json({ error: 'Payment gateway is not configured.' }, { status: 503 });
+    const gatewayAuth = 'Basic ' + Buffer.from(keyId + ':' + secret).toString('base64');
+    const [gatewayOrderResponse, paymentResponse] = await Promise.all([
+      fetch('https://api.razorpay.com/v1/orders/' + encodeURIComponent(gatewayOrderId), {
+        headers: { Authorization: gatewayAuth }, cache: 'no-store'
+      }),
+      fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(paymentId), {
+        headers: { Authorization: gatewayAuth }, cache: 'no-store'
+      })
+    ]);
+    if (!gatewayOrderResponse.ok || !paymentResponse.ok) {
+      return NextResponse.json({ error: 'Could not confirm payment with the gateway. Please contact support with payment ID: ' + paymentId }, { status: 502 });
+    }
+    const gatewayOrder = await gatewayOrderResponse.json();
+    const gatewayPayment = await paymentResponse.json();
+    if (gatewayOrder.notes?.customer_user_id !== user.id || gatewayPayment.order_id !== gatewayOrderId ||
+        gatewayPayment.status !== 'captured' || gatewayPayment.currency !== 'INR' ||
+        gatewayPayment.amount !== gatewayOrder.amount) {
+      return NextResponse.json({ error: 'Payment details do not match this checkout. Contact support with payment ID: ' + paymentId }, { status: 400 });
+    }
+
     const { data: existing, error: existingError } = await supabaseAdmin
       .from('orders')
       .select('id,status,payment_status')
@@ -93,6 +115,9 @@ export async function POST(request) {
     }
 
     const totalAmount = normalizedItems.reduce((sum, item) => sum + item.sale_price * item.quantity, 0);
+    if (Math.round(totalAmount * 100) !== gatewayPayment.amount) {
+      return NextResponse.json({ error: 'The paid amount does not match the current cart total. Contact support with payment ID: ' + paymentId }, { status: 409 });
+    }
     const orderPayload = {
       user_id: user.id, customer_name: customerName, email: user.email || '', phone,
       address, city, state, pincode, items: normalizedItems,
