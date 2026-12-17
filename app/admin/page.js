@@ -8,8 +8,9 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
 const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+const RETURN_STATUSES = ['Requested', 'Approved', 'Rejected', 'Received', 'Refunded'];
 const NAV = [
-  ['Overview', '▦'], ['Orders', '▤'], ['Products', '◇'], ['Inventory', '▥'],
+  ['Overview', '▦'], ['Orders', '▤'], ['Returns', '↩'], ['Products', '◇'], ['Inventory', '▥'],
   ['Categories', '▧'], ['Customers', '♙'], ['Payments', '₹'], ['Shipping', '➜'], ['Reports', '▥']
 ];
 const EMPTY_PRODUCT = {
@@ -34,6 +35,9 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [returns, setReturns] = useState([]);
+  const [returnLoading, setReturnLoading] = useState(false);
+  const [returnDrafts, setReturnDrafts] = useState({});
   const [registeredCustomers, setRegisteredCustomers] = useState([]);
   const [customerLoading, setCustomerLoading] = useState(false);
   const [productLoading, setProductLoading] = useState(false);
@@ -84,6 +88,19 @@ export default function Admin() {
     finally { setOrderLoading(false); }
   }, []);
 
+  const loadReturns = useCallback(async () => {
+    setReturnLoading(true);
+    try {
+      const response = await fetch('/api/admin/returns', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load return requests.');
+      const rows = result.returns || [];
+      setReturns(rows);
+      setReturnDrafts(Object.fromEntries(rows.map(item => [item.id, item.status || 'Requested'])));
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setReturnLoading(false); }
+  }, []);
+
   const loadCustomers = useCallback(async () => {
     setCustomerLoading(true);
     try {
@@ -99,9 +116,10 @@ export default function Admin() {
     if (loggedIn) {
       loadProducts();
       loadOrders();
+      loadReturns();
       loadCustomers();
     }
-  }, [loggedIn, loadProducts, loadOrders, loadCustomers]);
+  }, [loggedIn, loadProducts, loadOrders, loadReturns, loadCustomers]);
 
   const totalSales = orders.filter(o => o.status !== 'Cancelled').reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
   const lowStock = products.filter(p => Number(p.stock_qty || 0) <= 5);
@@ -170,6 +188,22 @@ export default function Admin() {
     finally { setBusy(false); }
   }
 
+  async function saveReturn(item) {
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch('/api/admin/returns', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
+        body: JSON.stringify({ id: item.id, status: returnDrafts[item.id] || item.status || 'Requested' })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Return update failed.');
+      setMessage('✅ Return request updated.');
+      await loadReturns();
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setBusy(false); }
+  }
+
   async function addProduct(event) {
     event.preventDefault(); setBusy(true); setMessage('');
     const slug = newProduct.slug.trim();
@@ -228,6 +262,7 @@ export default function Admin() {
   const heading = {
     Overview: ['Overview', 'Your store performance at a glance.'],
     Orders: ['Orders', 'Review customer purchases and update order progress.'],
+    Returns: ['Returns', 'Review return requests and record the decision or receipt.'],
     Products: ['Products', 'Create products and manage product images.'],
     Inventory: ['Inventory', 'Monitor stock levels and update quantities.'],
     Categories: ['Categories', 'View product counts by your store categories.'],
@@ -282,6 +317,22 @@ export default function Admin() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9, marginTop: 12 }}><label style={muted}>Status<select value={orderDrafts[order.id] || order.status || 'Placed'} onChange={e => setOrderDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label><label style={muted}>Tracking number<input value={trackingDrafts[order.id] || ''} onChange={e => setTrackingDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} placeholder="Enter tracking number" /></label><button onClick={() => saveOrder(order)} disabled={busy} style={{ ...primary, alignSelf: 'end' }}>Save order</button></div>
             </article>)}
             {!orderLoading && !orders.length && <div style={panel}>No orders found yet.</div>}
+          </div>}
+
+          {active === 'Returns' && <div style={{ display: 'grid', gap: 12 }}>
+            {returnLoading ? <p>Loading return requests…</p> : returns.map(item => <article key={item.id} style={panel}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <div><b>Return #{String(item.id).slice(0, 8).toUpperCase()}</b><div style={muted}>Order #{String(item.order_id).slice(0, 8).toUpperCase()} · {item.customer_phone}</div></div>
+                <span style={muted}>{item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : ''}</span>
+              </div>
+              <p style={{ whiteSpace: 'pre-wrap' }}>{item.reason}</p>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
+                <label style={{ ...muted, minWidth: 180 }}>Return status<select value={returnDrafts[item.id] || item.status || 'Requested'} onChange={e => setReturnDrafts(current => ({ ...current, [item.id]: e.target.value }))} style={field}>{RETURN_STATUSES.map(status => <option key={status}>{status}</option>)}</select></label>
+                <button onClick={() => saveReturn(item)} disabled={busy} style={primary}>Save status</button>
+              </div>
+              <p style={muted}>COD refunds, if approved, must be settled manually outside the website. No payment or refund is triggered here.</p>
+            </article>)}
+            {!returnLoading && !returns.length && <div style={panel}>No return requests received.</div>}
           </div>}
 
           {active === 'Products' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14, alignItems: 'start' }}>
