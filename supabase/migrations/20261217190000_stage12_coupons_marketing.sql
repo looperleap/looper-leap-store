@@ -133,9 +133,9 @@ begin
     return jsonb_build_object('valid', false, 'reason', 'Your cart has no products eligible for this coupon.');
   end if;
 
-  if v_coupon.discount_type = 'percentage' then
+  if v_coupon.discount_type = 'percent' then
     v_discount := v_eligible * v_coupon.discount_value / 100;
-  elsif v_coupon.discount_type = 'fixed' then
+  elsif v_coupon.discount_type = 'flat' then
     v_discount := v_coupon.discount_value;
   else
     return jsonb_build_object('valid', false, 'reason', 'Coupon discount configuration is invalid.');
