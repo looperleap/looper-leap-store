@@ -97,7 +97,7 @@ begin
     v_hsn := coalesce(v_item->>'hsn_code','');
     v_rate := nullif(v_item->>'gst_rate','')::numeric;
     if v_hsn !~ '^[0-9]{4}([0-9]{2}){0,2}
-    if v_rate < 0 or v_rate > 100 then raise exception 'Product GST rate is invalid'; end if;
+    if v_rate not in (0,0.1,0.25,1.5,3,5,6,12,18,28) then raise exception 'Product GST rate is invalid'; end if;
     v_gross := round(coalesce((v_item->>'sale_price')::numeric,0) * v_qty,2);
     if v_gross <= 0 then raise exception 'Invoice line amount is invalid'; end if;
     -- Store prices are treated as GST-inclusive; tax is backed out of the discounted line value.

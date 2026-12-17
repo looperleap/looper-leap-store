@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isAdminRequest } from '@/lib/admin-auth';
-import { getProductArchiveUpdate } from '@/lib/india-only.mjs';
+import { getProductArchiveUpdate, isValidHsnCode, isValidGstRate } from '@/lib/india-only.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,7 +82,7 @@ export async function POST(request) {
     }
     const hsnCode = String(body.hsn_code || '').trim();
     const gstRateInput = body.gst_rate === '' || body.gst_rate == null ? null : Number(body.gst_rate);
-    if ((hsnCode && !/^[0-9]{4,8}$/.test(hsnCode)) || (gstRateInput !== null && (!Number.isFinite(gstRateInput) || gstRateInput < 0 || gstRateInput > 100)) || Boolean(hsnCode) !== (gstRateInput !== null)) {
+    if ((hsnCode && !isValidHsnCode(hsnCode)) || (gstRateInput !== null && !isValidGstRate(gstRateInput)) || Boolean(hsnCode) !== (gstRateInput !== null)) {
       return NextResponse.json({ error: 'Enter both a valid 4–8 digit HSN code and a valid GST rate from 0 to 100.' }, { status: 400 });
     }
     if (salePrice > mrp) {
