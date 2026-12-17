@@ -30,14 +30,17 @@ export async function POST(request) {
       return NextResponse.json({ error: `This product already has ${current.length} image(s). Maximum is 8.` }, { status: 400 });
     }
 
-    const uploaded = [];
     for (const file of files) {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
         return NextResponse.json({ error: 'Only JPG, PNG and WebP images are allowed.' }, { status: 400 });
       }
-      if (file.size > 8 * 1024 * 1024) {
-        return NextResponse.json({ error: 'Each image must be 8 MB or smaller.' }, { status: 400 });
+      if (file.size <= 0 || file.size > 8 * 1024 * 1024) {
+        return NextResponse.json({ error: 'Each image must be greater than 0 bytes and 8 MB or smaller.' }, { status: 400 });
       }
+    }
+
+    const uploaded = [];
+    for (const file of files) {
       const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp';
       const path = `${slug}/${randomUUID()}.${extension}`;
       const { error: uploadError } = await supabaseAdmin.storage
