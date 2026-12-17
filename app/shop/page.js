@@ -143,18 +143,20 @@ export default async function Shop({ searchParams }) {
             <input type="search" name="search" placeholder="Search the collection" defaultValue={search} aria-label="Search products" />
             <button type="submit" aria-label="Search">SEARCH ↗</button>
           </form>
-          <label className="ll-sort-control">
-            <span>SORT BY</span>
-            <select name="sort" defaultValue={sort} onChange={(event) => {
-              const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
-              params.set('sort', event.target.value);
-              window.location.href = '/shop?' + params.toString();
-            }}>
+          <form action="/shop" method="GET" className="ll-sort-control">
+            {category !== 'All' && <input type="hidden" name="category" value={category} />}
+            {style && <input type="hidden" name="style" value={style} />}
+            {search && <input type="hidden" name="search" value={search} />}
+            {collection && <input type="hidden" name="collection" value={collection} />}
+            {saleOnly && <input type="hidden" name="sale" value="true" />}
+            <label htmlFor="shop-sort">SORT BY</label>
+            <select id="shop-sort" name="sort" defaultValue={sort}>
               <option value="newest">Newest</option>
               <option value="price-low-high">Price: Low to High</option>
               <option value="price-high-low">Price: High to Low</option>
             </select>
-          </label>
+            <button type="submit" className="ll-sort-submit">APPLY</button>
+          </form>
         </div>
 
         <div className="ll-department-tabs" aria-label="Shop by department">
