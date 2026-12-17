@@ -77,7 +77,9 @@ export default function Checkout() {
   function update(e) {
     const value = e.target.name === 'pincode'
       ? e.target.value.replace(/\D/g, '').slice(0, 6)
-      : e.target.value;
+      : e.target.name === 'phone'
+        ? e.target.value.replace(/\D/g, '').slice(0, 10)
+        : e.target.value;
     setForm({
       ...form,
       [e.target.name]: value
@@ -207,7 +209,8 @@ export default function Checkout() {
                 name="name"
                 placeholder="Full Name"
                 value={form.name}
-                readOnly
+                onChange={update}
+                autoComplete="name"
                 required
                 style={inputStyle}
               />
@@ -217,7 +220,9 @@ export default function Checkout() {
                 name="phone"
                 placeholder="10 Digit Mobile Number"
                 value={form.phone}
-                readOnly
+                onChange={update}
+                inputMode="numeric"
+                autoComplete="tel-national"
                 required
                 pattern="[6-9][0-9]{9}"
                 maxLength={10}
