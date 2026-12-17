@@ -80,6 +80,7 @@ export async function POST(request) {
         id: product.id,
         slug: product.slug,
         name: product.name,
+        category: product.category,
         size: item.size,
         quantity: item.qty,
         sale_price: price,
@@ -99,22 +100,33 @@ export async function POST(request) {
       items: normalizedItems,
       total_amount: Number(totalAmount.toFixed(2)),
       payment_method: 'COD',
-      status: 'Placed'
+      status: 'Placed',
+      coupon_code: text(body.coupon_code).toUpperCase() || null
     };
+    if (orderPayload.coupon_code && !/^[A-Z0-9_-]{3,32}$/.test(orderPayload.coupon_code)) {
+      return NextResponse.json({ error: 'Invalid coupon code.' }, { status: 400 });
+    }
 
     // The database function locks product rows, checks the selected size stock,
     // decrements stock and inserts the order in one transaction.
-    const { data, error } = await supabaseAdmin.rpc('place_order_with_stock', {
-      p_order: orderPayload
-    });
+    const rpcResult = orderPayload.coupon_code
+      ? await supabaseAdmin.rpc('place_order_with_stock_and_coupon', {
+          p_order: orderPayload,
+          p_coupon_code: orderPayload.coupon_code
+        })
+      : await supabaseAdmin.rpc('place_order_with_stock', { p_order: orderPayload });
+    const { data, error } = rpcResult;
     if (error) {
-      const conflict = /only .* left|only .* items left|unavailable|no longer available|invalid item quantity or size/i.test(error.message || '');
-      // Never expose internal stock quantities or database messages to customers.
+      const conflict = /only .* left|insufficient stock|unavailable|no longer available|invalid item quantity or size/i.test(error.message || '');
+      const couponFailure = /COUPON:/i.test(error.message || '');
+      // Never expose internal stock quantities or raw database messages to customers.
       return NextResponse.json({
-        error: conflict
-          ? 'Sorry, this size is currently unavailable or the requested quantity cannot be fulfilled. Please update your bag.'
-          : 'We could not place your order right now. Please try again.'
-      }, { status: conflict ? 409 : 500 });
+        error: couponFailure
+          ? (error.message.split('COUPON:')[1] || 'Coupon is no longer valid. Please reapply it.').trim()
+          : conflict
+            ? 'Sorry, this size is currently unavailable or the requested quantity cannot be fulfilled. Please update your bag.'
+            : 'We could not place your order right now. Please try again.'
+      }, { status: couponFailure ? 422 : conflict ? 409 : 500 });
     }
     return NextResponse.json({ order: data }, { status: 201 });
   } catch (error) {
