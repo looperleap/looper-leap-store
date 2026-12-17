@@ -13,7 +13,7 @@ export async function GET(request) {
   const user = await getUser(request);
   if (!user) return NextResponse.json({ error: 'Please sign in to view your orders.' }, { status: 401 });
   const { data, error } = await supabaseAdmin.from('orders')
-    .select('id, customer_name, total_amount, payment_method, status, items, created_at, address, city, state, pincode')
+    .select('id, customer_name, total_amount, payment_method, status, tracking_number, items, created_at, address, city, state, pincode')
     .eq('user_id', user.id).order('created_at', { ascending: false }).limit(100);
   if (error) return NextResponse.json({ error: 'Could not load your orders right now.' }, { status: 500 });
   return NextResponse.json({ orders: data || [] });
