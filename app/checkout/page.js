@@ -26,6 +26,8 @@ export default function Checkout() {
   const [country, setCountry] = useState('IN');
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [razorpayReady, setRazorpayReady] = useState(false);
+  const [marketQuote, setMarketQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState('');
 
   useEffect(() => {
     const countryMatch = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
@@ -68,6 +70,44 @@ export default function Checkout() {
     script.onerror = () => setMessage('Online payment could not be loaded. Please choose Cash on Delivery.');
     document.body.appendChild(script);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!items.length) {
+      setMarketQuote(null);
+      setQuoteError('');
+      return () => { active = false; };
+    }
+    const quoteItems = items.map(item => ({
+      id: item.id,
+      size: item.size,
+      quantity: Number(item.quantity || 1)
+    }));
+    if (quoteItems.some(item => !item.id || !item.size)) {
+      setMarketQuote(null);
+      setQuoteError('Please refresh your shopping bag to update its market price.');
+      return () => { active = false; };
+    }
+    setQuoteError('');
+    fetch('/api/market/quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: quoteItems }),
+      cache: 'no-store'
+    })
+      .then(async response => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Market price is unavailable.');
+        if (active) setMarketQuote(result);
+      })
+      .catch(error => {
+        if (active) {
+          setMarketQuote(null);
+          setQuoteError(error.message || 'Market price is unavailable.');
+        }
+      });
+    return () => { active = false; };
+  }, [items, country]);
 
   const total = items.reduce(
     (sum, p) =>
@@ -308,8 +348,9 @@ export default function Checkout() {
                 style={inputStyle}
               />
 
+              {country !== 'IN' && <p role="status" style={{ color: '#8a5a00', fontWeight: 700 }}>{marketQuote?.checkoutNotice || 'International checkout is not available yet. Please switch the country to India to continue.'}</p>}
+              {quoteError && <p role="alert" style={{ color: '#b42318' }}>{quoteError}</p>}
               <h3>💵 Payment Method</h3>
-              {country !== 'IN' && <p role="status" style={{ color: '#8a5a00', fontWeight: 700 }}>International checkout is not available yet. Please switch the country to India to continue.</p>}
 
               <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 14, border: paymentMethod === 'COD' ? '2px solid #08b8e8' : '1px solid #e3e8ed', borderRadius: 12, cursor: 'pointer' }}>
@@ -350,30 +391,30 @@ export default function Checkout() {
             }}>
               <h2>Order Summary 🛍️</h2>
 
-              {items.map((item, index) => (
-                <div key={`${item.id || item.slug || item.name}-${index}`} style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                  margin: '15px 0'
-                }}>
-                  <span>
-                    {item.name} × {item.quantity || 1}
-                  </span>
-                  <strong>
-                    ₹{(
-                      Number(item.sale_price || item.mrp || 0) *
-                      Number(item.quantity || 1)
-                    ).toLocaleString('en-IN')}
-                  </strong>
-                </div>
-              ))}
+              {items.map((item, index) => {
+                const quoteLine = marketQuote?.lines?.[index];
+                const lineTotal = quoteLine?.lineTotal ?? (Number(item.sale_price || item.mrp || 0) * Number(item.quantity || 1));
+                const currency = marketQuote?.currency || 'INR';
+                const locale = marketQuote?.locale || 'en-IN';
+                return (
+                  <div key={`${item.id || item.slug || item.name}-${index}`} style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    margin: '15px 0'
+                  }}>
+                    <span>{item.name} × {item.quantity || 1}</span>
+                    <strong>{new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(lineTotal)}</strong>
+                  </div>
+                );
+              })}
 
               <hr />
 
               <h2 style={{ color: '#239b70' }}>
-                Total: ₹{total.toLocaleString('en-IN')}
+                {country === 'IN' ? 'Subtotal' : 'Catalogue subtotal'}: {new Intl.NumberFormat(marketQuote?.locale || 'en-IN', { style: 'currency', currency: marketQuote?.currency || 'INR', maximumFractionDigits: 2 }).format(marketQuote?.subtotal ?? total)}
               </h2>
+              {country !== 'IN' && <small style={{ color: '#718096' }}>{marketQuote?.disclaimer || 'Shipping, taxes and import duties are not included. International ordering is not open yet.'}</small>}
 
               <Link
                 href="/cart"
