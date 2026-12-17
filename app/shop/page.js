@@ -91,10 +91,25 @@ export default async function Shop({ searchParams }) {
     return new Date(b.created_at || 0) - new Date(a.created_at || 0);
   });
 
-  const filterLink = (item) => {
+  const categoryLink = (item) => {
     const params = new URLSearchParams();
     if (item !== 'All') params.set('category', item);
     if (search) params.set('search', search);
+    if (sort !== 'newest') params.set('sort', sort);
+    if (collection) params.set('collection', collection);
+    if (saleOnly) params.set('sale', 'true');
+    const query = params.toString();
+    return query ? `/shop?${query}` : '/shop';
+  };
+
+  const styleLink = (item) => {
+    const params = new URLSearchParams();
+    if (category !== 'All') params.set('category', category);
+    if (search) params.set('search', search);
+    if (item) params.set('style', item);
+    if (sort !== 'newest') params.set('sort', sort);
+    if (collection) params.set('collection', collection);
+    if (saleOnly) params.set('sale', 'true');
     const query = params.toString();
     return query ? `/shop?${query}` : '/shop';
   };
@@ -140,7 +155,7 @@ export default async function Shop({ searchParams }) {
 
         <div className="ll-department-tabs" aria-label="Shop by department">
           {departments.map((item) => (
-            <Link key={item} href={filterLink(item)} className={category === item ? 'is-active' : ''}>
+            <Link key={item} href={categoryLink(item)} className={category === item ? 'is-active' : ''}>
               {item === 'All' ? 'ALL' : item.toUpperCase()}
             </Link>
           ))}
@@ -157,7 +172,7 @@ export default async function Shop({ searchParams }) {
 
         <div className="ll-style-filters">
           {knitStyles.map((item) => (
-            <Link key={item} href={filterLink(item)} className={style === item || category === item ? 'is-active' : ''}>
+            <Link key={item} href={styleLink(item)} className={style === item ? 'is-active' : ''}>
               {item.replace(/^Knit /, '')}
             </Link>
           ))}
