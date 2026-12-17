@@ -4,7 +4,8 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
 
 export const dynamic = 'force-dynamic';
-const text = value => typeof value === 'string' ? value.trim() : '';\nconst CHECKOUT_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const text = value => typeof value === 'string' ? value.trim() : '';
+const CHECKOUT_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function POST(request) {
@@ -22,7 +23,8 @@ export async function POST(request) {
     if (!customerName || !isValidIndianMobile(phone) || !address || !city || !state || !isValidIndianPincode(pincode)) {
       return NextResponse.json({ error: 'Enter a valid Indian name, 10-digit mobile number and complete delivery address with six-digit PIN code.' }, { status: 400 });
     }
-    if (!CHECKOUT_KEY.test(text(body.idempotency_key))) return NextResponse.json({ error: 'Refresh checkout and try payment again.' }, { status: 400 });\n    if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 50) return NextResponse.json({ error: 'Your shopping bag is empty or invalid.' }, { status: 400 });
+    if (!CHECKOUT_KEY.test(text(body.idempotency_key))) return NextResponse.json({ error: 'Refresh checkout and try payment again.' }, { status: 400 });
+    if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 50) return NextResponse.json({ error: 'Your shopping bag is empty or invalid.' }, { status: 400 });
     const requested = [], quantities = new Map();
     for (const item of body.items) {
       const id = text(item?.id), size = text(item?.size), quantity = Number(item?.quantity);
@@ -71,7 +73,9 @@ export async function POST(request) {
       const couponFailure = /COUPON:/i.test(reservation.error.message || '');
       return NextResponse.json({ error: couponFailure ? 'Coupon could not be reserved. Reapply it and try again.' : 'Stock changed or could not be reserved. Refresh your bag and try again.' }, { status: 409 });
     }
-    const reservedIntent = reservation.data;\n    if (!reservedIntent?.gateway_order_id || Math.round(Number(reservedIntent.total_amount) * 100) !== amountPaise) return NextResponse.json({ error: 'Payment reservation could not be confirmed. Please refresh checkout.' }, { status: 409 });\n    return NextResponse.json({ key_id: keyId, gateway_order_id: reservedIntent.gateway_order_id, amount: amountPaise, currency: 'INR' });
+    const reservedIntent = reservation.data;
+    if (!reservedIntent?.gateway_order_id || Math.round(Number(reservedIntent.total_amount) * 100) !== amountPaise) return NextResponse.json({ error: 'Payment reservation could not be confirmed. Please refresh checkout.' }, { status: 409 });
+    return NextResponse.json({ key_id: keyId, gateway_order_id: reservedIntent.gateway_order_id, amount: amountPaise, currency: 'INR' });
   } catch {
     return NextResponse.json({ error: 'Could not start secure online payment. Please try again.' }, { status: 500 });
   }

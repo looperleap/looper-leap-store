@@ -29,7 +29,8 @@ export default function Checkout() {
   const [couponMessage, setCouponMessage] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('COD');
-  const [razorpayReady, setRazorpayReady] = useState(false);\n  const [paymentAttemptKey, setPaymentAttemptKey] = useState('');
+  const [razorpayReady, setRazorpayReady] = useState(false);
+  const [paymentAttemptKey, setPaymentAttemptKey] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -123,7 +124,10 @@ export default function Checkout() {
         if (!razorpayReady || typeof window.Razorpay !== 'function') {
           throw new Error('Secure online payment is still loading. Please try again or choose Cash on Delivery.');
         }
-        const attemptKey = paymentAttemptKey || (window.crypto?.randomUUID ? window.crypto.randomUUID() : '');\n        if (!attemptKey) throw new Error('Secure payment retry key is unavailable. Please reload checkout.');\n        if (!paymentAttemptKey) setPaymentAttemptKey(attemptKey);\n        const createResponse = await fetch('/api/payments/create-order', {
+        const attemptKey = paymentAttemptKey || (window.crypto?.randomUUID ? window.crypto.randomUUID() : '');
+        if (!attemptKey) throw new Error('Secure payment retry key is unavailable. Please reload checkout.');
+        if (!paymentAttemptKey) setPaymentAttemptKey(attemptKey);
+        const createResponse = await fetch('/api/payments/create-order', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
           body: JSON.stringify({
             customer_name: form.name, phone: form.phone, email: form.email,
