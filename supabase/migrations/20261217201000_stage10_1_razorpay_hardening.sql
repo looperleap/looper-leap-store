@@ -72,6 +72,25 @@ alter table public.payment_webhook_events enable row level security;
 revoke all on public.payment_webhook_events from public, anon, authenticated;
 grant all on public.payment_webhook_events to service_role;
 
+
+create or replace function public.complete_payment_intent_safe(
+  p_gateway_order_id text, p_gateway_payment_id text, p_amount_paise bigint
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp
+as $function$
+declare v_intent public.payment_intents%rowtype;
+begin
+  select * into v_intent from public.payment_intents where gateway_order_id=p_gateway_order_id for update;
+  if not found then raise exception 'Payment reservation not found'; end if;
+  if v_intent.status='Paid' and v_intent.gateway_payment_id is distinct from p_gateway_payment_id then
+    raise exception 'Multiple captured payment attempts detected; manual refund review required';
+  end if;
+  return public.complete_payment_intent(p_gateway_order_id,p_gateway_payment_id,p_amount_paise);
+end;
+$function$;
+revoke all on function public.complete_payment_intent_safe(text,text,bigint) from public,anon,authenticated;
+grant execute on function public.complete_payment_intent_safe(text,text,bigint) to service_role;
+
 create or replace function public.process_razorpay_webhook(p_event_id text,p_event_type text,p_payload jsonb)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp
 as $function$
@@ -89,7 +108,7 @@ begin
 
   if p_event_type='payment.captured' then
     if v_order_id is null or v_payment_id is null or v_currency<>'INR' or v_amount<100 then raise exception 'Invalid captured payment webhook payload'; end if;
-    v_result := public.complete_payment_intent(v_order_id,v_payment_id,v_amount);
+    v_result := public.complete_payment_intent_safe(v_order_id,v_payment_id,v_amount);
     insert into public.payment_attempts(gateway_payment_id,gateway_order_id,status,amount_paise,currency,occurred_at)
       values(v_payment_id,v_order_id,'Captured',v_amount,'INR',to_timestamp(coalesce((v_payment->>'created_at')::bigint,extract(epoch from now())::bigint)))
       on conflict (gateway_payment_id) do nothing;

@@ -22,7 +22,7 @@ export async function POST(request) {
     const captured = (result.items || []).find(payment => payment.status === 'captured' && payment.order_id === gatewayOrderId && payment.currency === 'INR' && payment.amount === Math.round(Number(intent.total_amount) * 100));
     if (!captured) return NextResponse.json({ success: false, reconciled: false, message: 'No matching captured INR payment was found. No order or stock change was made.' });
     if (intent.status !== 'Reserved') return NextResponse.json({ error: 'Reservation is no longer active. Support must reconcile the captured payment and inventory manually; no automatic order will be created.', payment_id: captured.id }, { status: 409 });
-    const { data: order, error } = await supabaseAdmin.rpc('complete_payment_intent', { p_gateway_order_id: gatewayOrderId, p_gateway_payment_id: captured.id, p_amount_paise: captured.amount });
+    const { data: order, error } = await supabaseAdmin.rpc('complete_payment_intent_safe', { p_gateway_order_id: gatewayOrderId, p_gateway_payment_id: captured.id, p_amount_paise: captured.amount });
     if (error) return NextResponse.json({ error: 'Captured payment could not be reconciled automatically. Escalate to support.', payment_id: captured.id }, { status: 409 });
     return NextResponse.json({ success: true, reconciled: true, order });
   } catch (error) {

@@ -32,7 +32,7 @@ export async function POST(request) {
     if (captured.error || gatewayOrder.amount !== captured.amount || gatewayOrder.currency !== 'INR' || gatewayOrder.status !== 'paid') {
       return NextResponse.json({ error: 'Captured payment does not match this order. Contact support with payment ID: ' + paymentId }, { status: 409 });
     }
-    const { data, error } = await supabaseAdmin.rpc('complete_payment_intent', { p_gateway_order_id: gatewayOrderId, p_gateway_payment_id: paymentId, p_amount_paise: payment.amount });
+    const { data, error } = await supabaseAdmin.rpc('complete_payment_intent_safe', { p_gateway_order_id: gatewayOrderId, p_gateway_payment_id: paymentId, p_amount_paise: payment.amount });
     if (error) return NextResponse.json({ error: 'Payment was captured but order confirmation needs support review. Payment ID: ' + paymentId }, { status: 409 });
     return NextResponse.json({ success: true, order: data });
   } catch {
