@@ -45,6 +45,7 @@ export async function POST(request) {
     });
     if (error) return NextResponse.json({ error: 'Coupon service is not ready. Apply the reviewed Stage 12 database migration first.' }, { status: 503 });
     if (!data?.valid) return NextResponse.json({ error: data?.reason || 'Coupon cannot be applied.' }, { status: 422 });
+    await supabaseAdmin.from('marketing_events').insert({ event_type: 'coupon_validated', user_id: auth.user.id, email: auth.user.email || '', coupon_id: data.coupon_id, metadata: { code: data.code, discount_amount: data.discount_amount, currency: 'INR' } });
     return NextResponse.json({ success: true, quote: data });
   } catch (error) {
     console.error('Coupon validation error:', error);
