@@ -5,6 +5,7 @@ import Link from 'next/link';
 import BrandWordmark from '@/components/BrandWordmark';
 
 const departments = [
+  { name: 'Nightwear', href: '/shop?style=Nightwear', links: ['Pyjama Sets', 'Night Suits', 'Sleepwear'] },
   { name: 'Baby', href: '/shop?category=Baby', links: ['Tops', 'T-Shirts', 'Bottoms', 'Sets', 'Rompers', 'Bodysuits', 'Nightwear'] },
   { name: 'Boys', href: '/shop?category=Boys', links: ['T-Shirts', 'Shirts', 'Bottoms', 'Shorts', 'Sets', 'Nightwear'] },
   { name: 'Girls', href: '/shop?category=Girls', links: ['Tops', 'Dresses', 'Bottoms', 'Sets', 'Leggings', 'Nightwear'] },
@@ -35,9 +36,9 @@ export default function StoreHeader() {
         <label className="ll-country-switch" aria-label="Choose shopping country">
           <span>SHIP TO</span>
           <select value={country} onChange={changeCountry} aria-label="Shopping country">
-            <option value="IN">India · INR ₹</option>
-            <option value="AE">UAE · AED</option>
-            <option value="SA">Saudi Arabia · SAR</option>
+            <option value="IN">🇮🇳 India</option>
+            <option value="SA">🇸🇦 Saudi Arabia</option>
+            <option value="AE">🇦🇪 UAE</option>
           </select>
         </label>
         <nav aria-label="Main navigation">

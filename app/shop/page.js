@@ -6,7 +6,7 @@ import BrandWordmark from '@/components/BrandWordmark';
 
 export const dynamic = 'force-dynamic';
 
-const departments = ['All', 'Baby', 'Girls', 'Boys', 'Maternity'];
+const departments = ['All', 'Baby', 'Girls', 'Boys', 'Nightwear', 'Maternity'];
 const knitStyles = [
   'Knit Tops',
   'Knit T-Shirts',

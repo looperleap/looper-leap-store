@@ -6,7 +6,7 @@ import ProductImageManager from '@/components/admin/ProductImageManager';
 import BrandWordmark from '@/components/BrandWordmark';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
-const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
+const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Nightwear', 'Maternity'];
 const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
 const NAV = [
   ['Overview', '▦'], ['Orders', '▤'], ['Products', '◇'], ['Inventory', '▥'],
@@ -173,6 +173,20 @@ export default function Admin() {
   async function addProduct(event) {
     event.preventDefault(); setBusy(true); setMessage('');
     const slug = newProduct.slug.trim();
+    const priceChecks = [
+      ['India', newProduct.mrp, newProduct.sale_price, true],
+      ['UAE', newProduct.price_ae_mrp, newProduct.price_ae_sale, newProduct.available_ae],
+      ['Saudi Arabia', newProduct.price_sa_mrp, newProduct.price_sa_sale, newProduct.available_sa]
+    ];
+    for (const [market, mrp, sale, enabled] of priceChecks) {
+      if (!enabled) continue;
+      const listPrice = Number(mrp), sellingPrice = Number(sale);
+      if (!Number.isFinite(listPrice) || !Number.isFinite(sellingPrice) || listPrice <= 0 || sellingPrice <= 0 || sellingPrice > listPrice) {
+        setMessage('❌ ' + market + ': enter valid MRP and sale price; sale price must not exceed MRP.');
+        setBusy(false);
+        return;
+      }
+    }
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
@@ -242,7 +256,7 @@ export default function Admin() {
   return (
     <main className="kids-store" style={{ minHeight: '100vh', background: '#f4f7fb', color: '#172536' }}>
       <header style={{ background: '#fff', borderBottom: '1px solid #e5ebf2', padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-        <div className="ll-admin-brand ll-admin-brand-header"><BrandWordmark /><span className="ll-admin-brand-caption">STORE MANAGEMENT</span></div>
+        <div className="ll-admin-brand ll-admin-brand-header"><BrandWordmark /><span className="ll-admin-brand-caption">STORE MANAGEMENT</span><div aria-label="Store markets" style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 14, fontSize: 13, fontWeight: 800, color: '#526174', flexWrap: 'wrap' }}><span>🇮🇳 India</span><span>🇸🇦 Saudi Arabia</span><span>🇦🇪 UAE</span></div></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={signOutAdmin} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)', minHeight: 'calc(100vh - 68px)' }}>
