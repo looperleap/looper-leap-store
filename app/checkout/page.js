@@ -6,6 +6,7 @@ import Link from 'next/link';
 import BrandWordmark from '@/components/BrandWordmark';
 import StoreHeader from '@/components/StoreHeader';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
 
 export default function Checkout() {
   const [form, setForm] = useState({
@@ -52,9 +53,12 @@ export default function Checkout() {
   );
 
   function update(e) {
+    const value = e.target.name === 'pincode'
+      ? e.target.value.replace(/\D/g, '').slice(0, 6)
+      : e.target.value;
     setForm({
       ...form,
-      [e.target.name]: e.target.value
+      [e.target.name]: value
     });
   }
 
@@ -63,6 +67,10 @@ export default function Checkout() {
     setMessage('');
     if (!items.length) {
       setMessage('Your shopping bag is empty.');
+      return;
+    }
+    if (!isValidIndianMobile(form.phone) || !isValidIndianPincode(form.pincode)) {
+      setMessage('Enter a valid Indian 10-digit mobile number and 6-digit PIN code.');
       return;
     }
 
@@ -186,7 +194,7 @@ export default function Checkout() {
                 value={form.phone}
                 readOnly
                 required
-                pattern="[0-9]{10}"
+                pattern="[6-9][0-9]{9}"
                 maxLength={10}
                 style={inputStyle}
               />
@@ -237,7 +245,7 @@ export default function Checkout() {
                 value={form.pincode}
                 onChange={update}
                 required
-                pattern="[0-9]{6}"
+                pattern="[1-9][0-9]{5}"
                 maxLength={6}
                 style={inputStyle}
               />

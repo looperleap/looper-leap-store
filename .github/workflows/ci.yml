@@ -9,6 +9,7 @@ on:
     branches:
       - security/zero-cost-hardening
       - feature/global-storefront-phase1
+      - feature/india-only-storefront-phase1
 
 jobs:
   production-build:
@@ -25,6 +26,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Run India-only validation tests
+        run: npm test
 
       - name: Build production app
         run: npm run build

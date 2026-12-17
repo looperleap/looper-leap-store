@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,7 @@ export async function POST(request) {
     const user = authData.user;
     const customerName = text(user.user_metadata?.full_name || body.customer_name);
     const phone = text(user.user_metadata?.phone || body.phone);
-    if (!customerName || !/^[0-9]{10}$/.test(phone) || !address || !city || !state || !/^[0-9]{6}$/.test(pincode)) {
+    if (!customerName || !isValidIndianMobile(phone) || !address || !city || !state || !isValidIndianPincode(pincode)) {
       return NextResponse.json({ error: 'Complete your name, 10-digit mobile number and valid delivery address.' }, { status: 400 });
     }
     if (body.payment_method === 'ONLINE') {

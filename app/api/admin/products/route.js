@@ -78,15 +78,6 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Sale price cannot be higher than the MRP.' }, { status: 400 });
     }
 
-    // Keep any legacy market metadata untouched in the database; it is no longer
-    // returned to the admin UI or used by the India-only storefront.
-    const { data: existingProduct, error: existingProductError } = await supabaseAdmin
-      .from('products')
-      .select('country_pricing')
-      .eq('slug', body.slug.trim())
-      .maybeSingle();
-    if (existingProductError) return databaseErrorResponse(existingProductError);
-
     const product = {
       name: body.name.trim(),
       slug: body.slug.trim(),
@@ -94,7 +85,6 @@ export async function POST(request) {
       description: body.description || '',
       mrp,
       sale_price: salePrice,
-      country_pricing: existingProduct?.country_pricing && typeof existingProduct.country_pricing === 'object' ? existingProduct.country_pricing : {},
       fabric_details: String(body.fabric_details || '').trim(),
       care_instructions: String(body.care_instructions || '').trim(),
       stock_qty: Math.floor(stockQty),
