@@ -11,7 +11,7 @@ const departments = [
   { name: 'Baby', href: '/shop?category=Baby', note: 'SOFTNESS FOR LITTLE ONES', image: 'baby' },
   { name: 'Boys', href: '/shop?category=Boys', note: 'EVERYDAY STYLE, MADE TO MOVE', image: 'boys' },
   { name: 'Girls', href: '/shop?category=Girls', note: 'PLAYFUL EVERYDAY FAVOURITES', image: 'girls' },
-  { name: 'Nightwear', href: '/shop?style=Nightwear', note: 'COMFORT FROM DAY TO DREAMS', image: 'nightwear', terms: ['nightwear', 'night suit', 'sleepwear', 'pyjama', 'pajama'] }
+  { name: 'Maternity', href: '/shop?category=Maternity', note: 'COMFORT THROUGH EVERY LITTLE CHANGE', image: 'maternity' }
 ];
 
 function productText(product) {

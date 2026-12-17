@@ -1,3 +1,27 @@
 import './globals.css';
-export const metadata={title:'LOOPER LEAP | Everyday essentials',description:'Thoughtfully made clothing and essentials from LOOPER LEAP.'};
-export default function RootLayout({children}){return <html lang="en"><body>{children}</body></html>}
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://looperleap.com';
+
+export const metadata = {
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: 'LOOPER LEAP | Premium Everyday Clothing for Little Ones',
+    template: '%s | LOOPER LEAP',
+  },
+  description: 'Discover thoughtfully made Baby, Boys, Girls and Maternity clothing from LOOPER LEAP. Shop the India collection in INR with delivery across India.',
+  applicationName: 'LOOPER LEAP',
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    locale: 'en_IN',
+    url: '/',
+    siteName: 'LOOPER LEAP',
+    title: 'LOOPER LEAP | The Leader Of Elite',
+    description: 'Thoughtfully made everyday clothing. Explore the LOOPER LEAP India collection.',
+  },
+  robots: { index: true, follow: true },
+};
+
+export default function RootLayout({ children }) {
+  return <html lang="en-IN"><body>{children}</body></html>;
+}
