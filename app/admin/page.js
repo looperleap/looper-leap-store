@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import ProductImageManager from '@/components/admin/ProductImageManager';
 import BrandWordmark from '@/components/BrandWordmark';
+import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
 const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
@@ -13,7 +14,7 @@ const NAV = [
 ];
 const EMPTY_PRODUCT = {
   name: '', slug: '', category: 'Baby', description: '', mrp: '',
-  sale_price: '', stock_qty: '', sizes: '', image_url: '', is_featured: false
+  sale_price: '', stock_qty: '', sizes: '', size_stock: '', image_url: '', is_featured: false
 };
 const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 18, padding: 20, boxShadow: '0 8px 28px #12233b08' };
 const field = { width: '100%', padding: '11px 12px', border: '1px solid #d9e2ec', borderRadius: 10, marginTop: 6, boxSizing: 'border-box', fontSize: 14, background: '#fff' };
@@ -25,16 +26,20 @@ function money(value) {
 }
 
 export default function Admin() {
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [loggedIn, setLoggedIn] = useState(false);
   const [active, setActive] = useState('Overview');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [registeredCustomers, setRegisteredCustomers] = useState([]);
+  const [customerLoading, setCustomerLoading] = useState(false);
   const [productLoading, setProductLoading] = useState(false);
   const [orderLoading, setOrderLoading] = useState(false);
   const [stockDrafts, setStockDrafts] = useState({});
+  const [sizeStockDrafts, setSizeStockDrafts] = useState({});
   const [categoryDrafts, setCategoryDrafts] = useState({});
   const [orderDrafts, setOrderDrafts] = useState({});
   const [trackingDrafts, setTrackingDrafts] = useState({});
@@ -42,24 +47,33 @@ export default function Admin() {
   const [newImages, setNewImages] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState('All');
 
+  useEffect(() => {
+    let active = true;
+    getSupabaseBrowserClient().auth.getSession().then(({ data, error }) => {
+      if (active && !error && data?.session) setLoggedIn(true);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const loadProducts = useCallback(async () => {
     setProductLoading(true);
     try {
-      const response = await fetch('/api/admin/products', { headers: { 'x-admin-password': password }, cache: 'no-store' });
+      const response = await fetch('/api/admin/products', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not load products.');
       const rows = result.products || [];
       setProducts(rows);
       setStockDrafts(Object.fromEntries(rows.map(p => [p.slug, String(p.stock_qty ?? 0)])));
+      setSizeStockDrafts(Object.fromEntries(rows.map(p => [p.slug, p.stock_by_size && typeof p.stock_by_size === 'object' ? { ...p.stock_by_size } : Object.fromEntries((Array.isArray(p.sizes) ? p.sizes : []).map(size => [size, '']))])));
       setCategoryDrafts(Object.fromEntries(rows.map(p => [p.slug, CATEGORIES.includes(p.category) ? p.category : 'Baby'])));
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setProductLoading(false); }
-  }, [password]);
+  }, []);
 
   const loadOrders = useCallback(async () => {
     setOrderLoading(true);
     try {
-      const response = await fetch('/api/admin/orders', { headers: { 'x-admin-password': password }, cache: 'no-store' });
+      const response = await fetch('/api/admin/orders', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not load orders.');
       const rows = result.orders || [];
@@ -68,27 +82,26 @@ export default function Admin() {
       setTrackingDrafts(Object.fromEntries(rows.map(o => [o.id, o.tracking_number || ''])));
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setOrderLoading(false); }
-  }, [password]);
+  }, []);
+
+  const loadCustomers = useCallback(async () => {
+    setCustomerLoading(true);
+    try {
+      const response = await fetch('/api/admin/customers', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load customers.');
+      setRegisteredCustomers(result.customers || []);
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setCustomerLoading(false); }
+  }, []);
 
   useEffect(() => {
     if (loggedIn) {
       loadProducts();
       loadOrders();
+      loadCustomers();
     }
-  }, [loggedIn, loadProducts, loadOrders]);
-
-  const customers = useMemo(() => {
-    const map = new Map();
-    orders.forEach(order => {
-      const key = order.phone || order.email || order.customer_name || order.id;
-      const current = map.get(key) || { name: order.customer_name || 'Customer', phone: order.phone || '', email: order.email || '', count: 0, spent: 0, latest: order.created_at };
-      current.count += 1;
-      current.spent += Number(order.total_amount || 0);
-      if (order.created_at && (!current.latest || order.created_at > current.latest)) current.latest = order.created_at;
-      map.set(key, current);
-    });
-    return Array.from(map.values()).sort((a, b) => b.spent - a.spent);
-  }, [orders]);
+  }, [loggedIn, loadProducts, loadOrders, loadCustomers]);
 
   const totalSales = orders.filter(o => o.status !== 'Cancelled').reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
   const lowStock = products.filter(p => Number(p.stock_qty || 0) <= 5);
@@ -99,7 +112,7 @@ export default function Admin() {
     try {
       const response = await fetch('/api/admin/orders', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
         body: JSON.stringify({ id: order.id, status: orderDrafts[order.id] || order.status || 'Placed', tracking_number: trackingDrafts[order.id] || '' })
       });
       const result = await response.json();
@@ -117,8 +130,8 @@ export default function Admin() {
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({ ...product, mrp: Number(product.mrp), sale_price: Number(product.sale_price), stock_qty: qty, category: categoryDrafts[product.slug] || product.category, sizes: Array.isArray(product.sizes) ? product.sizes : [] })
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
+        body: JSON.stringify({ ...product, mrp: Number(product.mrp), sale_price: Number(product.sale_price), stock_qty: qty, category: categoryDrafts[product.slug] || product.category, sizes: Array.isArray(product.sizes) ? product.sizes : [], ...(product.stock_by_size ? { stock_by_size: sizeStockDrafts[product.slug] || product.stock_by_size } : {}) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Stock update failed.');
@@ -133,7 +146,7 @@ export default function Admin() {
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
         body: JSON.stringify({ ...product, mrp: Number(product.mrp), sale_price: Number(product.sale_price), stock_qty: Number(product.stock_qty || 0), sizes: Array.isArray(product.sizes) ? product.sizes : [], is_featured: true })
       });
       const result = await response.json();
@@ -148,7 +161,7 @@ export default function Admin() {
     if (!window.confirm('Delete ' + product.name + '? This cannot be undone.')) return;
     setBusy(true);
     try {
-      const response = await fetch('/api/admin/products', { method: 'DELETE', headers: { 'Content-Type': 'application/json', 'x-admin-password': password }, body: JSON.stringify({ slug: product.slug }) });
+      const response = await fetch('/api/admin/products', { method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, body: JSON.stringify({ slug: product.slug }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Delete failed.');
       setMessage('🗑️ Product deleted.');
@@ -162,21 +175,35 @@ export default function Admin() {
     const slug = newProduct.slug.trim();
     try {
       const response = await fetch('/api/admin/products', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean) })
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
+        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean), ...(newProduct.size_stock.trim() ? { stock_by_size: Object.fromEntries(newProduct.size_stock.split(',').map(pair => pair.trim()).filter(Boolean).map(pair => { const [size, qty] = pair.split(':'); return [size.trim(), Number(qty)]; })) } : {}) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Product save failed.');
       if (newImages.length) {
         const form = new FormData(); form.append('slug', slug); form.append('replace', 'true');
         newImages.forEach(file => form.append('images', file));
-        const imageResponse = await fetch('/api/admin/product-images', { method: 'POST', headers: { 'x-admin-password': password }, body: form });
+        const imageResponse = await fetch('/api/admin/product-images', { method: 'POST', headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, body: form });
         const imageResult = await imageResponse.json();
         if (!imageResponse.ok) throw new Error('Product saved, image upload failed: ' + (imageResult.error || 'Upload failed'));
       }
       setNewProduct(EMPTY_PRODUCT); setNewImages([]); setMessage('✅ Product created.'); await loadProducts();
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
+  }
+
+  async function signInAdmin(event) {
+    event.preventDefault(); setMessage('');
+    try {
+      const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({ email: email.trim(), password: loginPassword });
+      if (error || !data.session) throw new Error(error?.message || 'Admin sign-in failed.');
+      setLoggedIn(true); setLoginPassword('');
+    } catch (error) { setMessage('❌ ' + error.message); }
+  }
+
+  async function signOutAdmin() {
+    await getSupabaseBrowserClient().auth.signOut();
+    setLoggedIn(false); setEmail(''); setLoginPassword(''); setProducts([]); setOrders([]); setRegisteredCustomers([]);
   }
 
   function updateNewProduct(event) {
@@ -187,10 +214,11 @@ export default function Admin() {
 
   if (!loggedIn) return (
     <main className="kids-store" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20, background: '#f4f8fc' }}>
-      <form onSubmit={e => { e.preventDefault(); if (password.trim()) { setMessage(''); setLoggedIn(true); } }} style={{ ...panel, width: 'min(100%,390px)', textAlign: 'center', padding: 30 }}>
+      <form onSubmit={signInAdmin} style={{ ...panel, width: 'min(100%,390px)', textAlign: 'center', padding: 30 }}>
         <div className="ll-admin-brand"><BrandWordmark /></div>
         <h2 style={{ marginBottom: 6 }}>Admin Sign In</h2><p style={muted}>Store management portal</p>
-        <input type="password" placeholder="Admin password" value={password} onChange={e => setPassword(e.target.value)} style={field} required />
+        <input type="email" placeholder="Admin email" value={email} onChange={e => setEmail(e.target.value)} style={field} autoComplete="username" required />
+        <input type="password" placeholder="Admin password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} style={field} autoComplete="current-password" required />
         <button type="submit" style={{ ...primary, width: '100%', marginTop: 14 }}>Sign in</button>
         {message && <p>{message}</p>}<p style={{ marginTop: 18 }}><Link href="/">← Back to store</Link></p>
       </form>
@@ -203,7 +231,7 @@ export default function Admin() {
     Products: ['Products', 'Create products and manage product images.'],
     Inventory: ['Inventory', 'Monitor stock levels and update quantities.'],
     Categories: ['Categories', 'View product counts by your store categories.'],
-    Customers: ['Customers', 'Customer directory built from recorded orders.'],
+    Customers: ['Customers', 'All registered customer accounts and contact details.'],
     Payments: ['Payments', 'Payment methods and recorded order values.'],
     Shipping: ['Shipping', 'Shipment progress and tracking references.'],
     Reports: ['Reports', 'Sales and order summaries from recorded orders.']
@@ -215,7 +243,7 @@ export default function Admin() {
     <main className="kids-store" style={{ minHeight: '100vh', background: '#f4f7fb', color: '#172536' }}>
       <header style={{ background: '#fff', borderBottom: '1px solid #e5ebf2', padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div className="ll-admin-brand ll-admin-brand-header"><BrandWordmark /><span className="ll-admin-brand-caption">STORE MANAGEMENT</span></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={() => { setLoggedIn(false); setPassword(''); setProducts([]); setOrders([]); }} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={signOutAdmin} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)', minHeight: 'calc(100vh - 68px)' }}>
         <aside style={{ background: '#fff', borderRight: '1px solid #e5ebf2', padding: 14 }}>
@@ -228,7 +256,7 @@ export default function Admin() {
         <section style={{ padding: '24px clamp(14px,3vw,32px)', minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 20 }}>
             <div><h1 style={{ margin: 0, fontSize: 29 }}>{heading[0]}</h1><p style={{ ...muted, marginTop: 5 }}>{heading[1]}</p></div>
-            <button onClick={() => { loadProducts(); loadOrders(); }} style={primary} disabled={productLoading || orderLoading}>↻ Refresh data</button>
+            <button onClick={() => { loadProducts(); loadOrders(); loadCustomers(); }} style={primary} disabled={productLoading || orderLoading}>↻ Refresh data</button>
           </div>
           {message && <div role="status" style={{ ...panel, marginBottom: 16, padding: 12, background: '#fff9e8', borderColor: '#f4df9a', fontWeight: 700 }}>{message}</div>}
 
@@ -265,6 +293,7 @@ export default function Admin() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>MRP<input name="mrp" type="number" min="0" step="0.01" value={newProduct.mrp} onChange={updateNewProduct} style={field} required /></label><label style={muted}>Sale price<input name="sale_price" type="number" min="0" step="0.01" value={newProduct.sale_price} onChange={updateNewProduct} style={field} required /></label></div>
               <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
               <label style={muted}>Sizes (comma separated)<input name="sizes" value={newProduct.sizes} onChange={updateNewProduct} style={field} placeholder="0-3M, 3-6M, 6-9M" /></label>
+              <label style={muted}>Opening stock by size (size:qty)<input name="size_stock" value={newProduct.size_stock} onChange={updateNewProduct} style={field} placeholder="0-3M:10, 3-6M:15, 6-9M:20" /></label>
               <label style={muted}>Images (up to 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 8) { setMessage('❌ Maximum 8 images.'); e.target.value = ''; return; } setNewImages(files); }} style={field} /></label>
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12 }}><input type="checkbox" name="is_featured" checked={newProduct.is_featured} onChange={updateNewProduct} /> Set as this category’s front cover</label>
               <button type="submit" disabled={busy} style={{ ...primary, width: '100%', marginTop: 16 }}>Save product</button>
@@ -272,11 +301,18 @@ export default function Admin() {
             <div style={panel}><h3 style={{ marginTop: 0 }}>Product catalogue ({products.length})</h3>{products.map(p => <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #edf1f5', padding: '11px 0' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Stock {p.stock_qty}</div></div><button onClick={() => setActive('Inventory')} style={{ ...primary, padding: '7px 10px' }}>Manage</button></div>)}</div>
           </div>}
 
-          {active === 'Inventory' && <div style={panel}><h3 style={{ marginTop: 0 }}>Stock levels</h3>{productLoading ? <p>Loading products…</p> : products.map(p => <div key={p.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 100px minmax(120px,170px) auto', gap: 10, alignItems: 'center', padding: '12px 0', borderTop: '1px solid #edf1f5' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)}{Number(p.stock_qty) <= 5 ? ' · LOW STOCK' : ''}</div></div><label style={muted}>Qty<input type="number" min="0" step="1" value={stockDrafts[p.slug] ?? ''} onChange={e => setStockDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field} /></label><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button onClick={() => saveStock(p)} disabled={busy} style={primary}>Save</button>{p.is_featured ? <span style={{ ...muted, alignSelf: 'center', color: '#087a48', fontWeight: 800 }}>✓ Category cover</span> : <button onClick={() => setCategoryCover(p)} disabled={busy} style={{ ...primary, background: '#ffc900', color: '#172536' }}>Set as Category Cover</button>}</div><div style={{ gridColumn: '1 / -1' }}><ProductImageManager slug={p.slug} password={password} initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={loadProducts} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', color: '#b42318', marginTop: 9 }}>Delete product</button></div></div>)}</div>}
+          {active === 'Inventory' && <div style={{ display: 'grid', gap: 14 }}><div style={panel}><h3 style={{ marginTop: 0 }}>Size-wise stock levels</h3><p style={muted}>Enter the available quantity separately for every size. Saving updates the total stock automatically.</p>{productLoading ? <p>Loading products…</p> : products.map(p => <div key={p.id} style={{ padding: '15px 0', borderTop: '1px solid #edf1f5' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Total stock: {p.stock_qty}</div></div><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label></div>{(Array.isArray(p.sizes) ? p.sizes : []).length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(105px,1fr))', gap: 9, marginTop: 12 }}>{p.sizes.map(size => <label key={size} style={muted}>{size} Qty<input type="number" min="0" step="1" value={sizeStockDrafts[p.slug]?.[size] ?? ''} placeholder={p.stock_by_size ? '0' : 'Set qty'} onChange={e => setSizeStockDrafts(current => ({ ...current, [p.slug]: { ...(current[p.slug] || {}), [size]: e.target.value } }))} style={field} /></label>)}</div> : <p style={muted}>Add sizes to this product before setting size-wise stock.</p>}<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button onClick={() => { const values = sizeStockDrafts[p.slug] || {}; if ((p.sizes || []).some(size => values[size] === '' || values[size] === undefined || !Number.isInteger(Number(values[size])) || Number(values[size]) < 0)) { setMessage('❌ Enter a whole-number stock quantity for every size.'); return; } saveStock({ ...p, stock_by_size: values, stock_qty: Object.values(values).reduce((sum, qty) => sum + Number(qty), 0) }); }} disabled={busy || !(p.sizes || []).length} style={primary}>Save size stock</button>{p.is_featured ? <span style={{ ...muted, alignSelf: 'center', color: '#087a48', fontWeight: 800 }}>✓ Category cover</span> : <button onClick={() => setCategoryCover(p)} disabled={busy} style={{ ...primary, background: '#ffc900', color: '#172536' }}>Set as Category Cover</button>}</div><div style={{ marginTop: 12 }}><ProductImageManager slug={p.slug}  initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={loadProducts} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', marginTop: 9 }}>Delete product</button></div></div>)}</div></div>}
 
           {active === 'Categories' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{CATEGORIES.map(c => <div key={c} style={panel}><div style={muted}>CATEGORY</div><h2>{c}</h2><div style={{ fontSize: 28, fontWeight: 900 }}>{products.filter(p => p.category === c).length}</div><div style={muted}>Products</div><button style={{ ...primary, marginTop: 12 }} onClick={() => { setCategoryFilter(c); setActive('Inventory'); }}>View stock</button></div>)}</div>}
 
-          {active === 'Customers' && <div style={panel}><h3 style={{ marginTop: 0 }}>Customer directory · {customers.length}</h3>{customers.map((c, i) => <div key={c.phone || c.email || i} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: 12, borderTop: '1px solid #edf1f5' }}><b>{c.name}</b><span style={muted}>{c.phone}</span><span style={muted}>{c.email}</span><span style={muted}>{c.count} order(s)</span><b>{money(c.spent)}</b></div>)}{!customers.length && <p style={muted}>Customer records will appear after the first order.</p>}</div>}
+          {active === 'Customers' && <div style={panel}>
+            <h3 style={{ marginTop: 0 }}>Registered customers · {registeredCustomers.length}</h3>
+            <p style={muted}>Customer accounts created on the LOOPER LEAP website.</p>
+            {customerLoading ? <p>Loading customer accounts…</p> : registeredCustomers.map((c) => <div key={c.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: 12, borderTop: '1px solid #edf1f5' }}>
+              <b>{c.name || 'Name not provided'}</b><span style={muted}>{c.email || 'No email'}</span><span style={muted}>{c.phone || 'Mobile not provided'}</span><span style={muted}>Joined: {c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : '—'}</span><span style={{ ...muted, color: c.email_confirmed_at ? '#087a48' : '#a16207' }}>{c.email_confirmed_at ? 'Email verified' : 'Email pending verification'}</span>
+            </div>)}
+            {!customerLoading && !registeredCustomers.length && <p style={muted}>No registered customer accounts yet.</p>}
+          </div>}
 
           {active === 'Payments' && <div style={panel}><h3 style={{ marginTop: 0 }}>Payment overview</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Recorded order value', money(totalSales), 'Excluding cancelled orders')}{card('COD orders', orders.filter(o => (o.payment_method || 'COD') === 'COD').length, 'Cash on Delivery')}{card('Online payment orders', orders.filter(o => o.payment_method === 'ONLINE').length, 'Online gateway is not yet enabled')}</div><p style={muted}>COD orders are saved in the store database only. No payment gateway, courier COD collection, merchant bank account, or automatic settlement is connected yet. Online payments are disabled.</p></div>}
 

@@ -1,12 +1,8 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isAdminRequest } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
-
-function authorized(request) {
-  const password = request.headers.get('x-admin-password');
-  return Boolean(process.env.ADMIN_PASSWORD && password === process.env.ADMIN_PASSWORD);
-}
 
 function databaseDiagnostic(error) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -42,7 +38,7 @@ function databaseErrorResponse(error) {
 }
 
 export async function GET(request) {
-  if (!authorized(request)) {
+  if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   }
   if (!supabaseAdmin) {
@@ -51,7 +47,7 @@ export async function GET(request) {
 
   const { data, error } = await supabaseAdmin
     .from('products')
-    .select('id,name,slug,category,mrp,sale_price,stock_qty,sizes,image_url,image_urls,is_active,is_featured,created_at')
+    .select('id,name,slug,category,mrp,sale_price,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
     .order('created_at', { ascending: false });
 
   if (error) return databaseErrorResponse(error);
@@ -59,7 +55,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  if (!authorized(request)) {
+  if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   }
   if (!supabaseAdmin) {
@@ -93,6 +89,19 @@ export async function POST(request) {
       is_active: body.is_active !== false
     };
 
+    if (body.stock_by_size && typeof body.stock_by_size === 'object' && !Array.isArray(body.stock_by_size)) {
+      const cleanStock = {};
+      for (const size of product.sizes) {
+        const qty = Number(body.stock_by_size[size] ?? 0);
+        if (!Number.isInteger(qty) || qty < 0) {
+          return NextResponse.json({ error: 'Each size stock must be a whole number 0 or greater.' }, { status: 400 });
+        }
+        cleanStock[size] = qty;
+      }
+      product.stock_by_size = cleanStock;
+      product.stock_qty = Object.values(cleanStock).reduce((sum, qty) => sum + qty, 0);
+    }
+
     if (product.is_featured) {
       const { error: clearCoverError } = await supabaseAdmin
         .from('products')
@@ -116,7 +125,7 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
-  if (!authorized(request)) {
+  if (!(await isAdminRequest(request))) {
     return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   }
   if (!supabaseAdmin) {

@@ -27,7 +27,7 @@ export default function StoreHeader() {
         </nav>
         <div className="ll-header-actions">
           <Link href="/shop" aria-label="Search products">⌕ <span className="ll-action-label">SEARCH</span></Link>
-          <Link href="/account">♙ <span className="ll-action-label">ACCOUNT</span></Link>
+          <Link href="/account">♙ <span className="ll-action-label">ACCOUNT / LOGIN</span></Link>
           <Link className="ll-bag" href="/cart">BAG ↗</Link>
         </div>
         {openMenu && openMenu !== 'mobile' && <div className="ll-mega-menu">
