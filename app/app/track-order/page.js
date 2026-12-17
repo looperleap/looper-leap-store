@@ -89,9 +89,11 @@ return (
         <input
           type="tel"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="Enter your order phone number"
+          onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+          placeholder="10-digit Indian mobile number"
           required
+          pattern="[6-9][0-9]{9}"
+          maxLength={10}
           style={inputStyle}
         />
 
@@ -120,10 +122,7 @@ return (
         }}>
           <h2 style={{ color: '#48a8ef' }}>Order Found! 🎉</h2>
           <p><strong>Order ID:</strong> {order.id}</p>
-          <p><strong>Customer:</strong> {order.customer_name}</p>
           <p><strong>Order Status:</strong> {order.status}</p>
-          <p><strong>Total:</strong> ₹{Number(order.total_amount).toFixed(2)}</p>
-          <p><strong>Payment:</strong> {order.payment_method}</p>
           {order.tracking_number && (
             <p><strong>Tracking Number:</strong> {order.tracking_number}</p>
           )}
