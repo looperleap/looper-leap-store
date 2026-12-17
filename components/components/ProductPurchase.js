@@ -56,7 +56,8 @@ export default function ProductPurchase({ product }) {
     const item = {
       id: product.id, slug: product.slug, name: product.name,
       sale_price: Number(product.sale_price || product.mrp || 0),
-      mrp: Number(product.mrp || 0), image_url: product.image_url || '',
+      mrp: Number(product.mrp || 0), image_url: product.image_urls?.[0] || product.image_url || '',
+      country_pricing: product.country_pricing || {},
       size: selectedSize || 'Free Size', quantity
     };
     const existingIndex = cart.findIndex(p => p.id === item.id && p.size === item.size);
