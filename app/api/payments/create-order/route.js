@@ -3,16 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
-
 const text = value => typeof value === 'string' ? value.trim() : '';
 
 export async function POST(request) {
   try {
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    if (!keyId || !keySecret) {
-      return NextResponse.json({ error: 'Online payment is not configured yet. Please use Cash on Delivery.' }, { status: 503 });
-    }
+    if (!keyId || !keySecret) return NextResponse.json({ error: 'Online payment is not configured yet. Please use Cash on Delivery.' }, { status: 503 });
     if (!supabaseAdmin) return NextResponse.json({ error: 'Payment service is unavailable.' }, { status: 503 });
 
     const country = request.cookies?.get('ll-country')?.value || 'IN';
@@ -24,44 +21,37 @@ export async function POST(request) {
     if (authError || !authData.user) return NextResponse.json({ error: 'Please sign in before paying.' }, { status: 401 });
 
     const body = await request.json();
-    const items = body.items;
-    if (!Array.isArray(items) || !items.length || items.length > 50) {
-      return NextResponse.json({ error: 'Your shopping bag is empty or invalid.' }, { status: 400 });
-    }
-    const quantities = new Map();
-    const requested = [];
-    for (const item of items) {
-      const id = text(item?.id);
-      const size = text(item?.size);
+    if (!Array.isArray(body.items) || !body.items.length || body.items.length > 50) return NextResponse.json({ error: 'Your shopping bag is empty or invalid.' }, { status: 400 });
+
+    // Merge repeated product/size lines before checking quantities or calculating price.
+    const grouped = new Map();
+    for (const item of body.items) {
+      const id = text(item?.id), size = text(item?.size);
       const quantity = Number(item?.qty ?? item?.quantity);
       if (!/^[0-9a-f-]{36}$/i.test(id) || !size || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
         return NextResponse.json({ error: 'One or more bag items are invalid.' }, { status: 400 });
       }
       const key = id + '|' + size;
-      quantities.set(key, (quantities.get(key) || 0) + quantity);
-      if (quantities.get(key) > 20) return NextResponse.json({ error: 'Maximum quantity per size is 20.' }, { status: 400 });
-      requested.push({ id, size, quantity });
+      const next = (grouped.get(key)?.quantity || 0) + quantity;
+      if (next > 20) return NextResponse.json({ error: 'Maximum quantity per product size is 20.' }, { status: 400 });
+      grouped.set(key, { id, size, quantity: next });
     }
-
+    const requested = [...grouped.values()];
     const ids = [...new Set(requested.map(item => item.id))];
-    const { data: products, error: productError } = await supabaseAdmin
-      .from('products')
+    const { data: products, error: productError } = await supabaseAdmin.from('products')
       .select('id,name,slug,sale_price,mrp,stock_qty,stock_by_size,sizes,image_url,is_active')
-      .in('id', ids)
-      .eq('is_active', true);
-    if (productError || !products || products.length !== ids.length) {
-      return NextResponse.json({ error: 'A product in your bag is no longer available.' }, { status: 409 });
-    }
+      .in('id', ids).eq('is_active', true);
+    if (productError || !products || products.length !== ids.length) return NextResponse.json({ error: 'A product in your bag is no longer available.' }, { status: 409 });
 
     const byId = new Map(products.map(product => [product.id, product]));
-    const totals = new Map();
+    const totalsByProduct = new Map();
     let amount = 0;
     for (const item of requested) {
       const product = byId.get(item.id);
       if (Array.isArray(product.sizes) && product.sizes.length && !product.sizes.includes(item.size)) {
         return NextResponse.json({ error: product.name + ': selected size is unavailable.' }, { status: 409 });
       }
-      totals.set(item.id, (totals.get(item.id) || 0) + item.quantity);
+      totalsByProduct.set(item.id, (totalsByProduct.get(item.id) || 0) + item.quantity);
       if (product.stock_by_size && Number(product.stock_by_size[item.size] || 0) < item.quantity) {
         return NextResponse.json({ error: product.name + ': selected size has insufficient stock.' }, { status: 409 });
       }
@@ -69,11 +59,9 @@ export async function POST(request) {
       if (!Number.isFinite(price) || price <= 0) return NextResponse.json({ error: 'Invalid product price.' }, { status: 400 });
       amount += price * item.quantity;
     }
-    for (const [id, quantity] of totals) {
+    for (const [id, quantity] of totalsByProduct) {
       const product = byId.get(id);
-      if (!product.stock_by_size && Number(product.stock_qty || 0) < quantity) {
-        return NextResponse.json({ error: product.name + ': insufficient stock.' }, { status: 409 });
-      }
+      if (!product.stock_by_size && Number(product.stock_qty || 0) < quantity) return NextResponse.json({ error: product.name + ': insufficient stock.' }, { status: 409 });
     }
 
     const paise = Math.round(amount * 100);
@@ -81,13 +69,9 @@ export async function POST(request) {
 
     const response = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
-      headers: {
-        Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64'),
-        'Content-Type': 'application/json'
-      },
+      headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64'), 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        amount: paise,
-        currency: 'INR',
+        amount: paise, currency: 'INR',
         receipt: 'll_' + randomUUID().replace(/-/g, '').slice(0, 20),
         notes: { customer_user_id: authData.user.id }
       }),
@@ -97,15 +81,8 @@ export async function POST(request) {
     if (!response.ok) return NextResponse.json({ error: 'Payment gateway could not create the order. Please try again.' }, { status: 502 });
 
     return NextResponse.json({
-      key_id: keyId,
-      gateway_order_id: gatewayOrder.id,
-      amount: gatewayOrder.amount,
-      currency: gatewayOrder.currency,
-      customer: {
-        name: text(authData.user.user_metadata?.full_name),
-        email: authData.user.email || '',
-        contact: text(authData.user.user_metadata?.phone)
-      }
+      key_id: keyId, gateway_order_id: gatewayOrder.id, amount: gatewayOrder.amount, currency: gatewayOrder.currency,
+      customer: { name: text(authData.user.user_metadata?.full_name), email: authData.user.email || '', contact: text(authData.user.user_metadata?.phone) }
     });
   } catch {
     return NextResponse.json({ error: 'Could not start payment. Please try again.' }, { status: 500 });
