@@ -9,7 +9,7 @@ const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
 const EMPTY = { id: '', code: '', discount_type: 'percentage', discount_value: '10', min_order: '0', max_discount: '', starts_at: '', expires_at: '', eligible_product_ids: '', eligible_categories: [], per_customer_limit: '1', total_usage_limit: '', active: true };
 const field = { width: '100%', boxSizing: 'border-box', padding: 11, border: '1px solid #d9e2ec', borderRadius: 8, marginTop: 5, font: 'inherit' };
 const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 14, padding: 18 };
-const localDate = value => value ? new Date(value).toISOString().slice(0, 16) : '';
+const localDate = value => { if (!value) return ''; const date = new Date(value); if (!Number.isFinite(date.getTime())) return ''; return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
 export default function AdminCouponsPage() {
   const [token, setToken] = useState('');
