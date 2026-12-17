@@ -28,7 +28,8 @@ export default function ProductCard({ product }) {
       id: product.id, slug: product.slug, name: product.name,
       category: product.category, image_url: image || '',
       sale_price: Number(product.sale_price || product.mrp || 0),
-      mrp: Number(product.mrp || 0)
+      mrp: Number(product.mrp || 0),
+      country_pricing: product.country_pricing || {}
     }];
     localStorage.setItem('looper-wishlist', JSON.stringify(wishlist));
     setSaved(!exists);
