@@ -8,7 +8,7 @@ import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Nightwear', 'Maternity'];
 const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Cancelled'];
-const NEXT_ORDER_STATUSES = { Placed: ['Placed', 'Confirmed', 'Cancelled'], Confirmed: ['Confirmed', 'Processing', 'Cancelled'], Processing: ['Processing', 'Packed'], Packed: ['Packed'], Cancelled: ['Cancelled'] };
+const NEXT_ORDER_STATUSES = { Placed: ['Placed', 'Confirmed'], Confirmed: ['Confirmed', 'Processing'], Processing: ['Processing', 'Packed'], Packed: ['Packed'], Cancelled: ['Cancelled'] };
 const NAV = [
   ['Overview', '▦'], ['Orders', '▤'], ['Products', '◇'], ['Inventory', '▥'],
   ['Categories', '▧'], ['Customers', '♙'], ['Reports', '▤']
