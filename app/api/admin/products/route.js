@@ -5,37 +5,10 @@ import { getProductArchiveUpdate, isValidHsnCode, isValidGstRate, normalizeSizeS
 
 export const dynamic = 'force-dynamic';
 
-function databaseDiagnostic(error) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  let projectRef = 'unavailable';
-  try {
-    projectRef = new URL(url).hostname.split('.')[0] || 'unavailable';
-  } catch {
-    // Keep the diagnostic safe when the URL is missing or malformed.
-  }
-  const keyType = key.startsWith('sb_secret_')
-    ? 'sb_secret'
-    : key.startsWith('eyJ')
-      ? 'JWT-style key'
-      : key
-        ? 'unknown key format'
-        : 'missing';
-
-  return {
-    code: error?.code || null,
-    details: error?.details || null,
-    hint: error?.hint || null,
-    projectRef,
-    keyType
-  };
-}
-
 function databaseErrorResponse(error) {
-  return NextResponse.json({
-    error: error?.message || 'Database request failed',
-    diagnostic: databaseDiagnostic(error)
-  }, { status: 500 });
+  // Keep database internals, schema hints and deployment identifiers out of API responses.
+  console.error('Admin product database operation failed:', { code: error?.code || null });
+  return NextResponse.json({ error: 'Product storage request failed. Please retry or contact support.' }, { status: 500 });
 }
 
 export async function GET(request) {
