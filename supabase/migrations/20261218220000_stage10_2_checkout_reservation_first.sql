@@ -88,6 +88,10 @@ begin
       return jsonb_build_object('action','paid','order_id',v_intent.order_id);
     end if;
     if v_intent.status='Reserved' and v_intent.expires_at>now() then
+      if v_key.request_fingerprint is null then
+        update public.payment_checkout_keys set request_fingerprint=v_fingerprint
+          where user_id=v_user_id and checkout_key=p_checkout_key;
+      end if;
       return jsonb_build_object('action','reuse','gateway_order_id',v_intent.gateway_order_id,
         'amount_paise',round(v_intent.total_amount*100)::bigint);
     end if;
