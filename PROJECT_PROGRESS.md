@@ -238,3 +238,12 @@ Continue static route, migration, automated-test and security review on the Deve
 - Added a 15-minute tracking-rate-limit window-expiry/reset assertion in commit `070185ccfd0fae5737e4a045517484daee760e5e`. Current Development HEAD at this update: `070185ccfd0fae5737e4a045517484daee760e5e`. Push #552 (`50318830268`) and PR #553 (`50318840430`) are running; the reset assertion is PENDING until those exact-head jobs finish.
 - Earlier transient test-only commit `b1dc70b22f9e2a4617a7cb6e91563c3b653c8eec` failed due over-escaped regex in the new static admin-route test. Corrected in `ce9d955...`; #548/#549 passed. No production source/runtime defect was involved.
 - No Production DB writes, Main merge, Vercel deployment, paid service or live payment/refund. Latest Vercel branch deployment inspection still shows only older source commit `00ebf351...`; no deployment was created by this work.
+
+
+## Fifteen-minute rate-limit reset test passed — 2026-12-18
+- Implementation commit `070185ccfd0fae5737e4a045517484daee760e5e` passed both CI workflows: push #552 / ID `50318830268` and pull_request #553 / ID `50318840430`, both conclusion `success`.
+- All configured CI steps passed: Node tests (including Admin auth policy and all-Admin-route guard test), migration inventory, all migrations applied twice, disposable PostgreSQL pg_dump/pg_restore, Stage 01 SQL tests, Razorpay concurrency, GST, Stage 11–14, coupon concurrency and Next.js build.
+- Stage 01 SQL test now verifies IP limit 10, per-order limit 5, 15-minute window reset, service_role-only function grants, RLS enabled, customer pagination, name/email/metadata-phone search, created_at/email/name sorting and verified/pending filters.
+- Full-chain test also verifies four payment tables are RLS-enabled and have no direct anon/authenticated SELECT/INSERT/UPDATE/DELETE grants, and checks the public-read product-images bucket has 8 MiB size cap and JPEG/PNG/WebP allowlist. The backup test is only a disposable PostgreSQL schema/fixture restore round-trip, not Supabase Storage object backup or Production restore.
+- Latest remote Development HEAD after these progress-doc updates: `28e1b5da07b91ca90a7cd15a66b323803faf2ee7`. Docs-updated HEAD CI push #555 / ID `50319000721` and PR #556 / ID `50319005765` are pending/in progress; implementation commit `070185...` itself is fully green.
+- PR #29 remains Open / Draft / Unmerged. No Main merge, Production deployment, Production database write/migration, paid service, real payment/refund or customer/order/product data modification.
