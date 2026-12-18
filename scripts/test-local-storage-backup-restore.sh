@@ -42,7 +42,7 @@ TMP_DIR="$(mktemp -d)"
 BUCKET_CREATED=0
 cleanup() {
   if [[ "$BUCKET_CREATED" == "1" ]]; then
-    supabase storage rm -r "ss:///$TEST_BUCKET" --local --experimental >/dev/null 2>&1 || true
+    supabase storage rm -r "ss:///$TEST_BUCKET" --experimental >/dev/null 2>&1 || true
     curl -fsS -X DELETE "$LOCAL_API/storage/v1/bucket/$TEST_BUCKET" \
       -H "apikey: $LOCAL_SERVICE_KEY" -H "Authorization: Bearer $LOCAL_SERVICE_KEY" >/dev/null 2>&1 || true
   fi
@@ -85,7 +85,7 @@ BUCKET_CREATED=1
 if [[ -d "$BACKUP/$BUCKET" ]]; then
   supabase storage cp "$BACKUP/$BUCKET" "ss:///$TEST_BUCKET" -r --experimental
 fi
-supabase storage cp "ss:///$TEST_BUCKET" "$RESTORE" --local -r --experimental
+supabase storage cp "ss:///$TEST_BUCKET" "$RESTORE" -r --experimental
 if [[ -d "$RESTORE" ]]; then
   (cd "$RESTORE" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) > "$BACKUP/restored.sha256"
 else
