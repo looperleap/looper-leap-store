@@ -86,10 +86,10 @@ begin
   if length(coalesce(p_search, '')) > 100 then
     raise exception 'Customer search is too long';
   end if;
-  if p_sort_by not in ('created_at', 'email', 'name') then
+  if p_sort_by is null or p_sort_by not in ('created_at', 'email', 'name') then
     raise exception 'Invalid customer sort field';
   end if;
-  if p_sort_direction not in ('asc', 'desc') then
+  if p_sort_direction is null or p_sort_direction not in ('asc', 'desc') then
     raise exception 'Invalid customer sort direction';
   end if;
 
