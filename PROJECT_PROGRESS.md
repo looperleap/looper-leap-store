@@ -15,7 +15,7 @@ Last updated: 2026-12-18
 ## Repository
 - Repository: `looperleap/looper-leap-store`
 - Development branch: `feature/india-only-storefront-phase1`
-- Last confirmed commit before this progress checkpoint: `4b43cec517f83179300dfb41d04e1c0e3dc234f1`
+- Last confirmed commit before this progress checkpoint: `89e440e1a474a6ba948548e5899b3820a7873d38`
 - PR: #29 (draft/open at last known check; re-check current status).
 - Latest known CI for commit `4b43cec517f83179300dfb41d04e1c0e3dc234f1`: 2/2 `production-build` checks passed.
 - Previous commit `4b43cec517f83179300dfb41d04e1c0e3dc234f1` includes compatibility fixes for customer/admin returns APIs when refund columns are absent. Refunded status is blocked until refund settlement columns exist.
@@ -53,6 +53,7 @@ Last updated: 2026-12-18
 ## Blocking / pending work
 1. Re-fetch current branch HEAD and PR #29 status; inspect all CI jobs and logs.
 2. Complete route-by-route and UI review; fix issues only on Development branch.
+3. Re-run and verify the webhook regression test and full CI after latest commit.
 3. Investigate payment idempotency: Razorpay gateway order is currently created before DB idempotency reservation; avoid duplicate charge risk and orphan orders with a tested safe design.
 4. Review webhook failed-payment normalization: helper currently requires amount >=100 while SQL handler allows >=0; align with actual Razorpay event semantics and tests.
 5. Verify returns migration compatibility and admin/customer UI handling when refund fields are unavailable.
