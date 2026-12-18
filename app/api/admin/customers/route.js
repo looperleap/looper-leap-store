@@ -9,7 +9,10 @@ export async function GET(request) {
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
   const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (error) return NextResponse.json({ error: error.message || 'Could not load customers' }, { status: 500 });
+  if (error) {
+    console.error('Admin customers GET error:', error);
+    return NextResponse.json({ error: 'Could not load customers.' }, { status: 500 });
+  }
 
   const customers = (data.users || []).map(user => ({
     id: user.id,
