@@ -15,7 +15,7 @@ create unique index if not exists order_returns_order_id_unique
 create unique index if not exists order_returns_refund_reference_unique
   on public.order_returns(refund_reference) where refund_reference is not null;
 
-do $
+do $migration$
 begin
   if not exists (
     select 1 from pg_constraint
@@ -48,7 +48,7 @@ begin
       add constraint order_returns_refund_amount_check
       check (refund_amount is null or refund_amount > 0) not valid;
   end if;
-end $;
+end $migration$;
 
 comment on column public.order_returns.refund_reference is
   'Externally completed refund/settlement reference. Recording this value never initiates a payment.';
