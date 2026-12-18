@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 import { isAdminRequest } from '@/lib/admin-auth';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 import { getIndianStateCode } from '@/lib/india-only.mjs';
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -27,7 +28,9 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Configure seller GSTIN, legal name, registered address, state code, PIN code and confirm GST-inclusive product pricing before issuing invoices.' }, { status: 503 });
   }
   try {
-    const body = await request.json(), orderId = typeof body.order_id === 'string' ? body.order_id.trim() : '';
+    const parsedBody = await readJsonBodyLimited(request, 8 * 1024);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Invoice request is too large.' : 'Invalid invoice request.' }, { status: parsedBody.status });
+    const body = parsedBody.data, orderId = typeof body.order_id === 'string' ? body.order_id.trim() : '';
     if (!UUID.test(orderId)) return NextResponse.json({ error: 'Enter a valid order ID.' }, { status: 400 });
     const { data: order, error: orderError } = await supabaseAdmin.from('orders').select('id,status,state').eq('id', orderId).maybeSingle();
     if (orderError || !order) return NextResponse.json({ error: 'Order not found.' }, { status: 404 });
