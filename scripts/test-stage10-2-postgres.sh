@@ -134,8 +134,8 @@ python3 - "$STALE" <<'PY'
 import json,sys
 assert json.loads(sys.argv[1])['action']=='create'
 PY
-"${PSQL[@]}" -c "update public.payment_checkout_keys set creation_started_at=now()-interval '3 minutes' where user_id='$USER_ID' and checkout_key='$KEY_TWO';"
-RECOVERED=$("${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_TWO');")
+"${PSQL[@]}" -c "update public.payment_checkout_keys set creation_started_at=now()-interval '3 minutes' where user_id='$USER_ID' and checkout_key='$KEY_THREE';"
+RECOVERED=$("${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_THREE');")
 python3 - "$RECOVERED" <<'PY'
 import json,sys
 assert json.loads(sys.argv[1])['action']=='create'
