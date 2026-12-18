@@ -148,3 +148,10 @@ Continue static route, migration, automated-test and security review on the Deve
 - New CI run #437 for that exact commit was queued. Awaiting its full-chain step and overall result; no migration-chain success is claimed yet.
 - The disposable test harness uses a GitHub-hosted PostgreSQL 16 service and creates/drops only its own database. It bootstraps minimal `auth.users`, `auth.uid()`, roles, and `storage.buckets` to emulate the Supabase objects referenced by these migrations. This is a controlled compatibility fixture, not a full Supabase Auth/Storage runtime.
 - No local Supabase service or local DB was started/touched; no Supabase project API was used; no Production migration/write, Main merge, Vercel deployment, payment/refund, or paid service was used.
+
+
+## Migration chain passed; follow-on fixture issue — 2026-12-18
+- CI run #437, commit `7aa0633a60ae3cdc89eb712ee8e69ac0d8d9fe39`: the full-chain test passed. Evidence in job logs shows all 14 migrations applied in order twice; required schema assertions passed; object counts stayed `54|53|7|50|157`. The disposable DB was `looper_migration_chain_50311409970_3106_14767` and was dropped by the cleanup trap.
+- The same CI job then failed in the existing Stage 10.2 test fixture because it attempted unconditional `CREATE ROLE anon`, while the preceding full-chain test correctly created cluster-level Supabase-compatible roles. This was test-fixture non-idempotency, not a migration failure.
+- Updated `scripts/stage10-2-postgres-setup.sql` to create `anon`, `authenticated`, and `service_role` only when absent. Commit: `0e09ad33c093d4905b43979a809e6abfa98a75e8`.
+- Re-run CI on this commit and verify the Stage 10.2, GST, Stage 11–14, coupon concurrency and build steps; no pass claim until complete.
