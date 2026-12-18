@@ -161,3 +161,13 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Added zero-cost local Storage backup/restore procedure at `docs/storage-backup-restore-zero-cost.md`. This is not a completed backup; it separates object bytes, bucket metadata/config, Storage RLS policies and database references. Local Supabase config/checkout mismatch must be resolved before local stack test. No Production project was accessed.
 - Pending external configuration: Razorpay Test Mode key pair and webhook secret; chosen India shipping carrier and test credentials; isolated non-Production Supabase endpoint. GST certificate details are populated; product HSN/GST-rate data and statutory invoice isolated test remain. Do not mark these complete.
 - No Production Supabase access/write, Vercel write test, Main merge, deployment, paid upgrade or live transaction.
+
+
+## Further CI evidence and exact-head RLS policy assertions — 2026-12-18
+- `6f37e26da1aea4b56273f313b80b24ba956ad66c`: Push `50325151368` and PR `50325162110` SUCCESS; COD final-stock race, cancellation exactly-once restoration, return duplicate race, refund-reference duplicate race, coupon concurrency and build passed.
+- `dc1346977223dca339727afe9d4094e9992ee14d`: Push `50325280838` and PR `50325293194` SUCCESS; static API authorization, verified newsletter consent, webhook HMAC/event ID, tracking rate-limit and refund-reference 409 checks passed.
+- `9b637285184dc1c2bdb9d8f4cba599e6d02486a8`: Push `50325374069` and PR `50325382922` SUCCESS; service-role Supabase client server-only boundary test and Next.js build passed.
+- `6e373bb396b6844a082959eb044b8909e2a998fb`: Push `50325390531` and PR `50325405128` SUCCESS.
+- Latest HEAD `40555d10ec153fbca46d0d107b226290249e869e` adds assertions that active-product, customer-owned-order and active-coupon RLS predicates remain present and that privileged tables do not acquire anon/authenticated policies. Push run `50325690289` is queued; this exact-head assertion is pending.
+- Initial CI harness failures for malformed JSON fixtures were fixed and subsequent exact commits passed; failed attempts are not counted as passing evidence.
+- No Production Supabase access/write, Vercel write test, Main merge, deployment, or paid upgrade.
