@@ -65,6 +65,14 @@ begin
   if (v_result->>'total')::integer <> 1 or v_result->'customers'->0->>'email' <> 'bala@example.in' then
     raise exception 'Customer phone search assertion failed: %', v_result;
   end if;
+  v_result := public.admin_list_customers(1,25,'','created_at','desc','verified');
+  if (v_result->>'total')::integer <> 1 or v_result->'customers'->0->>'email' <> 'anand@example.in' then
+    raise exception 'Verified customer filter assertion failed: %', v_result;
+  end if;
+  v_result := public.admin_list_customers(1,25,'','created_at','desc','pending');
+  if (v_result->>'total')::integer <> 2 then
+    raise exception 'Pending customer filter assertion failed: %', v_result;
+  end if;
 
   for v_index in 1..11 loop
     v_result := public.consume_order_tracking_rate_limit(repeat('a',64),10);
@@ -91,7 +99,7 @@ begin
      or not has_function_privilege('service_role','public.consume_order_tracking_rate_limit(text,integer)','EXECUTE') then
     raise exception 'Tracking RPC grants are not service_role-only';
   end if;
-  if has_function_privilege('anon','public.admin_list_customers(integer,integer,text,text,text)','EXECUTE')
+  if has_function_privilege('anon','public.admin_list_customers(integer,integer,text,text,text,text)','EXECUTE')
      or has_function_privilege('authenticated','public.admin_list_customers(integer,integer,text,text,text)','EXECUTE')
      or not has_function_privilege('service_role','public.admin_list_customers(integer,integer,text,text,text)','EXECUTE') then
     raise exception 'Admin customer RPC grants are not service_role-only';
