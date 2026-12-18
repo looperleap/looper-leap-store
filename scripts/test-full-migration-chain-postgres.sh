@@ -354,6 +354,24 @@ if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.begin_payment_chec
   echo "Previously redeemed online coupon unexpectedly reused" >&2; exit 1
 fi
 
+# Per-customer quota must also include pending online reservations.
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into public.coupons(code,discount_type,discount_value,min_order,active,total_usage_limit,per_customer_limit,usage_count)
+values('ONLINEX','percent',10,50,true,null,1,0);"
+USER_LIMIT_ORDER="{\"user_id\":\"$ONLINE_USER_ONE\",\"customer_name\":\"CI Online User Limit\",\"email\":\"online-one@example.com\",\"phone\":\"9876543210\",\"address\":\"Test Street\",\"city\":\"Tiruppur\",\"state\":\"Tamil Nadu\",\"pincode\":\"641601\",\"coupon_code\":\"ONLINEX\",\"items\":[{\"id\":\"$ONLINE_PRODUCT\",\"size\":\"M\",\"quantity\":1}]}"
+USER_LIMIT_KEY_ONE="44444444-4444-4444-8444-444444444444"
+USER_LIMIT_KEY_TWO="55555555-5555-4555-8555-555555555555"
+USER_LIMIT_START=$(psql -X -At -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$USER_LIMIT_ORDER'::jsonb,9000,'$USER_LIMIT_KEY_ONE');")
+python3 - "$USER_LIMIT_START" <<'PY'
+import json,sys
+assert json.loads(sys.argv[1])['action']=='create'
+PY
+USER_LIMIT_TOKEN=$(psql -X -At -d "$DB_NAME" -c "select reservation_token from public.payment_checkout_keys where user_id='$ONLINE_USER_ONE' and checkout_key='$USER_LIMIT_KEY_ONE';")
+if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$USER_LIMIT_ORDER'::jsonb,9000,'$USER_LIMIT_KEY_TWO');" >/tmp/online-coupon-customer-limit.out 2>&1; then
+  echo "Same customer unexpectedly reserved the same single-use coupon twice" >&2; exit 1
+fi
+test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.coupon_payment_reservations r join public.payment_intents p on p.id=r.payment_intent_id where p.user_id='$ONLINE_USER_ONE' and r.coupon_id=(select id from public.coupons where code='ONLINEX') and r.status='Reserved';")" = "1"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.release_payment_checkout_reservation('$ONLINE_USER_ONE','$USER_LIMIT_KEY_ONE','$USER_LIMIT_TOKEN');" >/dev/null
+
 echo "PASS: all ${#MIGRATIONS[@]} migrations applied in order twice to disposable database $DB_NAME"
 echo "PASS: schema object counts stable after duplicate execution: $FIRST_SNAPSHOT"
 echo "PASS: disposable pg_dump / pg_restore round-trip preserved schema and fixture rows"
