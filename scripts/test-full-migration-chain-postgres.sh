@@ -293,6 +293,55 @@ test "$(psql -X -At -d "$DB_NAME" -c "select stock_qty from public.products wher
 test "$(psql -X -At -d "$DB_NAME" -c "select stock_by_size->>'M' from public.products where id='$STOCK_PRODUCT';")" = "0"
 test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.orders where items @> jsonb_build_array(jsonb_build_object('id','$STOCK_PRODUCT'));")" = "1"
 
+# Online coupon quota is reserved in the same transaction as payment stock.
+ONLINE_PRODUCT="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab"
+ONLINE_USER_ONE="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+ONLINE_USER_TWO="cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+ONLINE_KEY_ONE="11111111-1111-4111-8111-111111111111"
+ONLINE_KEY_TWO="22222222-2222-4222-8222-222222222222"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into public.products(id,name,slug,category,mrp,sale_price,stock_qty,sizes,stock_by_size,is_active)
+values('$ONLINE_PRODUCT','Online Coupon Test','online-coupon-test','Baby',100,100,10,array['M'],jsonb_build_object('M',10),true);
+insert into public.coupons(code,discount_type,discount_value,min_order,active,total_usage_limit,per_customer_limit,usage_count)
+values('ONLINEONE','percent',10,50,true,1,1,0);"
+ONLINE_ORDER_ONE="{\"user_id\":\"$ONLINE_USER_ONE\",\"customer_name\":\"CI Online One\",\"email\":\"online-one@example.com\",\"phone\":\"9876543210\",\"address\":\"Test Street\",\"city\":\"Tiruppur\",\"state\":\"Tamil Nadu\",\"pincode\":\"641601\",\"coupon_code\":\"ONLINEONE\",\"items\":[{\"id\":\"$ONLINE_PRODUCT\",\"size\":\"M\",\"quantity\":1}]}"
+ONLINE_ORDER_TWO="{\"user_id\":\"$ONLINE_USER_TWO\",\"customer_name\":\"CI Online Two\",\"email\":\"online-two@example.com\",\"phone\":\"9876543211\",\"address\":\"Test Street\",\"city\":\"Tiruppur\",\"state\":\"Tamil Nadu\",\"pincode\":\"641601\",\"coupon_code\":\"ONLINEONE\",\"items\":[{\"id\":\"$ONLINE_PRODUCT\",\"size\":\"M\",\"quantity\":1}]}"
+ONLINE_START=$(psql -X -At -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$ONLINE_ORDER_ONE'::jsonb,9000,'$ONLINE_KEY_ONE');")
+python3 - "$ONLINE_START" <<'PY'
+import json,sys
+assert json.loads(sys.argv[1])['action']=='create'
+PY
+ONLINE_TOKEN=$(psql -X -At -d "$DB_NAME" -c "select reservation_token from public.payment_checkout_keys where user_id='$ONLINE_USER_ONE' and checkout_key='$ONLINE_KEY_ONE';")
+test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.coupon_payment_reservations where status='Reserved';")" = "1"
+# Another customer cannot claim the final coupon slot while the first payment is pending.
+if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$ONLINE_ORDER_TWO'::jsonb,9000,'$ONLINE_KEY_TWO');" >/tmp/online-coupon-quota-race.out 2>&1; then
+  echo "Second online checkout unexpectedly reserved the last coupon use" >&2; exit 1
+fi
+test "$(psql -X -At -d "$DB_NAME" -c "select stock_qty from public.products where id='$ONLINE_PRODUCT';")" = "9"
+# A COD order must not consume a coupon slot already held by an online checkout.
+if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.place_order_with_stock_and_coupon('$ONLINE_ORDER_TWO'::jsonb,'ONLINEONE');" >/tmp/cod-online-coupon-race.out 2>&1; then
+  echo "COD order unexpectedly consumed an online-reserved coupon slot" >&2; exit 1
+fi
+test "$(psql -X -At -d "$DB_NAME" -c "select usage_count from public.coupons where code='ONLINEONE';")" = "0"
+# Releasing a failed gateway creation frees the quota and restores stock.
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.release_payment_checkout_reservation('$ONLINE_USER_ONE','$ONLINE_KEY_ONE','$ONLINE_TOKEN');" >/dev/null
+test "$(psql -X -At -d "$DB_NAME" -c "select status from public.coupon_payment_reservations r join public.payment_intents p on p.id=r.payment_intent_id where p.user_id='$ONLINE_USER_ONE';")" = "Released"
+test "$(psql -X -At -d "$DB_NAME" -c "select stock_qty from public.products where id='$ONLINE_PRODUCT';")" = "10"
+# A fresh online checkout can reserve the released coupon, capture it once and redeem it.
+ONLINE_RETRY=$(psql -X -At -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$ONLINE_ORDER_TWO'::jsonb,9000,'$ONLINE_KEY_TWO');")
+python3 - "$ONLINE_RETRY" <<'PY'
+import json,sys
+assert json.loads(sys.argv[1])['action']=='create'
+PY
+ONLINE_TOKEN_TWO=$(psql -X -At -d "$DB_NAME" -c "select reservation_token from public.payment_checkout_keys where user_id='$ONLINE_USER_TWO' and checkout_key='$ONLINE_KEY_TWO';")
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.complete_payment_checkout_attempt('$ONLINE_USER_TWO','$ONLINE_KEY_TWO','$ONLINE_TOKEN_TWO','order_online_coupon_ci_01');" >/dev/null
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.complete_payment_intent_safe('order_online_coupon_ci_01','pay_online_coupon_ci_01',9000);" >/dev/null
+test "$(psql -X -At -d "$DB_NAME" -c "select usage_count from public.coupons where code='ONLINEONE';")" = "1"
+test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.coupon_redemptions r join public.coupons c on c.id=r.coupon_id where c.code='ONLINEONE';")" = "1"
+test "$(psql -X -At -d "$DB_NAME" -c "select status from public.coupon_payment_reservations r join public.payment_intents p on p.id=r.payment_intent_id where p.gateway_order_id='order_online_coupon_ci_01';")" = "Redeemed"
+if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$ONLINE_ORDER_ONE'::jsonb,9000,'33333333-3333-4333-8333-333333333333');" >/tmp/online-coupon-used.out 2>&1; then
+  echo "Previously redeemed online coupon unexpectedly reused" >&2; exit 1
+fi
+
 echo "PASS: all ${#MIGRATIONS[@]} migrations applied in order twice to disposable database $DB_NAME"
 echo "PASS: schema object counts stable after duplicate execution: $FIRST_SNAPSHOT"
 echo "PASS: disposable pg_dump / pg_restore round-trip preserved schema and fixture rows"
