@@ -12,66 +12,51 @@ Last updated: 2026-12-18
 ## GitHub
 - Repository: `looperleap/looper-leap-store`
 - Branch: `feature/india-only-storefront-phase1`
-- Latest code commit before this progress checkpoint: `c9660c7df53bf94062703cdf017050dde1e57278`
-- PR #29: open, draft, mergeable; no merge performed.
-- Last fully green implementation checkpoint: `930d6bb8620dac819f0565f0f9f8ca0ea8c24973` — 60/60 Node tests passed, Stage 10.2 PostgreSQL integration passed, production build compiled, 2/2 CI checks passed.
-- Stage 13 GST PostgreSQL integration passed: intra-state CGST/SGST, inter-state IGST, invoice idempotency and missing HSN/GST rejection.
-- Stage 11/12/14 PostgreSQL integration passed: COD cancellation restores stock once, paid online cancellation is blocked, coupon calculation/redemption/per-customer limit are enforced, return uniqueness is enforced, and Refunded status requires settlement evidence.
-- Product image upload now preserves uploaded objects after ambiguous database errors to avoid deleting files that may already be referenced by a committed product update.
-- CI for `c9660c7df53bf94062703cdf017050dde1e57278` passed 2/2 `production-build` checks. `npm test`: 60/60 passed; PostgreSQL 16 integration passed for Stage 10.1/10.2 concurrency, captured/failed webhook idempotency and recovery; Stage 13 GST tax/invoice; Stage 11/12/14 cancellation/coupons/returns; `npm run build` compiled successfully.
+- Known implementation checkpoint: `c9660c7df53bf94062703cdf017050dde1e57278`; progress-doc checkpoint: `d5f9a628c7f415ce7f2a978bae5bbd3e45033afa`.
+- A later branch commit is evidenced by Vercel deployment source: `00ebf3511fe855563d90fa6338e36587b2b010bf` (size-stock numeric-string fix). Its GitHub Actions push workflow completed successfully. Confirm the live branch HEAD separately before any further write.
+- PR #29 remains open and draft. Do not merge.
+- For `c9660c7...`, GitHub Actions completed successfully. Previously verified CI: 60/60 Node tests; PostgreSQL 16 integration for Stage 10.1/10.2 retry concurrency, reservation recovery, captured/failed webhook event idempotency; Stage 11/12/14 cancellation/coupons/returns; Stage 13 GST calculations/invoice idempotency; Next.js production build compiled.
+- Stage 10.2 reservation-first source migration is `20261218220000_stage10_2_checkout_reservation_first.sql`; not applied to Production.
+- Product image API validates slug, file count/size, MIME and binary signatures; ambiguous DB failures preserve uploaded objects. Gallery detach preserves Storage objects for historical references.
+- GST invoice UI has responsive party blocks and a horizontally scrollable line-item table. Seller GST/legal particulars still require business-owner verification.
 
-## Razorpay retry idempotency — Development implementation
-- Added source migration `20261218220000_stage10_2_checkout_reservation_first.sql`.
-- Checkout key row lock serializes concurrent retries for each user/key.
-- Inventory is reserved before the Razorpay order API is called.
-- Creating/Ready/Failed states, a two-minute stale-creation lease, immutable checkout fingerprint, and a unique reservation token protect retry ownership.
-- Gateway failure releases the reservation and restores stock; a retry can create a new gateway order.
-- Ready retries reuse the same gateway order; Paid retries are rejected.
-- Gateway response ID, INR currency and amount are validated before finalization.
-- Checkout address/coupon edits invalidate the client retry key.
-- PostgreSQL 16 CI test has verified one reservation under concurrent duplicate calls, failure recovery, retry, gateway finalization, captured/failed webhook event idempotency, payment state changes, paid-key rejection, changed-payload rejection and stale-lease recovery.
-- Migration is not applied to Supabase Production.
-
-## Other Development changes
-- Stage 13 GST migration source was reconstructed to one clean function with valid HSN/GST validation.
-- PostgreSQL integration verified intra-state CGST/SGST, inter-state IGST, invoice idempotency and rejection of missing HSN/GST snapshot.
-- GST invoice page now uses a horizontally scrollable item table and collapses address blocks on mobile.
-- Product image uploads validate slug, file size, MIME and binary signatures before Storage writes.
-- Gallery edits detach removed URLs but preserve Storage objects for historical order references; product archival also preserves files.
-- Regression coverage includes payment, GST, image validation and mobile invoice layout.
+## Vercel — refreshed inspection
+- Project `looper-leap-store`, ID `prj_KIYEtdJ0mlw67R4CWsXRuGeIVjm1`, Hobby plan.
+- READY deployment `dpl_3oSF5Z4dg78pDAMEaU2i2fMteuQJ` is built from `feature/india-only-storefront-phase1`, commit `00ebf3511fe855563d90fa6338e36587b2b010bf`.
+- Build events show Next.js compilation succeeded and static pages generated (21/21). The project is configured for Node.js `26.x`; app dependency is Next.js `14.2.25`. This proves this Preview build completed on the configured runtime, but not full runtime/browser compatibility.
+- Browser access through the Preview URL could not be verified from the available browser fetch; project SSO protection is enabled for non-custom domains. Interactive admin/customer browser smoke tests remain outstanding.
+- Environment-variable names were inspected without decrypting values. Razorpay key ID and secret are configured for Preview and Development. No Razorpay webhook secret was listed.
+- Critical isolation concern: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` environment entries include Preview and Production targets (the Supabase URL/key are shared across targets). Supabase project inspection identifies `twzujqtfoikexapkpczn` as `main / PRODUCTION`. Therefore do not run any write-capable Preview E2E, payment, image upload, order, inventory, or webhook tests until Preview is pointed at an isolated non-Production database and that isolation is verified.
+- An earlier Vercel daily deployment quota error was recorded. A later READY Preview exists; do not trigger more deployments unnecessarily.
+- Hobby runtime logs query exceeded retention; no inference about absence of runtime errors is made.
 
 ## Supabase — read-only Production inspection
-- Project ref: `twzujqtfoikexapkpczn`; dashboard shows `main / PRODUCTION`. Treat as Production.
-- No database writes or migrations were executed.
-- Migration ledger observed: `20261217103707`, `20261218053749`, `20261218053753`. Ledger/schema drift remains unresolved.
-- Actual `payment_checkout_keys` has a composite primary key on `(user_id, checkout_key)` and a unique gateway-order index; Stage 10.2 columns/functions are not applied.
-- Actual `order_returns` lacks refund settlement columns. Stage 14 migration is not applied.
-- Actual database does not expose Stage 11 cancellation RPC, Stage 12 coupon RPC/tables, or Stage 13 invoices table in the migration ledger.
-- RLS is enabled on inspected products, orders, coupons, returns and payment tables. Public SELECT is limited to active products/coupons; customer order SELECT is scoped to `auth.uid()`; service-role policies are present.
-- `product-images` bucket is public-read, 8 MB maximum, JPG/PNG/WebP. Server-side service role handles uploads.
-- Inspected security-definer payment functions were granted to `service_role`; no anon/authenticated execute grants were observed.
-- Supabase Security Advisor warning: leaked-password protection is disabled.
-- No Development database branch exists. Backup and rollback readiness have not been verified.
-
-## Vercel
-- Project: `looper-leap-store`, ID `prj_KIYEtdJ0mlw67R4CWsXRuGeIVjm1`, Hobby plan.
-- Latest known READY Preview is stale: commit `a0fb21...`, deployment `dpl_3oSF5Z4dg78pDAMEaU2i2fMteuQJ`. No deployment exists for current Development HEAD.
-- Vercel bot reported `api-deployments-free-per-day` limit exceeded (>100); no paid upgrade is authorized.
-- Project reports Node.js `26.x`; app uses Next.js `14.2.25`. Preview runtime compatibility remains unverified.
-- Razorpay key ID/secret variables exist for Preview and Development; webhook secret is absent from the last environment-name inspection. Do not decrypt or expose values.
-- Production deployment has not been performed.
+- Project ref: `twzujqtfoikexapkpczn`; dashboard identifies `main / PRODUCTION`. No writes or migrations executed.
+- Migration ledger: `20261217103707`, `20261218053749`, `20261218053753`. Stage 10.2, Stage 11, Stage 12, Stage 13 and Stage 14 source migrations remain unapplied.
+- No Supabase Development branches exist.
+- Current schema includes products, orders, order_returns, coupons, payment_intents, payment_checkout_keys, payment_attempts and payment_webhook_events. Production `payment_checkout_keys` has composite PK `(user_id, checkout_key)`; Stage 10.2 reservation state columns/functions are absent. `order_returns` has no refund settlement columns; invoice table and later stage RPCs are absent.
+- RLS is enabled on inspected tables. Security Advisor currently reports four payment tables with RLS enabled but no policies (`payment_attempts`, `payment_checkout_keys`, `payment_intents`, `payment_webhook_events`) and leaked-password protection disabled. These require deliberate review/remediation; do not weaken RLS.
+- Performance Advisor reports one unindexed FK on `payment_intents.order_id` and five unused indexes. Review only; no schema changes made.
+- Backup and rollback readiness are not verified. Do not apply migrations to Production.
 
 ## Remaining Stage 01 work / blockers
-1. Recheck CI on the latest progress-document commit; implementation HEAD `c9660c7...` has 2/2 green CI checks.
-2. Finish route-by-route Admin, inventory, returns and desktop/mobile UI review.
-3. Obtain a safe Preview for the latest Development HEAD and run browser/device smoke tests; currently blocked by Vercel daily deployment limit (>100 deployments/24h).
-4. Configure Razorpay Test Mode webhook secret privately and run genuine sandbox success/failure/retry/webhook/reconciliation E2E on Preview.
-5. Apply reviewed Stage 10.2, Stage 11, Stage 12, Stage 13 and Stage 14 migrations only in an approved non-production Supabase database first. Production ledger/schema drift and backup/rollback must be reconciled before any Production migration.
-6. Verify GST seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis before enabling invoice issuance.
-7. Enable Supabase leaked-password protection in project Auth settings.
-8. Confirm the India carrier provider and credentials; current tracking endpoint displays stored tracking numbers, but carrier booking/live tracking integration is not evidenced.
-9. Verify Vercel Node runtime compatibility and environment configuration.
-10. Present Production readiness and request separate deployment approval. Do not merge/deploy until approved; only then verify the actual live URL.
+1. Confirm the current Development branch HEAD and reconcile commits after `c9660c7...` with CI and the progress document.
+2. Complete route-by-route Admin Dashboard, inventory and returns review; run product image upload and GST invoice UI tests against an isolated non-Production database.
+3. Perform mobile and desktop browser smoke tests. Current Preview URL is READY but browser access is blocked by SSO from this environment; authenticated manual testing is outstanding.
+4. Separate Preview/Development Supabase credentials from Production before any write-capable Preview tests. Verify non-Production backup and rollback readiness.
+5. Configure Razorpay Test Mode webhook secret privately; confirm keys are Test Mode; then test success, failure, retry, duplicate payment, webhook signature/event idempotency and reconciliation against isolated Preview data only.
+6. Review/resolve the four RLS-no-policy Advisor findings and leaked-password protection setting. No security setting was changed.
+7. Verify GST seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis before statutory invoice use.
+8. Confirm India carrier provider and credentials; live carrier booking/tracking is not evidenced.
+9. Vercel Node 26 / Next 14 Preview build succeeded, but browser/runtime smoke verification remains outstanding.
+10. Verify backup/rollback, all critical tests and the exact current branch CI. Then provide Production readiness report and request separate explicit Production Deployment approval. Do not merge/deploy before approval.
+
+## Latest verified status
+- Progress document's prior CI workflow: success.
+- Implementation commit `c9660c7...`: CI success.
+- Preview source commit `00ebf351...`: push workflow success; Vercel deployment READY; build compilation and static page generation succeeded.
+- No Production DB writes/migrations, Main merge, Production deployment, or paid-plan purchase performed.
+- Stage 01 is NOT complete. The isolation, authenticated browser tests, sandbox E2E, backup/rollback and remaining reviews are release blockers.
 
 ## Next action
-Poll CI for `ddcc7d32dad7b57c509b02fe1f729b5b94290085`; fix any PostgreSQL migration test failures, then continue the remaining safe Development work.
+Establish a dedicated non-Production Supabase project/branch and configure Preview/Development environment variables to use it; verify the target before running write-capable tests. In parallel, finish static route/API review and security findings review on the Development branch.
