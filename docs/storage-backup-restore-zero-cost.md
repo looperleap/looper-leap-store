@@ -40,3 +40,20 @@ Supabase documents `supabase storage ls` and `supabase storage cp` for listing a
 ## Current limitation
 
 This is a zero-cost local test/rehearsal plan, not evidence that LOOPER TEX Production Storage has been backed up. No Production Storage object, metadata, database, or credential has been accessed. A true off-site Production backup would require a separately authorized read-only export to local disk and verification; that action is intentionally not performed under the current no-Production-access rule.
+
+
+## Executable local rehearsal script
+
+Run from the repository root after starting the Local Supabase stack:
+
+```bash
+bash scripts/test-local-storage-backup-restore.sh
+```
+
+The script requires Docker, Supabase CLI v3+, psql, curl and sha256sum. It verifies that the CLI-reported API URL is localhost/127.0.0.1, uses the CLI v3 local-default target (no remote target flag), captures bucket configuration and Storage object policies/metadata, downloads object bytes, restores them to a uniquely named disposable local bucket, downloads them again and compares SHA-256 manifests. It also tests public GET, anonymous upload denial, disallowed MIME rejection and the 8 MiB size limit. It removes the temporary restore bucket at exit and leaves the timestamped backup directory for inspection.
+
+Important limitation: recursive object copy recreates object records; it does not preserve every original Storage object row identity, owner, timestamp or custom metadata byte-for-byte. The script exports the Storage metadata table to CSV for audit, but this CSV is not replayed into Storage. Exact metadata-preserving disaster recovery still needs a separately designed database+object restore rehearsal.
+
+## Execution status in this ChatGPT runtime
+
+The current execution container has no Docker, Supabase CLI or psql executable installed. Therefore the local Supabase stack could not be started here and no object was copied or restored. CI can validate migration SQL and shell syntax, but it cannot substitute for the requested local Storage API/RLS runtime test. This remains PENDING until the script is run on the Windows laptop with Docker Desktop and the local stack.
