@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 
 export const dynamic = 'force-dynamic';
 const text = value => typeof value === 'string' ? value.trim() : '';
@@ -17,10 +18,12 @@ export async function POST(request) {
     if (!token) return NextResponse.json({ error: 'Sign in before starting payment.' }, { status: 401 });
     const { data: auth, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !auth.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 16 * 1024);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Payment request is too large.' : 'Invalid payment request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     const customerName = text(body.customer_name), phone = text(body.phone), email = text(auth.user.email);
     const address = text(body.address), city = text(body.city), state = text(body.state), pincode = text(body.pincode);
-    if (!customerName || !isValidIndianMobile(phone) || !address || !city || !state || !isValidIndianPincode(pincode)) {
+    if (!customerName || customerName.length > 100 || !isValidIndianMobile(phone) || !address || address.length > 250 || !city || city.length > 80 || !state || state.length > 80 || !isValidIndianPincode(pincode)) {
       return NextResponse.json({ error: 'Enter a valid Indian name, 10-digit mobile number and complete delivery address with six-digit PIN code.' }, { status: 400 });
     }
     if (!CHECKOUT_KEY.test(text(body.idempotency_key))) return NextResponse.json({ error: 'Refresh checkout and try payment again.' }, { status: 400 });

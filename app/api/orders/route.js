@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,11 +19,13 @@ export async function POST(request) {
     const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !authData.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
 
-    // Release any expired online-payment stock holds before accepting another order.
-    // This is optional until the reviewed payment migration is activated.
-    await supabaseAdmin.rpc('release_expired_payment_intents');
+    const parsedBody = await readJsonBodyLimited(request, 16 * 1024);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Order request is too large.' : 'Invalid order request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
 
-    const body = await request.json();
+    // Release expired payment holds only after the request has passed body parsing.
+    // This cleanup is best-effort; checkout validation and atomic stock reservation follow.
+    await supabaseAdmin.rpc('release_expired_payment_intents');
     const address = text(body.address);
     const city = text(body.city);
     const state = text(body.state);
@@ -30,7 +33,7 @@ export async function POST(request) {
     const user = authData.user;
     const customerName = text(user.user_metadata?.full_name || body.customer_name);
     const phone = text(user.user_metadata?.phone || body.phone);
-    if (!customerName || !isValidIndianMobile(phone) || !address || !city || !state || !isValidIndianPincode(pincode)) {
+    if (!customerName || customerName.length > 100 || !isValidIndianMobile(phone) || !address || address.length > 250 || !city || city.length > 80 || !state || state.length > 80 || !isValidIndianPincode(pincode)) {
       return NextResponse.json({ error: 'Complete your name, 10-digit mobile number and valid delivery address.' }, { status: 400 });
     }
     if (body.payment_method === 'ONLINE') {
