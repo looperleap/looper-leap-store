@@ -147,7 +147,9 @@ export async function DELETE(request) {
   }
 
   try {
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 8 * 1024);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Product archive request is too large.' : 'Invalid product archive request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     const slug = typeof body.slug === 'string' ? body.slug.trim() : '';
     if (!slug || slug.length > 180) {
       return NextResponse.json({ error: 'A valid product slug is required.' }, { status: 400 });
