@@ -10,7 +10,7 @@ set -euo pipefail
 export PGHOST PGPORT PGUSER PGDATABASE
 export PGPASSWORD="${POSTGRES_PASSWORD:-${PGPASSWORD:-postgres}}"
 
-DB_NAME="looper_migration_chain_${GITHUB_RUN_ID:-local}_$_${RANDOM}"
+DB_NAME="looper_migration_chain_${GITHUB_RUN_ID:-local}_${RANDOM}_${RANDOM}"
 RESTORE_DB_NAME="${DB_NAME}_restore"
 BACKUP_FILE="$(mktemp /tmp/looper-migration-backup.XXXXXX.dump)"
 cleanup() {
