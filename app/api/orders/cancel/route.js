@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 
 export const dynamic = 'force-dynamic';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -12,7 +13,9 @@ export async function POST(request) {
     if (!supabaseAdmin) return NextResponse.json({ error: 'Order cancellation is temporarily unavailable.' }, { status: 503 });
     const { data: auth, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !auth.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 4096);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large.' : 'Invalid JSON request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     const orderId = typeof body.order_id === 'string' ? body.order_id.trim() : '';
     if (!UUID_PATTERN.test(orderId)) return NextResponse.json({ error: 'Enter a valid order reference.' }, { status: 400 });
 
