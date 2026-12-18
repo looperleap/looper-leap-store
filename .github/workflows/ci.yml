@@ -42,6 +42,9 @@ jobs:
       - name: Run India-only validation tests
         run: npm test
 
+      - name: Validate local Storage backup script syntax
+        run: bash -n scripts/test-local-storage-backup-restore.sh
+
       - name: Check migration inventory and dependency order
         run: bash scripts/check-migration-order.sh
 
