@@ -121,3 +121,8 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Important backup limitation: this is disposable PostgreSQL only. Actual Supabase Storage object backup and Production backup/restore rehearsal remain PENDING.
 - Latest branch HEAD after documentation updates: `28e1b5da07b91ca90a7cd15a66b323803faf2ee7`; CI #555 push (`50319000721`) and #556 PR (`50319005765`) are pending/in progress for docs-updated HEAD. PR #29 stays open/draft/unmerged.
 - No Production DB writes/migrations, Main merge, deployment, paid service or live payment/refund.
+
+
+## Evidence correction for commit 79d5874 — important
+- Exact-file recheck at `79d5874e159735e2393fd7cd6d359f7a201b9830` shows its full-chain script listed only the earlier 14 migrations. It did NOT contain the Stage 01 API protections migration and did NOT contain pg_dump/pg_restore. This corrects an earlier overstatement in this document. CI #452/#453 passed, but cannot be used as evidence for Stage 01 or backup/restore.
+- The later implementation commit `070185ccfd0fae5737e4a045517484daee760e5e` contains the Stage 01 migration, dedicated Stage 01 PostgreSQL test, 15-minute window reset assertion and disposable pg_dump/pg_restore round-trip. Both CI #552 (`50318830268`) and #553 (`50318840430`) passed all steps including build.
