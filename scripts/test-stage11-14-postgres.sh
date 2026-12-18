@@ -120,4 +120,27 @@ values('$RACE_RETURN_ORDER','9876543210','Duplicate refund reference','Refunded'
   echo "Duplicate refund reference unexpectedly succeeded" >&2; exit 1
 fi
 
+# Race two separate return settlements with the same external reference.
+# The unique reference constraint must allow only one settlement record.
+ORDER_REF_ONE="77777777-7777-4777-8777-777777777777"
+ORDER_REF_TWO="88888888-8888-4888-8888-888888888888"
+"${PSQL[@]}" -c "insert into orders(id,items,total_amount,status) values
+('$ORDER_REF_ONE','[]'::jsonb,100,'Delivered'),
+('$ORDER_REF_TWO','[]'::jsonb,100,'Delivered');
+insert into order_returns(order_id,customer_phone,reason,status) values
+('$ORDER_REF_ONE','9876543210','Refund settlement race one','Received'),
+('$ORDER_REF_TWO','9876543211','Refund settlement race two','Received');"
+set +e
+"${PSQL[@]}" -c "update order_returns set status='Refunded',refund_amount=100,refund_method='UPI',refund_reference='CI-REF-RACE',refund_processed_at=now() where order_id='$ORDER_REF_ONE' and status='Received';" >/tmp/refund-race-one.out 2>&1 &
+REFUND_ONE_PID=$!
+"${PSQL[@]}" -c "update order_returns set status='Refunded',refund_amount=100,refund_method='UPI',refund_reference='CI-REF-RACE',refund_processed_at=now() where order_id='$ORDER_REF_TWO' and status='Received';" >/tmp/refund-race-two.out 2>&1 &
+REFUND_TWO_PID=$!
+wait "$REFUND_ONE_PID"; REFUND_ONE_STATUS=$?
+wait "$REFUND_TWO_PID"; REFUND_TWO_STATUS=$?
+set -e
+if [[ $(( (REFUND_ONE_STATUS == 0) + (REFUND_TWO_STATUS == 0) )) -ne 1 ]]; then
+  echo "Concurrent duplicate refund reference must have exactly one successful settlement" >&2; exit 1
+fi
+test "$("${PSQL[@]}" -c "select count(*) from order_returns where status='Refunded' and refund_reference='CI-REF-RACE';")" = "1"
+
 echo "Stage 11, 12 and 14 PostgreSQL integration checks passed."
