@@ -17,6 +17,7 @@ EXPECTED=(
   "20261217_remove_duplicate_indexes.sql"
   "20261218220000_stage10_2_checkout_reservation_first.sql"
   "20261218230000_stage01_api_protections.sql"
+  "20261218240000_stage12_online_coupon_reservations.sql"
 )
 for file in "${EXPECTED[@]}"; do
   test -f "$DIR/$file" || { echo "Missing migration: $file" >&2; exit 1; }
@@ -34,6 +35,8 @@ grep -q "create or replace function public.quote_coupon" "$DIR/20261217190000_st
 grep -q "create table if not exists public.payment_intents" "$DIR/20261217194000_stage10_india_razorpay_payments.sql"
 grep -q "create table if not exists public.payment_checkout_keys" "$DIR/20261217201000_stage10_1_razorpay_hardening.sql"
 grep -q "alter table public.payment_checkout_keys" "$DIR/20261218220000_stage10_2_checkout_reservation_first.sql"
+grep -q "create table if not exists public.coupon_payment_reservations" "$DIR/20261218240000_stage12_online_coupon_reservations.sql"
+grep -q "payment_intent_coupon_reservation" "$DIR/20261218240000_stage12_online_coupon_reservations.sql"
 grep -q "create or replace function public.process_razorpay_webhook" "$DIR/20261217201000_stage10_1_razorpay_hardening.sql"
 echo "Migration manifest and critical dependency-order checks passed."
 echo "Note: this is an inventory/dependency-order check, not a full-chain apply test."
