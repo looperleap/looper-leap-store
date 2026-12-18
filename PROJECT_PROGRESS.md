@@ -15,9 +15,9 @@ Last updated: 2026-12-18
 ## Repository
 - Repository: `looperleap/looper-leap-store`
 - Development branch: `feature/india-only-storefront-phase1`
-- Latest Development HEAD at this checkpoint: `43fe8e55a82f467644094cddf084e841a46f4795`
+- Latest Development HEAD at this checkpoint: `c8a170c50f7cc97a4568d5f2d72f23c830f0501e`
 - PR: #29 (open, draft, mergeable; head tracks Development branch).
-- Latest CI for `1d726dffe2f69ff921de4ceabc33da3a3450d2e0`: 2/2 `production-build` checks passed. CI for current HEAD `43fe8e55a82f467644094cddf084e841a46f4795` is queued; do not mark passed yet.
+- Latest CI for `1d726dffe2f69ff921de4ceabc33da3a3450d2e0`: 2/2 `production-build` checks passed. CI for commit `29425000d62e0d7ccc6e589f0240468915628115` passed 2/2. CI for current HEAD `c8a170c50f7cc97a4568d5f2d72f23c830f0501e` is queued/in progress; final result pending.
 - Previous commit `4b43cec517f83179300dfb41d04e1c0e3dc234f1` includes compatibility fixes for customer/admin returns APIs when refund columns are absent. Refunded status is blocked until refund settlement columns exist.
 
 ## Supabase
@@ -27,7 +27,8 @@ Last updated: 2026-12-18
 - Read-only inspection only so far; no database writes/migrations performed.
 - Migration ledger observed: `20261217103707`, `20261218053749`, `20261218053753`.
 - `order_returns` base table lacks refund settlement fields expected by the complete returns/refunds workflow.
-- GST invoice migration not yet verified as applied.
+- GST invoice migration not yet verified as applied; source was reconstructed to a single clean function after CI exposed duplicated/truncated SQL fragments.
+- Stage 10.2 reservation-first migration is source-only and not applied; Production schema was not modified.
 - Schema/migration ledger reconciliation remains necessary before any migration.
 - Confirm backup and rollback capability before proposing Production schema changes.
 - RLS and payment-table access restrictions were inspected; continue full policies/grants/functions/storage/auth review.
@@ -48,7 +49,12 @@ Last updated: 2026-12-18
 - Reviewed Razorpay create-order, verify, webhook, reconciliation, payment hardening migration source.
 - Commit `1f2e5d6...` / `89e440e...`: failed-payment webhook amount normalization and regression coverage.
 - Commit `c2acdb6e0bb47c0cd52f264904165f2a3ebe0ad0`: repaired malformed HSN validation block in Stage 13 GST invoice SQL source.
-- Commit `43fe8e55a82f467644094cddf084e841a46f4795`: added a regression test guarding the GST migration's HSN/GST validation syntax.
+- Commit `29425000d62e0d7ccc6e589f0240468915628115`: reconstructed the GST migration to one complete function with valid HSN/GST checks; 2/2 CI checks passed.
+- Stage 10.2 source migration `20261218220000_stage10_2_checkout_reservation_first.sql`: DB row lock on `(user_id, checkout_key)`, stock reservation before Razorpay API call, Creating/Ready/Failed states, 2-minute abandoned-creation lease, failure stock restoration, same-order retry reuse, and Paid-key duplicate prevention.
+- Razorpay create-order route now calls `begin_payment_checkout_attempt` before gateway creation, finalizes the actual gateway order afterward, reuses ready attempts, returns an in-progress conflict for concurrent calls, releases stock on gateway failure, and retries DB finalization once.
+- Checkout details/coupon changes invalidate the retry key to avoid reusing a reservation for changed delivery or discount data.
+- Product image upload now validates product slug and verifies JPG/PNG/WebP binary signatures before writing to Storage.
+- Regression tests added for reservation-before-gateway order, checkout-key locking/concurrent requests, gateway failure recovery, successful finalization, paid-key duplicate prevention, and image content validation.
 - Reviewed COD order creation, admin order status transition, customer order tracking, and cancellation safeguards.
 - No real Razorpay transaction or refund executed.
 - No Production DB changes, merge, or Production deployment.
@@ -58,9 +64,9 @@ Last updated: 2026-12-18
 2. Complete route-by-route and UI review; fix issues only on Development branch.
 3. Re-run and verify the webhook regression test and full CI after latest commit.
 3. Investigate payment idempotency: Razorpay gateway order is currently created before DB idempotency reservation; avoid duplicate charge risk and orphan orders with a tested safe design.
-4. Verify webhook failed-payment normalization regression test and CI on current HEAD.
+4. Verify current HEAD CI (tests and production build) after the latest image-upload hardening commit.
 5. Verify returns migration compatibility and admin/customer UI handling when refund fields are unavailable.
-6. Review GST invoice generation and seller/tax assumptions; SQL source is corrected but not applied or executed. Review order invoice API, shipping/tracking workflow, inventory, coupons, auth, storage, image upload, and mobile/desktop UI.
+6. Review GST invoice seller/tax assumptions; SQL source is corrected but not applied or executed. Review order invoice API, shipping/tracking workflow, inventory, coupons, auth, storage, image upload, and mobile/desktop UI.
 7. Add/run meaningful unit/integration/regression tests; ensure build and CI pass on final HEAD.
 8. Obtain/verify a safe Preview deployment for final Development HEAD, then run smoke tests. Do not weaken production protections.
 9. Review Supabase migration ledger/schema drift and backup/rollback readiness. Do not apply Production migrations without separate explicit approval.
@@ -68,4 +74,4 @@ Last updated: 2026-12-18
 11. After verified production completion, report commit SHA, Supabase state, Vercel deployment, URL, test evidence, pending issues; stop for Stage 02 approval.
 
 ## Next action
-Continue route/UI review and payment idempotency design; poll CI for `43fe8e55a82f467644094cddf084e841a46f4795`. Do not execute the GST migration on Production.
+Poll CI for current HEAD `c8a170c50f7cc97a4568d5f2d72f23c830f0501e`; continue storage, auth, RLS, admin/mobile UI, and invoice workflow review. Do not execute migrations on Production.
