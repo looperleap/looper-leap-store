@@ -18,7 +18,7 @@ Last updated: 2026-12-18
 - For `c9660c7...`, GitHub Actions completed successfully. Previously verified CI: 60/60 Node tests; PostgreSQL 16 integration for Stage 10.1/10.2 retry concurrency, reservation recovery, captured/failed webhook event idempotency; Stage 11/12/14 cancellation/coupons/returns; Stage 13 GST calculations/invoice idempotency; Next.js production build compiled.
 - Stage 10.2 reservation-first source migration is `20261218220000_stage10_2_checkout_reservation_first.sql`; not applied to Production.
 - Product image API validates slug, file count/size, MIME and binary signatures; ambiguous DB failures preserve uploaded objects. Gallery detach preserves Storage objects for historical references.
-- GST invoice UI has responsive party blocks and a horizontally scrollable line-item table. Seller GST/legal particulars still require business-owner verification.
+- GST invoice UI has responsive party blocks and a horizontally scrollable line-item table. Seller legal name, registered address, State Code and PIN still require business-owner verification; GST-inclusive pricing has now been confirmed.
 
 ## Vercel — refreshed inspection
 - Project `looper-leap-store`, ID `prj_KIYEtdJ0mlw67R4CWsXRuGeIVjm1`, Hobby plan.
@@ -263,3 +263,11 @@ Continue static route, migration, automated-test and security review on the Deve
 - GSTIN syntax matches the application's 15-character GSTIN format. Its first two characters are `33`; this is recorded as an observation only, NOT treated as verified seller State Code or used to fill `GST_SELLER_STATE_CODE`.
 - Existing Stage 13 PostgreSQL integration tests use a clearly separate synthetic GSTIN fixture and create their own disposable `gst_invoice_test` database. They do not use the owner's GSTIN or Production database. CI will rerun after this change; no local or Production DB writes were performed.
 - Pending owner confirmation: GST portal legal name, registered address, State Code, registered PIN code, and whether storefront prices are GST-inclusive. Do not issue statutory invoices before these are confirmed.
+
+
+## GST-inclusive pricing confirmation — 2026-12-18
+- Owner confirmed that storefront prices include GST.
+- Development `gstSellerConfig.priceIncludesTax` is `true`; `.env.example` documents `GST_PRICE_INCLUDES_TAX=true`.
+- Admin invoice route falls back to the confirmed source config only when the environment variable is absent; an explicit environment value of `false` continues to disable invoice issuance.
+- Stage 13 SQL derives taxable value and GST from the GST-inclusive line amount. No Production schema/data changes were made.
+- Remaining seller details (GST portal legal name, registered address, State Code and PIN) are still blank; invoice issuance remains blocked. Exact latest-head CI is running (push run 50321073040) and is not yet verified.
