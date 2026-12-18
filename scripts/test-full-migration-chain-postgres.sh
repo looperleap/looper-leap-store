@@ -27,7 +27,15 @@ end
 $roles$;
 
 create schema auth;
-create table auth.users (id uuid primary key);
+create table auth.users (
+  id uuid primary key,
+  email text,
+  phone text,
+  created_at timestamptz not null default now(),
+  email_confirmed_at timestamptz,
+  last_sign_in_at timestamptz,
+  raw_user_meta_data jsonb not null default '{}'::jsonb
+);
 create or replace function auth.uid()
 returns uuid language sql stable
 as $$ select null::uuid $$;
@@ -57,6 +65,7 @@ MIGRATIONS=(
   "20261217201000_stage10_1_razorpay_hardening.sql"
   "20261217_remove_duplicate_indexes.sql"
   "20261218220000_stage10_2_checkout_reservation_first.sql"
+  "20261218230000_stage01_api_protections.sql"
 )
 
 apply_chain() {
