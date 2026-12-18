@@ -108,16 +108,10 @@ export async function PUT(request) {
       .eq('id', product.id).select('id,slug,image_url,image_urls').single();
     if (updateError) throw updateError;
 
-    const removedPaths = previous.filter((url) => !images.includes(url)).map((url) => {
-      const marker = '/storage/v1/object/public/product-images/';
-      const index = url.indexOf(marker);
-      return index >= 0 ? decodeURIComponent(url.slice(index + marker.length)) : null;
-    }).filter(Boolean);
-    if (removedPaths.length) {
-      const { error: removeError } = await supabaseAdmin.storage.from('product-images').remove(removedPaths);
-      if (removeError) throw removeError;
-    }
-    return NextResponse.json({ success: true, product: updated });
+    // Detach removed gallery URLs from the active product, but retain the
+    // Storage objects so historical order snapshots and archived references
+    // are not broken by an admin gallery edit.
+    return NextResponse.json({ success: true, product: updated, detachedImageCount: previous.filter((url) => !images.includes(url)).length });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Could not update product gallery.' }, { status: 500 });
   }
