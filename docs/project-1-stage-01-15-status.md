@@ -38,7 +38,7 @@ Last reviewed: 2026-12-18 (remote Development branch)
 | 12 | Backup & Recovery | PARTIAL | A disposable PostgreSQL pg_dump/pg_restore round-trip was added to the full-chain script after CI #502; latest-HEAD CI evidence is pending. This does not back up or restore Supabase Storage objects and is not a Production backup/restore rehearsal. |
 | 13 | GST Invoice | PARTIAL | GST calculation and invoice idempotency PostgreSQL tests passed in earlier CI. Seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis is confirmed; real statutory invoice UI flow is unverified. |
 | 14 | Returns & Refunds | PARTIAL | Return/cancellation/refund-settlement PostgreSQL tests passed in earlier CI. Current admin workflow records settlement evidence; it does not prove an external Razorpay refund was executed. Sandbox refund API integration and duplicate-refund E2E remain outstanding. |
-| 15 | Final Readiness Audit | NOT COMPLETE | Requires latest-HEAD CI, full security/API/RLS/Storage review, isolated authenticated browser tests, Razorpay sandbox, carrier integration, GST seller confirmation, Storage backup evidence and rollback rehearsal. No deployment readiness claim is made. |
+| 15 | Final Readiness Audit | NOT COMPLETE | Requires latest-HEAD CI, full security/API/RLS/Storage review, isolated authenticated browser tests, Razorpay sandbox, carrier integration, GST seller legal/address/state/PIN verification, Storage backup evidence and rollback rehearsal. No deployment readiness claim is made. |
 
 ## Development-only changes in this continuation
 
@@ -130,7 +130,15 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 
 ## Stage 13 seller configuration update — 2026-12-18
 - Added only the user-provided Business Name `LOOPER TEX` and GSTIN `33AUBPA4544Q1ZM` to Development source config (`lib/gst-seller-config.mjs`) and `.env.example`. The Admin GST invoice API uses the supplied GSTIN as its default; it does not map the business display name into the legal-name field.
-- Legal Name, registered address, seller State Code and PIN code remain blank/unset. GST-inclusive pricing confirmation remains false. The invoice API stays fail-closed until all required fields are verified and configured.
+- Legal Name, registered address, seller State Code and PIN code remain blank/unset. Owner has confirmed GST-inclusive pricing; Development config is now enabled. The invoice API stays fail-closed until legal name, registered address, State Code and PIN are verified and configured.
 - GSTIN's leading `33` is noted but not accepted as independent State Code verification. No unconfirmed value was inferred.
 - Added `lib/gst-seller-config.test.mjs` to ensure unconfirmed values remain blank. Stage 13 SQL tests continue to use a synthetic test-only GSTIN and create disposable `gst_invoice_test`; no owner GSTIN or Production database is used by tests.
-- PENDING: verify GST portal legal name, registered address, State Code and registered PIN, and obtain explicit GST-inclusive price confirmation. No statutory invoice should be issued before this.
+- PENDING: verify GST portal legal name, registered address, State Code and registered PIN, GST-inclusive pricing is confirmed; verify the remaining seller particulars. No statutory invoice should be issued before this.
+
+
+## GST-inclusive pricing confirmation — 2026-12-18
+- Owner explicitly confirmed that catalogue/storefront prices include GST.
+- Development source config sets `priceIncludesTax: true`; `.env.example` sets `GST_PRICE_INCLUDES_TAX=true`.
+- Admin invoice route uses the confirmed config default only when the environment variable is absent; an explicit `false` override still blocks invoice issuance.
+- Stage 13 SQL already backs GST out of GST-inclusive line totals to calculate taxable value and CGST/SGST or IGST.
+- Seller legal name, registered address, State Code and PIN remain unconfirmed. Stage 13 remains PARTIAL and invoice issuance remains fail-closed. Latest-head push CI run 50321073040 is in progress; no pass claim yet.
