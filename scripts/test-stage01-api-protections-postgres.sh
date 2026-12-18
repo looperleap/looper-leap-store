@@ -38,7 +38,7 @@ psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -f supabase/migrations/20261218230000_s
 psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" <<'SQL'
 insert into auth.users(id,email,phone,created_at,email_confirmed_at,raw_user_meta_data) values
 ('00000000-0000-4000-8000-000000000001','anand@example.in','9876543210','2026-01-01T00:00:00Z','2026-01-02T00:00:00Z','{"full_name":"Anand Kumar"}'),
-('00000000-0000-4000-8000-000000000002','bala@example.in','9876543211','2026-02-01T00:00:00Z',null,'{"full_name":"Bala"}'),
+('00000000-0000-4000-8000-000000000002','bala@example.in',null,'2026-02-01T00:00:00Z',null,'{"full_name":"Bala","phone":"9876543211"}'),
 ('00000000-0000-4000-8000-000000000003','chitra@example.in','9876543212','2026-03-01T00:00:00Z',null,'{"full_name":"Chitra"}');
 
 do $assert$
@@ -64,6 +64,15 @@ begin
   v_result := public.admin_list_customers(1,25,'9876543211','created_at','desc');
   if (v_result->>'total')::integer <> 1 or v_result->'customers'->0->>'email' <> 'bala@example.in' then
     raise exception 'Customer phone search assertion failed: %', v_result;
+  end if;
+
+  v_result := public.admin_list_customers(1,25,'','email','asc');
+  if v_result->'customers'->0->>'email' <> 'anand@example.in' then
+    raise exception 'Email ascending sort assertion failed: %', v_result;
+  end if;
+  v_result := public.admin_list_customers(1,25,'','name','desc');
+  if v_result->'customers'->0->>'name' <> 'Chitra' then
+    raise exception 'Name descending sort assertion failed: %', v_result;
   end if;
   v_result := public.admin_list_customers(1,25,'','created_at','desc','verified');
   if (v_result->>'total')::integer <> 1 or v_result->'customers'->0->>'email' <> 'anand@example.in' then
