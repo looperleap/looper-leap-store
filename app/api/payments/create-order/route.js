@@ -47,9 +47,8 @@ export async function POST(request) {
     const subtotal = items.reduce((sum,item)=>sum+item.sale_price*item.quantity,0);
     if (!Number.isFinite(subtotal) || subtotal <= 0) return NextResponse.json({ error: 'Order total is invalid.' }, { status: 400 });
     const couponCode = text(body.coupon_code).toUpperCase() || null;
-    // Online coupon quota is not reserved atomically with inventory yet. Reject it
-    // before creating a gateway order so concurrent captures cannot oversubscribe a coupon.
-    if (couponCode) return NextResponse.json({ error: 'Coupon codes are temporarily unavailable for online payment. Remove the coupon or choose Cash on Delivery.' }, { status: 409 });
+    // quote_coupon is only a price preview. The payment-intent INSERT trigger
+    // reserves the coupon quota atomically with the stock reservation below.
     let discount = 0;
     if (couponCode) {
       const { data: quote, error: quoteError } = await supabaseAdmin.rpc('quote_coupon', {
