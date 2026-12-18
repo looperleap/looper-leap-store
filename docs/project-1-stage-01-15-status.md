@@ -83,3 +83,10 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Added unit-testable admin allowlist authorization policy and tests for bearer-token validation, empty allowlist, confirmed email, case-insensitive matching, invalid tokens and provider errors. Commits: `1855b13f862ada6dea6f59d4a3b5620b2b682edb`, `3de9c531647b8a94861d82c4da608464224d56f0`, `6cf63d587ceba5a5856fd2c9abf102cbefc2adaf`, `45b17d19882dec98d85dc8249595c4481b71f4b3`.
 - Current-head CI #524 push (`50317481434`) and #525 pull_request (`50317485168`) are queued at this update. Stage 01 SQL tests, backup/restore and build remain PENDING for current HEAD until those runs finish and job steps are inspected.
 - No Production DB writes/credentials, Main merge, deployment, paid service, live payment/refund, or customer/order/product data change.
+
+
+## Stage 01 expanded tests — current evidence
+- CI push #524 (`50317481434`) and PR #525 (`50317485168`) on commit `45b17d19882dec98d85dc8249595c4481b71f4b3`: full migration chain (including Stage 01 migration), disposable PostgreSQL backup/restore, dedicated Stage 01 SQL tests and Node tests all passed. At last check, Next.js build was still running; overall run conclusion not yet final.
+- Follow-on Development commits `0e8b6614bef550f0e95a45f7ccfdbb28a58b6eb5` and `32b5a55b474dbd6a9fd17c053689c6b422442ef8` add customer search against `raw_user_meta_data.phone` and expand SQL tests to cover metadata-phone search, email ascending sort and name descending sort, alongside pagination/search/filter/rate-limit assertions.
+- Current branch HEAD: `32b5a55b474dbd6a9fd17c053689c6b422442ef8`; CI #531 push (`50317639155`) and #532 pull_request (`50317649006`) are running. Expanded assertions are PENDING until these exact-head runs complete.
+- The Stage 01 SQL migration remains source-only; no Production migration has been applied. No Production DB writes, Main merge, deployment, paid service, or live payment/refund.
