@@ -239,7 +239,7 @@ SQL
 STOCK_PRODUCT="99999999-9999-4999-8999-999999999999"
 STOCK_USER="00000000-0000-4000-8000-000000000099"
 psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into public.products(id,name,slug,category,mrp,sale_price,stock_qty,sizes,stock_by_size)
-values('$STOCK_PRODUCT','Race Test Set','race-test-set','Baby',100,100,1,array['M'],'{""M"":1}'::jsonb);"
+values('$STOCK_PRODUCT','Race Test Set','race-test-set','Baby',100,100,1,array['M'],jsonb_build_object('M',1));"
 ORDER_PAYLOAD="jsonb_build_object('user_id','$STOCK_USER','customer_name','CI Race Buyer','email','race@example.com','phone','9876543210','address','Test Street','city','Tiruppur','state','Tamil Nadu','pincode','641601','items',jsonb_build_array(jsonb_build_object('id','$STOCK_PRODUCT','size','M','quantity',1)),'total_amount',100)"
 set +e
 psql -X -q -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.place_order_with_stock($ORDER_PAYLOAD);" >/tmp/cod-stock-race-one.out 2>&1 &
