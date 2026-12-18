@@ -80,3 +80,11 @@ Continue static route, migration, automated-test and security review on the Deve
 - No source-code bug fix is committed in this review checkpoint: the inspected security grants and main payment/cancellation paths had no safe, narrowly scoped patch justified without full-schema/local integration evidence. Do not represent the above test gaps as passed.
 - No local Supabase services started; no migrations executed; no Production DB writes; no secrets accessed; no Vercel deployment triggered intentionally; no Main merge; no paid service used. The local checkout remains a separate old `main` snapshot without Git executable; it is not changed.
 - Stage 01 remains NOT COMPLETE. Outstanding: exact ordered migration-chain execution on isolated local PostgreSQL, Auth/REST/Storage service verification, full schema RLS/Storage policy review, coupon concurrency safety, authenticated customer/admin browser flows, Razorpay Test Mode credentials + webhook sandbox verification, GST seller details, carrier integration, backup/rollback evidence, and full build/runtime verification for the exact current HEAD.
+
+
+## Coupon concurrency safety change — 2026-12-18
+- Remote branch review confirmed the COD coupon RPC serializes on the coupon row using `SELECT ... FOR UPDATE` before checking quota and recording redemption.
+- Online payment flow had a separate gap: coupon eligibility was quoted before payment checkout reservation, while redemption/quota was committed only after gateway capture. Concurrent online attempts could both be started against the final coupon allowance; a later captured payment could fail finalization after money was captured.
+- Applied a narrow fail-closed guard in `app/api/payments/create-order/route.js`: online checkout with a coupon now returns HTTP 409 before any Razorpay order is created. Customer can remove coupon or choose COD. No payment gateway call or stock reservation occurs for coupon-bearing online requests.
+- This is a protective interim behavior, not a completed online coupon reservation implementation. Automated coverage and CI are still pending.
+- Commit: `555c473923c31d5515c3800b57c4406bb8db87cb`.
