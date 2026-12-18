@@ -27,6 +27,14 @@ begin
     raise exception 'Order cannot be cancelled after dispatch';
   end if;
 
+  -- Online orders must not be cancelled by restoring stock alone: the captured
+  -- payment requires a separately verified refund settlement, which this phase
+  -- does not execute. Keep these orders in manual support review.
+  if upper(coalesce(v_order.payment_method, '')) = 'ONLINE'
+     or upper(coalesce(v_order.payment_status, '')) = 'PAID' then
+    raise exception 'Online payment cancellation requires verified refund settlement; contact support';
+  end if;
+
   for v_item in select value from jsonb_array_elements(coalesce(v_order.items, '[]'::jsonb))
   loop
     v_size := coalesce(v_item->>'size', '');
