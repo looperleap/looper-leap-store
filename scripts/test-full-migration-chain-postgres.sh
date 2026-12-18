@@ -174,7 +174,7 @@ end
 $assert$;
 SQL
 
-echo "PASS: all 14 migrations applied in order twice to disposable database $DB_NAME"
+echo "PASS: all ${#MIGRATIONS[@]} migrations applied in order twice to disposable database $DB_NAME"
 echo "PASS: schema object counts stable after duplicate execution: $FIRST_SNAPSHOT"
 echo "PASS: disposable pg_dump / pg_restore round-trip preserved schema and fixture rows"
 echo "PASS: required tables, columns, RPCs, RLS and product-images bucket verified"
