@@ -65,6 +65,18 @@ v=json.loads(sys.argv[1])
 assert v['action']=='reuse' and v['gateway_order_id']=='order_ci_success_01',v
 PY
 
+CAPTURED=$("${PSQL[@]}" -c "select public.complete_payment_intent_safe('order_ci_success_01','pay_ci_success_01',$AMOUNT);")
+python3 - "$CAPTURED" <<'PY'
+import json,sys
+v=json.loads(sys.argv[1])
+assert v['status']=='Paid' and v['gateway_payment_id']=='pay_ci_success_01',v
+PY
+PAID_RETRY=$("${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_ONE');")
+python3 - "$PAID_RETRY" <<'PY'
+import json,sys
+assert json.loads(sys.argv[1])['action']=='paid'
+PY
+
 # A changed delivery payload cannot reuse the same idempotency key.
 CHANGED=$(printf '%s' "$ORDER" | sed 's/Test Street/Other Street/')
 if "${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$CHANGED'::jsonb,$AMOUNT,'$KEY_ONE');" >/tmp/checkout-changed.out 2>&1; then
