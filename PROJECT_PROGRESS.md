@@ -105,3 +105,10 @@ Continue static route, migration, automated-test and security review on the Deve
 - Corrected the migration manifest's expected C-locale lexical order: `20261217_remove_duplicate_indexes.sql` sorts before the 20261218 Stage 10.2 migration.
 - Latest remote Development branch HEAD at documentation update: `07575209de99925c24b7e929d9261cffe33c5539`.
 - CI execution for the new commit is pending. The migration manifest check is intentionally not represented as proof of full SQL migration-chain application.
+
+
+## CI failure triage and harness fix — 2026-12-18
+- First new CI run showed the migration-order checker was incorrectly written with literal shell escaping. Corrected its array expansion and corrected the manifest order to match the repository's C-locale filename sort.
+- The next CI run reached the new coupon concurrency job and exposed a literal `PGPORT` shell parameter string in the test harness. Replaced that with explicit local PostgreSQL connection defaults (127.0.0.1:5432, postgres user, disposable test DB). No credentials from Production are used.
+- These were test-harness defects, not successful test results. The corrected test commit is `34999061f669c23e76929c7afb38f8266a3c5763`; its CI result is pending.
+- Earlier CI evidence: existing India-only Node tests passed; migration-order checker initially failed due its own shell bug; coupon concurrency job initially failed before DB creation due its connection environment literal. No actual concurrency assertion has yet been recorded as passing.
