@@ -5,7 +5,8 @@ alter table public.payment_checkout_keys
   add column if not exists gateway_order_status text not null default 'Failed'
     check (gateway_order_status in ('Creating','Ready','Failed')),
   add column if not exists creation_started_at timestamptz,
-  add column if not exists reservation_token text;
+  add column if not exists reservation_token text,
+  add column if not exists request_fingerprint text;
 
 update public.payment_checkout_keys
 set gateway_order_status = case when gateway_order_id is null then 'Failed' else 'Ready' end
@@ -68,6 +69,7 @@ declare
   v_intent public.payment_intents%rowtype;
   v_token text;
   v_result jsonb;
+  v_fingerprint text := md5(p_order::text || ':' || p_amount_paise::text);
 begin
   if v_user_id is null or p_checkout_key !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
      or p_amount_paise < 100 then raise exception 'Invalid checkout reservation request'; end if;
@@ -75,6 +77,9 @@ begin
     values(v_user_id,p_checkout_key,'Failed') on conflict(user_id,checkout_key) do nothing;
   select * into v_key from public.payment_checkout_keys
     where user_id=v_user_id and checkout_key=p_checkout_key for update;
+  if v_key.request_fingerprint is not null and v_key.request_fingerprint is distinct from v_fingerprint then
+    raise exception 'Checkout details changed; refresh checkout to start a new payment attempt';
+  end if;
 
   if v_key.gateway_order_status='Ready' and v_key.gateway_order_id is not null then
     select * into v_intent from public.payment_intents where gateway_order_id=v_key.gateway_order_id;
@@ -105,7 +110,7 @@ begin
   select * into v_intent from public.payment_intents where gateway_order_id=v_token;
   if not found then raise exception 'Stock reservation could not be created'; end if;
   update public.payment_checkout_keys set gateway_order_id=v_token,gateway_order_status='Creating',
-    creation_started_at=now(),reservation_token=v_token
+    creation_started_at=now(),reservation_token=v_token,request_fingerprint=v_fingerprint
     where user_id=v_user_id and checkout_key=p_checkout_key;
   return jsonb_build_object('action','create','reservation_token',v_token,
     'amount_paise',round(v_intent.total_amount*100)::bigint);
