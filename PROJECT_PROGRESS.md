@@ -88,3 +88,13 @@ Continue static route, migration, automated-test and security review on the Deve
 - Applied a narrow fail-closed guard in `app/api/payments/create-order/route.js`: online checkout with a coupon now returns HTTP 409 before any Razorpay order is created. Customer can remove coupon or choose COD. No payment gateway call or stock reservation occurs for coupon-bearing online requests.
 - This is a protective interim behavior, not a completed online coupon reservation implementation. Automated coverage and CI are still pending.
 - Commit: `555c473923c31d5515c3800b57c4406bb8db87cb`.
+
+
+## Migration-order and coupon-concurrency test additions — 2026-12-18
+- Added `scripts/check-migration-order.sh`: verifies the exact 13-file remote migration inventory, deterministic filename order, and key dependency markers for coupon RPCs, payment intent tables, checkout-key table and webhook RPC. It explicitly labels itself as a manifest/dependency-order check, not a full migration-chain apply test.
+- Added `scripts/test-stage12-coupon-concurrency-postgres.sh`: creates a dedicated disposable PostgreSQL database, applies only the isolated Stage 11–14 fixture and Stage 12 migration, races two different customers for a one-use coupon, verifies only one order/redemption/usage increment succeeds, verifies stock decreases exactly once, and checks duplicate retry does not decrement stock.
+- Updated CI workflow to run both checks on the existing PostgreSQL 16 service. This CI workflow is GitHub Actions only; it does not invoke Vercel deployment.
+- The COD coupon RPC's coupon-row lock is the serialization point tested. Online coupon checkout remains fail-closed (HTTP 409) by the earlier guard until coupon quota reservation can be made atomic with payment reservation/capture.
+- These changes have been pushed to the requested Development branch only. Automated execution results are pending; do not report tests passed until the exact new HEAD workflow completes.
+- Important limitation: the remote branch does not include the local base migration `20261213_001_base_store_tables.sql`. The new checker validates inventory/order/dependency markers, but a full sequential application of all 13 migrations against a faithful base schema is still not proven. Do not apply this chain to Production.
+- Authenticated browser tests and non-Production backup/rollback verification remain outstanding. No production data or schema touched; no Main merge, production deployment, or paid service used.
