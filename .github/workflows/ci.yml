@@ -42,6 +42,9 @@ jobs:
       - name: Run India-only validation tests
         run: npm test
 
+      - name: Check migration inventory and dependency order
+        run: bash scripts/check-migration-order.sh
+
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
@@ -65,6 +68,9 @@ jobs:
 
       - name: Run order cancellation, coupon and returns PostgreSQL integration tests
         run: bash scripts/test-stage11-14-postgres.sh
+
+      - name: Run concurrent coupon redemption and stock consistency tests
+        run: bash scripts/test-stage12-coupon-concurrency-postgres.sh
         env:
           PGHOST: 127.0.0.1
           PGPORT: 5432
