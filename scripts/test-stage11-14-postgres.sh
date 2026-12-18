@@ -97,4 +97,27 @@ if "${PSQL[@]}" -c "insert into order_returns(order_id,customer_phone,reason,sta
   echo "Refunded status without required settlement data unexpectedly succeeded" >&2; exit 1
 fi
 
+# Race two return requests for one Delivered order. The unique order index
+# must prevent duplicate return records even when both API requests pre-check.
+RACE_RETURN_ORDER="55555555-5555-4555-8555-555555555555"
+"${PSQL[@]}" -c "insert into orders(id,items,total_amount,status) values('$RACE_RETURN_ORDER','[]'::jsonb,100,'Delivered');"
+set +e
+"${PSQL[@]}" -c "insert into order_returns(order_id,customer_phone,reason,status) values('$RACE_RETURN_ORDER','9876543210','Concurrent return request one','Requested');" >/tmp/return-race-one.out 2>&1 &
+RETURN_ONE_PID=$!
+"${PSQL[@]}" -c "insert into order_returns(order_id,customer_phone,reason,status) values('$RACE_RETURN_ORDER','9876543210','Concurrent return request two','Requested');" >/tmp/return-race-two.out 2>&1 &
+RETURN_TWO_PID=$!
+wait "$RETURN_ONE_PID"; RETURN_ONE_STATUS=$?
+wait "$RETURN_TWO_PID"; RETURN_TWO_STATUS=$?
+set -e
+if [[ $(( (RETURN_ONE_STATUS == 0) + (RETURN_TWO_STATUS == 0) )) -ne 1 ]]; then
+  echo "Concurrent return requests must produce exactly one record" >&2; exit 1
+fi
+test "$("${PSQL[@]}" -c "select count(*) from order_returns where order_id='$RACE_RETURN_ORDER';")" = "1"
+
+# A refund reference must be globally unique to prevent duplicate settlement records.
+if "${PSQL[@]}" -c "insert into order_returns(order_id,customer_phone,reason,status,refund_amount,refund_method,refund_reference,refund_processed_at)
+values('$RACE_RETURN_ORDER','9876543210','Duplicate refund reference','Refunded',100,'UPI','CI-REF-1001',now());" >/tmp/refund-reference-duplicate.out 2>&1; then
+  echo "Duplicate refund reference unexpectedly succeeded" >&2; exit 1
+fi
+
 echo "Stage 11, 12 and 14 PostgreSQL integration checks passed."
