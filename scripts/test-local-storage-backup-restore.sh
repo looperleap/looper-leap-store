@@ -62,7 +62,7 @@ jq -e '.public == true and .file_size_limit == 8388608 and .allowed_mime_types =
 psql "$LOCAL_DB" -X -v ON_ERROR_STOP=1 -c \
   "\\copy (select schemaname,tablename,policyname,permissive,roles,cmd,qual,with_check from pg_policies where schemaname='storage' and tablename='objects' order by policyname) to '$BACKUP/storage-object-policies.csv' csv header"
 psql "$LOCAL_DB" -X -v ON_ERROR_STOP=1 -c \
-  "\\copy (select id,bucket_id,name,owner,created_at,updated_at,metadata from storage.objects where bucket_id='$BUCKET' order by name) to '$BACKUP/storage-object-metadata.csv' csv header"
+  "\\copy (select id,bucket_id,name,created_at,updated_at,metadata from storage.objects where bucket_id='$BUCKET' order by name) to '$BACKUP/storage-object-metadata.csv' csv header"
 RLS_ENABLED="$(psql "$LOCAL_DB" -X -At -v ON_ERROR_STOP=1 -c "select relrowsecurity from pg_class where oid='storage.objects'::regclass")"
 test "$RLS_ENABLED" = "t" || { echo "storage.objects RLS is not enabled." >&2; exit 5; }
 
