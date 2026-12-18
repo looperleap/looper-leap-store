@@ -224,3 +224,17 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Local Storage script metadata export uses stable common columns and the backup directory is gitignored. Local Docker Storage runtime and SHA-256 object restore still PENDING because Docker/Supabase CLI/psql are unavailable in the current execution runtime.
 - Current branch HEAD before this docs update: `40acdbcc77bea60ac7649d9e55e9fcb8206d461f`; PR #29 remains open/draft/unmerged.
 - Production remained untouched; no Vercel write testing, Main merge, deployment, paid upgrade or live transaction.
+
+
+## Owner instruction — launch-gated backup deferral — 2026-12-18
+
+- **Local Storage Backup/Restore and SHA-256 verification: POST-LAUNCH PENDING.** The owner explicitly deferred these until after the website is live.
+- Do not run Laptop commands for backup, Docker/Supabase Local startup, Storage object copy, restore-bucket creation, hash generation, or backup rehearsal before launch. No Laptop action is authorized for this work now.
+- Storage RLS and bucket-policy source review remains a separate pre-launch task. The public-read `product-images` bucket configuration (8 MiB, JPEG/PNG/WebP) and server-side upload design have source-level coverage; actual Storage API policy behavior has not been runtime-verified. Do not represent runtime RLS tests as passed.
+- Continue Development-only, ₹0 work on all other pending areas: API/security review; Razorpay sandbox integration; India carrier/shipping and tracking; GST invoice implementation; returns/refund integration; mobile/desktop UI verification; and Stage 01–15 release readiness.
+- Razorpay sandbox E2E remains blocked until Test Mode key pair and webhook secret are privately configured and the backend is proven isolated from Production. Refund provider E2E additionally needs a captured Test Mode payment and refund API/webhook permissions. Never use live credentials or real customer payments.
+- Shipping/tracking provider E2E remains blocked until an India carrier is selected and sandbox/API credentials and webhook details are supplied. Source-level India PIN validation/tracking behavior is not proof of carrier integration.
+- GST seller identity is transcribed from the uploaded amended GST REG-06 certificate; live GST Portal taxpayer status and per-product HSN/GST rates remain pending. Statutory invoice acceptance still requires isolated invoice-flow verification.
+- Authenticated mobile/desktop browser E2E must not target the currently shared Production Supabase project. First positively verify an isolated non-Production Supabase URL and service-role key; otherwise perform static/source and non-writing UI checks only.
+- Release gate: stages are marked COMPLETE only when implementation, exact-head CI, required isolated integration/browser evidence and external-provider verification pass. Backup/restore is excluded from pre-launch readiness by owner instruction and remains POST-LAUNCH PENDING.
+- Preserve India-only Phase 1, INR and ₹0. No Production DB writes/migrations, real payment/refund, customer/order/product/inventory changes, Main merge or Production deployment. Main merge and Production deployment each require separate explicit owner approval at the end.
