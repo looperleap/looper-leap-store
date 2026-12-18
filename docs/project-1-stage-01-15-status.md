@@ -104,3 +104,11 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Docs checkpoint `d7f26302fd5e26bdc34422753bf8192691993787` passed push #534 (`50317734955`) and PR #535 (`50317746942`), both `success`, including Stage 01 migration/tests, disposable pg_dump/pg_restore, other integration suites and Next.js build.
 - Added a further disposable full-chain assertion in commit `15a7e97e2c56d434be9f7202b287585e03c9bd13`: all four payment tables must have RLS enabled, anon/authenticated must have no direct SELECT/INSERT/UPDATE/DELETE privileges, and service_role must retain expected access. This is a CI-only test; it does not change Production.
 - Latest HEAD `15a7e97e...` has this new grant assertion PENDING CI. Earlier implementation commit `32b5a55...` passed both #531/#532, including the Stage 01 expanded SQL tests and admin authorization unit tests.
+
+
+## Additional Stage 01 safeguards — 2026-12-18
+- `ce9d9554967bf83892fcdcf852de4de54067825d`: push #548 (`50318323683`) and PR #549 (`50318333644`) passed. New static Node test checks all 10 Admin API route files: each active handler enforces `isAdminRequest` before database access; retired legacy route returns 410.
+- `9985404391c4a0079ab9291aef26de6abf94b6e1`: push #550 (`50318557013`) and PR #551 (`50318567322`) passed. Disposable full-chain test also verifies product-images bucket public-read configuration, 8 MiB size cap and JPEG/PNG/WebP MIME allowlist. Migration chain, Stage 01 SQL tests, payment table grants, PostgreSQL backup/restore, integration suites and Next build passed.
+- `070185ccfd0fae5737e4a045517484daee760e5e`: added explicit 15-minute rate-limit window expiry/reset test. Current HEAD at this update; CI #552 push (`50318830268`) and #553 PR (`50318840430`) are in progress. This new reset assertion remains PENDING until CI completes.
+- A temporary earlier test commit failed from an over-escaped regex; corrected in `ce9d955...`, with both #548/#549 passing.
+- No Production database writes/migrations, Main merge, deployment, paid service or live transaction. The latest branch deployment remains an older Preview commit, not this branch HEAD.
