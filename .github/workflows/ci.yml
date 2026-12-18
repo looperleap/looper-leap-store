@@ -57,6 +57,15 @@ jobs:
           PGDATABASE: postgres
           POSTGRES_PASSWORD: postgres
 
+      - name: Run Stage 01 tracking rate-limit and customer pagination PostgreSQL tests
+        run: bash scripts/test-stage01-api-protections-postgres.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGDATABASE: postgres
+          POSTGRES_PASSWORD: postgres
+
       - name: Run Razorpay reservation-first concurrency integration tests
         run: bash scripts/test-stage10-2-postgres.sh
         env:
