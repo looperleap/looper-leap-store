@@ -15,8 +15,9 @@ Last updated: 2026-12-18
 - Latest code commit before this progress checkpoint: `ddcc7d32dad7b57c509b02fe1f729b5b94290085`
 - PR #29: open, draft, mergeable; no merge performed.
 - Last fully green implementation checkpoint: `930d6bb8620dac819f0565f0f9f8ca0ea8c24973` — 60/60 Node tests passed, Stage 10.2 PostgreSQL integration passed, production build compiled, 2/2 CI checks passed.
-- Stage 13 GST PostgreSQL integration also passed on an intermediate workflow run.
-- Latest change fixes the Stage 11–14 integration script's shell environment expansion; CI for `ddcc7d3...` is pending.
+- Stage 13 GST PostgreSQL integration passed: intra-state CGST/SGST, inter-state IGST, invoice idempotency and missing HSN/GST rejection.
+- Stage 11/12/14 PostgreSQL integration passed: COD cancellation restores stock once, paid online cancellation is blocked, coupon calculation/redemption/per-customer limit are enforced, return uniqueness is enforced, and Refunded status requires settlement evidence.
+- CI for `ddcc7d32dad7b57c509b02fe1f729b5b94290085` passed 2/2 `production-build` checks. `npm test`: 60/60 passed; PostgreSQL 16 integration passed for Stage 10.2 concurrency/recovery, Stage 13 GST tax/invoice, and Stage 11/12/14 cancellation/coupons/returns; `npm run build` compiled successfully.
 
 ## Razorpay retry idempotency — Development implementation
 - Added source migration `20261218220000_stage10_2_checkout_reservation_first.sql`.
@@ -60,9 +61,9 @@ Last updated: 2026-12-18
 - Production deployment has not been performed.
 
 ## Remaining Stage 01 work / blockers
-1. Verify latest CI for `ddcc7d3...`, including Stage 11/12/14 PostgreSQL integration tests.
+1. Recheck CI on the latest progress-document commit; implementation HEAD `ddcc7d3...` has 2/2 green CI checks.
 2. Finish route-by-route Admin, inventory, returns and desktop/mobile UI review.
-3. Obtain a safe Preview for the latest Development HEAD and run browser/device smoke tests; currently blocked by Vercel daily deployment limit.
+3. Obtain a safe Preview for the latest Development HEAD and run browser/device smoke tests; currently blocked by Vercel daily deployment limit (>100 deployments/24h).
 4. Configure Razorpay Test Mode webhook secret privately and run genuine sandbox success/failure/retry/webhook/reconciliation E2E on Preview.
 5. Apply reviewed Stage 10.2, Stage 11, Stage 12, Stage 13 and Stage 14 migrations only in an approved non-production Supabase database first. Production ledger/schema drift and backup/rollback must be reconciled before any Production migration.
 6. Verify GST seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis before enabling invoice issuance.
