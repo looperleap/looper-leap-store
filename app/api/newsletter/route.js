@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,9 @@ export async function POST(request) {
   try {
     const user = await getVerifiedUser(request);
     if (!user) return NextResponse.json({ error: 'Sign in with a verified email address to subscribe.' }, { status: 401 });
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 2048);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large.' : 'Invalid JSON request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     if (body.consent !== true) return NextResponse.json({ error: 'Please provide explicit marketing consent before subscribing.' }, { status: 400 });
     const email = user.email.trim().toLowerCase();
     const now = new Date().toISOString();
