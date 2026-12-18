@@ -13,10 +13,11 @@ export PGPASSWORD="${POSTGRES_PASSWORD:-${PGPASSWORD:-postgres}}"
 DB_NAME="looper_migration_chain_${GITHUB_RUN_ID:-local}_${RANDOM}_${RANDOM}"
 RESTORE_DB_NAME="${DB_NAME}_restore"
 BACKUP_FILE="$(mktemp /tmp/looper-migration-backup.XXXXXX.dump)"
+RESTORE_SQL="$(mktemp /tmp/looper-migration-restore.XXXXXX.sql)"
 cleanup() {
   dropdb --if-exists --force "$RESTORE_DB_NAME" >/dev/null 2>&1 || true
   dropdb --if-exists --force "$DB_NAME" >/dev/null 2>&1 || true
-  rm -f "$BACKUP_FILE"
+  rm -f "$BACKUP_FILE" "$RESTORE_SQL"
 }
 trap cleanup EXIT
 
@@ -113,7 +114,10 @@ fi
 # Verify a disposable PostgreSQL backup can restore the migrated schema and fixture data.
 pg_dump --format=custom --no-owner --no-acl --file "$BACKUP_FILE" "$DB_NAME"
 createdb "$RESTORE_DB_NAME"
-pg_restore --exit-on-error --no-owner --no-acl --dbname "$RESTORE_DB_NAME" "$BACKUP_FILE"
+pg_restore --no-owner --no-acl --file "$RESTORE_SQL" "$BACKUP_FILE"
+# Drop the PG17+ session setting so this archive restores on the PostgreSQL 16 CI service.
+sed -i '/^SET transaction_timeout = 0;$/d' "$RESTORE_SQL"
+psql -X -v ON_ERROR_STOP=1 -d "$RESTORE_DB_NAME" -f "$RESTORE_SQL"
 RESTORED_SNAPSHOT="$(snapshot "$RESTORE_DB_NAME")"
 if [[ "$FIRST_SNAPSHOT" != "$RESTORED_SNAPSHOT" ]]; then
   echo "Backup/restore verification changed schema or fixture row counts." >&2
