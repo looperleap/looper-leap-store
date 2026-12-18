@@ -71,6 +71,7 @@ MIGRATIONS=(
   "20261217_remove_duplicate_indexes.sql"
   "20261218220000_stage10_2_checkout_reservation_first.sql"
   "20261218230000_stage01_api_protections.sql"
+  "20261218240000_stage12_online_coupon_reservations.sql"
 )
 
 apply_chain() {
