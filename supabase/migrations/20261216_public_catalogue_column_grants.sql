@@ -24,7 +24,6 @@ begin
       'is_featured',
       'is_active',
       'created_at',
-      'country_pricing',
       'fabric_details',
       'care_instructions'
     ]);
