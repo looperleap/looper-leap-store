@@ -401,3 +401,12 @@ Continue static route, migration, automated-test and security review on the Deve
 - Commit `39feddcf8bff8c3a6904746eae5b16db80a76af1` corrects the Content-Length digit validator. Exact-head Push run `50336250444` and PR run `50336259401` are IN PROGRESS.
 - Existing per-file checks remain: up to 8 files, each 8 MiB maximum, JPEG/PNG/WebP MIME and file-signature validation; route is Admin allowlist protected.
 - Remaining source-level review: concurrent gallery updates can race when multiple Admin edits read the same current gallery; implement/verify atomic append or compare-and-swap before declaring image upload fully audited. Review chunked upload behavior against the hosting platform's documented limit. API audit is still IN PROGRESS.
+
+
+## API & Security Audit — gallery concurrency fix — 2026-12-18
+- Commit `b062850fe785084dfcecd6fbda164c8138130a16` adds migration `20261218250000_stage01_product_gallery_cas.sql` with service_role-only `update_product_image_gallery` RPC. It row-locks the product, compares expected old image_url/image_urls and rejects stale writes with a conflict rather than silently overwriting another Admin's gallery edit.
+- Both Admin image upload POST and gallery reorder PUT now use the compare-and-swap RPC. Conflict returns HTTP 409; newly uploaded objects are preserved for later reconciliation rather than deleted on an ambiguous outcome.
+- Added disposable full-migration-chain PostgreSQL coverage for first update, stale-write rejection, preserving the winner's image, valid follow-up update, and service_role-only RPC permissions. Added migration manifest ordering and static API security regression test.
+- Exact commit Push run `50336729477` and PR run `50336720419` are IN PROGRESS. Do not mark the CAS change passed until both complete successfully.
+- Commit `39feddcf8bff8c3a6904746eae5b16db80a76af1`: Push `50336250444` SUCCESS and PR `50336259401` SUCCESS. It includes bounded request bodies and the Admin image upload declared Content-Length ceiling.
+- Audit remains IN PROGRESS. Chunked/no-length multipart request size remains dependent on hosting platform limits; this is documented, not represented as a streaming cap. Continue final per-route input bounds and SQL privilege/RLS matrix.

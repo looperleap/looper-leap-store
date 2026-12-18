@@ -278,3 +278,11 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - `39feddcf8bff8c3a6904746eae5b16db80a76af1` fixes the digit-only Content-Length validator. Push CI `50336250444` and PR CI `50336259401` IN PROGRESS at documentation time.
 - Limitation explicitly retained: this is a declared Content-Length guard, not a streaming multipart byte counter; no-length/chunked upload behavior still depends on the hosting platform's body limit. Concurrent Admin gallery edits can race and are still a source-review item.
 - API & Security Audit remains IN PROGRESS; do not mark complete until image-gallery concurrency and remaining per-route input limits are addressed, exact-head CI passes, and the RPC/RLS/Storage privilege inventory is complete. Browser write E2E remains blocked until non-Production Supabase isolation is proven.
+
+
+## API & Security Audit — product gallery compare-and-swap — 2026-12-18
+- Commit `b062850fe785084dfcecd6fbda164c8138130a16` adds `update_product_image_gallery` RPC with row lock and expected-old-value compare-and-swap. Admin upload and gallery reorder now use it; concurrent stale edits return 409 instead of silently overwriting. RPC execute is revoked from public/anon/authenticated and granted only to service_role.
+- Full disposable PostgreSQL migration-chain test now verifies service_role-only grants, initial gallery write, stale update rejection, unchanged winner data and subsequent valid update. Migration inventory/order checks include the new Stage 01 migration.
+- Push CI `50336729477` and PR CI `50336720419` IN PROGRESS at documentation time.
+- `39feddcf8bff8c3a6904746eae5b16db80a76af1`: Push `50336250444` SUCCESS and PR `50336259401` SUCCESS.
+- API & Security Audit remains IN PROGRESS until CAS exact-head CI passes and remaining request limits / RLS/RPC/Storage privilege review is completed. No write-capable browser/API tests until non-Production Supabase isolation is proven. Refund E2E and SKU GST master remain pending. Storage Backup/Restore remains POST-LAUNCH PENDING.
