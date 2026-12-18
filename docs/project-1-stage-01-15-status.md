@@ -244,3 +244,11 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Source audit identified unbounded request-body reads on order tracking and Razorpay webhook routes. Added a reusable streaming byte-limited JSON parser; tracking now rejects payloads above 2 KiB and webhook rejects payloads above 256 KiB before HMAC processing. The webhook verifies the exact original raw body text.
 - Unit tests cover normal JSON, declared and streamed size overflow, invalid Content-Length and malformed JSON. Exact-head CI evidence pending.
 - This is a source-level change only. No authenticated browser/API write tests have been run against any Supabase project. Refund E2E, GST product HSN/rate master, and Storage backup remain pending under owner constraints.
+
+
+## API & Security Audit — source review and bounded payload fix — 2026-12-18
+- Commit `989e961eb6217002df6ca74eb8d885e81dda2f54` adds a streaming bounded JSON reader and applies 2 KiB max to public order tracking and 256 KiB max to Razorpay webhook payloads. Webhook HMAC uses the exact original request text. Unit tests cover valid JSON, declared and streamed overflow, malformed length and malformed JSON.
+- Exact commit CI: Push `50334988475`, PR `50334977065`; observed queued/in progress at documentation time. Await final conclusions.
+- API inventory count: 21 route files. Admin endpoints are guarded by shared verified Supabase Auth allowlist except a legacy endpoint explicitly retired with HTTP 410. Customer order/invoice/coupon/returns endpoints verify Supabase Auth and ownership checks are present where needed. Public tracking has per-IP and per-order DB rate limits; webhook uses HMAC and event idempotency.
+- RLS/RPC source review found explicit browser-role revocation and service_role grants for core tables and the reviewed Stage 01, coupon, payment, and invoice RPCs. Storage public-read bucket config is 8 MiB JPEG/PNG/WebP; upload endpoint is Admin-only and checks file signatures. Storage API runtime behavior is not tested.
+- Audit status: IN PROGRESS, not complete. Continue remaining source review and automated tests. No authenticated write-capable browser/API E2E until isolated non-Production Supabase is verified. Refund E2E, GST Product Master and Storage backup remain pending as instructed.
