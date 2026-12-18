@@ -36,7 +36,7 @@ Last reviewed: 2026-12-18 (remote Development branch)
 | 10 | Razorpay Sandbox | BLOCKED / PARTIAL | Automated PostgreSQL reservation and webhook idempotency fixtures passed in CI #501/#502. No real Razorpay sandbox transaction was run. Need verified Test Mode credentials, webhook secret and isolated backend. |
 | 11 | Shipping & Tracking | PARTIAL | Tracking API now has DB-backed atomic IP/order limits in source migration; tests cover thresholds and service_role grants. No carrier credentials/provider; route E2E awaits isolated backend. |
 | 12 | Backup & Recovery | PARTIAL | A disposable PostgreSQL pg_dump/pg_restore round-trip was added to the full-chain script after CI #502; latest-HEAD CI evidence is pending. This does not back up or restore Supabase Storage objects and is not a Production backup/restore rehearsal. |
-| 13 | GST Invoice | PARTIAL | GST calculation and invoice idempotency PostgreSQL tests passed in earlier CI. Seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis require owner confirmation; real statutory invoice UI flow is unverified. |
+| 13 | GST Invoice | PARTIAL | GST calculation and invoice idempotency PostgreSQL tests passed in earlier CI. Seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis is confirmed; real statutory invoice UI flow is unverified. |
 | 14 | Returns & Refunds | PARTIAL | Return/cancellation/refund-settlement PostgreSQL tests passed in earlier CI. Current admin workflow records settlement evidence; it does not prove an external Razorpay refund was executed. Sandbox refund API integration and duplicate-refund E2E remain outstanding. |
 | 15 | Final Readiness Audit | NOT COMPLETE | Requires latest-HEAD CI, full security/API/RLS/Storage review, isolated authenticated browser tests, Razorpay sandbox, carrier integration, GST seller confirmation, Storage backup evidence and rollback rehearsal. No deployment readiness claim is made. |
 
@@ -67,7 +67,7 @@ Last reviewed: 2026-12-18 (remote Development branch)
 
 1. Razorpay merchant Test Mode webhook secret and confirmation that the configured key pair is Test Mode.
 2. Shipping carrier/provider selection and test credentials/API documentation.
-3. Seller GSTIN, legal name, registered address, GST state code, PIN code and confirmation whether catalogue prices include GST.
+3. Seller GSTIN (provided), legal name, registered address, GST state code and PIN code. Owner has confirmed catalogue prices include GST.
 4. A verified non-Production Supabase endpoint is required for remote Preview/Development write tests. Do not reuse the Production project.
 
 ## Completion rule
