@@ -15,17 +15,40 @@ create unique index if not exists order_returns_order_id_unique
 create unique index if not exists order_returns_refund_reference_unique
   on public.order_returns(refund_reference) where refund_reference is not null;
 
-alter table public.order_returns
-  add constraint order_returns_refund_method_check
-  check (refund_method is null or refund_method in ('RAZORPAY','BANK_TRANSFER','UPI','COD_MANUAL')) not valid;
-alter table public.order_returns
-  add constraint order_returns_refund_data_check
-  check (status <> 'Refunded' or
-    (refund_amount > 0 and refund_method is not null and refund_reference is not null
-     and length(refund_reference) between 4 and 100 and refund_processed_at is not null)) not valid;
-alter table public.order_returns
-  add constraint order_returns_refund_amount_check
-  check (refund_amount is null or refund_amount > 0) not valid;
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.order_returns'::regclass
+      and conname = 'order_returns_refund_method_check'
+  ) then
+    alter table public.order_returns
+      add constraint order_returns_refund_method_check
+      check (refund_method is null or refund_method in ('RAZORPAY','BANK_TRANSFER','UPI','COD_MANUAL')) not valid;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.order_returns'::regclass
+      and conname = 'order_returns_refund_data_check'
+  ) then
+    alter table public.order_returns
+      add constraint order_returns_refund_data_check
+      check (status <> 'Refunded' or
+        (refund_amount > 0 and refund_method is not null and refund_reference is not null
+         and length(refund_reference) between 4 and 100 and refund_processed_at is not null)) not valid;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.order_returns'::regclass
+      and conname = 'order_returns_refund_amount_check'
+  ) then
+    alter table public.order_returns
+      add constraint order_returns_refund_amount_check
+      check (refund_amount is null or refund_amount > 0) not valid;
+  end if;
+end $;
 
 comment on column public.order_returns.refund_reference is
   'Externally completed refund/settlement reference. Recording this value never initiates a payment.';
