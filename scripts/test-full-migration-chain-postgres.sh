@@ -308,6 +308,7 @@ test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.orders where i
 ONLINE_PRODUCT="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab"
 ONLINE_USER_ONE="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 ONLINE_USER_TWO="cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into auth.users(id) values('$ONLINE_USER_TWO') on conflict do nothing;"
 ONLINE_KEY_ONE="11111111-1111-4111-8111-111111111111"
 ONLINE_KEY_TWO="22222222-2222-4222-8222-222222222222"
 psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into public.products(id,name,slug,category,mrp,sale_price,stock_qty,sizes,stock_by_size,is_active)
@@ -335,7 +336,7 @@ fi
 test "$(psql -X -At -d "$DB_NAME" -c "select usage_count from public.coupons where code='ONLINEONE';")" = "0"
 # Releasing a failed gateway creation frees the quota and restores stock.
 psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.release_payment_checkout_reservation('$ONLINE_USER_ONE','$ONLINE_KEY_ONE','$ONLINE_TOKEN');" >/dev/null
-test "$(psql -X -At -d "$DB_NAME" -c "select status from public.coupon_payment_reservations r join public.payment_intents p on p.id=r.payment_intent_id where p.user_id='$ONLINE_USER_ONE';")" = "Released"
+test "$(psql -X -At -d "$DB_NAME" -c "select r.status from public.coupon_payment_reservations r join public.payment_intents p on p.id=r.payment_intent_id where p.user_id='$ONLINE_USER_ONE';")" = "Released"
 test "$(psql -X -At -d "$DB_NAME" -c "select stock_qty from public.products where id='$ONLINE_PRODUCT';")" = "10"
 # A fresh online checkout can reserve the released coupon, capture it once and redeem it.
 ONLINE_RETRY=$(psql -X -At -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$ONLINE_ORDER_TWO'::jsonb,9000,'$ONLINE_KEY_TWO');")
