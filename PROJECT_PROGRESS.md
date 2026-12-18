@@ -46,7 +46,7 @@ Last updated: 2026-12-18
 4. Separate Preview/Development Supabase credentials from Production before any write-capable Preview tests. Verify non-Production backup and rollback readiness.
 5. Configure Razorpay Test Mode webhook secret privately; confirm keys are Test Mode; then test success, failure, retry, duplicate payment, webhook signature/event idempotency and reconciliation against isolated Preview data only.
 6. Review/resolve the four RLS-no-policy Advisor findings and leaked-password protection setting. No security setting was changed.
-7. Verify GST seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis before statutory invoice use.
+7. Verify GST seller GSTIN/legal name/address/state/PIN before statutory invoice use; GST-inclusive price basis is confirmed.
 8. Confirm India carrier provider and credentials; live carrier booking/tracking is not evidenced.
 9. Vercel Node 26 / Next 14 Preview build succeeded, but browser/runtime smoke verification remains outstanding.
 10. Verify backup/rollback, all critical tests and the exact current branch CI. Then provide Production readiness report and request separate explicit Production Deployment approval. Do not merge/deploy before approval.
