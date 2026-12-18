@@ -15,9 +15,9 @@ Last updated: 2026-12-18
 ## Repository
 - Repository: `looperleap/looper-leap-store`
 - Development branch: `feature/india-only-storefront-phase1`
-- Latest Development HEAD at this checkpoint: `c8a170c50f7cc97a4568d5f2d72f23c830f0501e`
+- Latest Development HEAD at this checkpoint: `658482138aa20ed9ee76984625f7a915febb8ecb`
 - PR: #29 (open, draft, mergeable; head tracks Development branch).
-- Latest CI for `1d726dffe2f69ff921de4ceabc33da3a3450d2e0`: 2/2 `production-build` checks passed. CI for commit `29425000d62e0d7ccc6e589f0240468915628115` passed 2/2. CI for current HEAD `c8a170c50f7cc97a4568d5f2d72f23c830f0501e` is queued/in progress; final result pending.
+- Latest CI for `1d726dffe2f69ff921de4ceabc33da3a3450d2e0`: 2/2 `production-build` checks passed. CI for commit `29425000d62e0d7ccc6e589f0240468915628115` passed 2/2. CI for `c8a170c50f7cc97a4568d5f2d72f23c830f0501e` passed 2/2. CI for current HEAD `658482138aa20ed9ee76984625f7a915febb8ecb` is queued; final result pending.
 - Previous commit `4b43cec517f83179300dfb41d04e1c0e3dc234f1` includes compatibility fixes for customer/admin returns APIs when refund columns are absent. Refunded status is blocked until refund settlement columns exist.
 
 ## Supabase
@@ -31,7 +31,10 @@ Last updated: 2026-12-18
 - Stage 10.2 reservation-first migration is source-only and not applied; Production schema was not modified.
 - Schema/migration ledger reconciliation remains necessary before any migration.
 - Confirm backup and rollback capability before proposing Production schema changes.
-- RLS and payment-table access restrictions were inspected; continue full policies/grants/functions/storage/auth review.
+- Read-only SQL audit: RLS enabled on products, orders, coupons, returns and payment tables. Public SELECT is limited to active products and active coupons; customer SELECT on orders is constrained by `auth.uid()`; service_role has operational policies.
+- Storage bucket `product-images` is public-read, limited to 8 MB and JPG/PNG/WebP; no Storage policies were returned by `pg_policies` (public reads are via bucket setting; uploads use server-side service role).
+- Security-definer payment functions currently granted only to `service_role`; no anon/authenticated execute grant was observed in the routine privilege listing.
+- Supabase Security Advisor warning: leaked-password protection is disabled; dashboard configuration action remains pending.
 
 ## Vercel
 - Project: `looper-leap-store`, ID `prj_KIYEtdJ0mlw67R4CWsXRuGeIVjm1`.
@@ -53,7 +56,7 @@ Last updated: 2026-12-18
 - Stage 10.2 source migration `20261218220000_stage10_2_checkout_reservation_first.sql`: DB row lock on `(user_id, checkout_key)`, stock reservation before Razorpay API call, Creating/Ready/Failed states, 2-minute abandoned-creation lease, failure stock restoration, same-order retry reuse, and Paid-key duplicate prevention.
 - Razorpay create-order route now calls `begin_payment_checkout_attempt` before gateway creation, finalizes the actual gateway order afterward, reuses ready attempts, returns an in-progress conflict for concurrent calls, releases stock on gateway failure, and retries DB finalization once.
 - Checkout details/coupon changes invalidate the retry key to avoid reusing a reservation for changed delivery or discount data.
-- Product image upload now validates product slug and verifies JPG/PNG/WebP binary signatures before writing to Storage.
+- Product image upload now validates product slug and verifies JPG/PNG/WebP binary signatures before writing to Storage. Commit `c8a170c...` passed 2/2 CI checks.
 - Regression tests added for reservation-before-gateway order, checkout-key locking/concurrent requests, gateway failure recovery, successful finalization, paid-key duplicate prevention, and image content validation.
 - Reviewed COD order creation, admin order status transition, customer order tracking, and cancellation safeguards.
 - No real Razorpay transaction or refund executed.
@@ -64,14 +67,14 @@ Last updated: 2026-12-18
 2. Complete route-by-route and UI review; fix issues only on Development branch.
 3. Re-run and verify the webhook regression test and full CI after latest commit.
 3. Investigate payment idempotency: Razorpay gateway order is currently created before DB idempotency reservation; avoid duplicate charge risk and orphan orders with a tested safe design.
-4. Verify current HEAD CI (tests and production build) after the latest image-upload hardening commit.
+4. Verify current HEAD CI (tests and production build) after the latest checkout-fingerprint and image-upload changes.
 5. Verify returns migration compatibility and admin/customer UI handling when refund fields are unavailable.
 6. Review GST invoice seller/tax assumptions; SQL source is corrected but not applied or executed. Review order invoice API, shipping/tracking workflow, inventory, coupons, auth, storage, image upload, and mobile/desktop UI.
 7. Add/run meaningful unit/integration/regression tests; ensure build and CI pass on final HEAD.
-8. Obtain/verify a safe Preview deployment for final Development HEAD, then run smoke tests. Do not weaken production protections.
+8. Obtain/verify a safe Preview deployment for final Development HEAD, then run smoke tests. Vercel previously reported its free deployment API daily limit exceeded; no paid upgrade is authorized.
 9. Review Supabase migration ledger/schema drift and backup/rollback readiness. Do not apply Production migrations without separate explicit approval.
 10. Before Production deployment, present final readiness report and ask user for explicit deployment approval. Only after approval merge/deploy and verify live URL.
 11. After verified production completion, report commit SHA, Supabase state, Vercel deployment, URL, test evidence, pending issues; stop for Stage 02 approval.
 
 ## Next action
-Poll CI for current HEAD `c8a170c50f7cc97a4568d5f2d72f23c830f0501e`; continue storage, auth, RLS, admin/mobile UI, and invoice workflow review. Do not execute migrations on Production.
+Poll CI for current HEAD `658482138aa20ed9ee76984625f7a915febb8ecb`; continue admin/mobile UI, GST and returns workflow review. Do not execute migrations on Production. Do not execute migrations on Production.
