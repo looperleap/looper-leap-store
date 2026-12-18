@@ -142,6 +142,7 @@ export async function POST(request) {
     }
     return NextResponse.json({ order: data }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Order failed' }, { status: 500 });
+    console.error('Order creation failed:', error);
+    return NextResponse.json({ error: 'Order failed. Please try again.' }, { status: 500 });
   }
 }
