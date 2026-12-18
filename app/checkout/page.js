@@ -77,6 +77,7 @@ export default function Checkout() {
   );
 
   async function applyCoupon() {
+    setPaymentAttemptKey('');
     const code = couponCode.trim().toUpperCase();
     if (!code) { setCouponMessage('Enter a coupon code.'); setCouponQuote(null); return; }
     if (!accessToken) { setCouponMessage('Sign in again to apply a coupon.'); return; }
@@ -95,6 +96,7 @@ export default function Checkout() {
   }
 
   function update(e) {
+    setPaymentAttemptKey('');
     const value = e.target.name === 'pincode'
       ? e.target.value.replace(/\D/g, '').slice(0, 6)
       : e.target.name === 'phone'
