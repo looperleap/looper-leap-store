@@ -98,3 +98,10 @@ Continue static route, migration, automated-test and security review on the Deve
 - These changes have been pushed to the requested Development branch only. Automated execution results are pending; do not report tests passed until the exact new HEAD workflow completes.
 - Important limitation: the remote branch does not include the local base migration `20261213_001_base_store_tables.sql`. The new checker validates inventory/order/dependency markers, but a full sequential application of all 13 migrations against a faithful base schema is still not proven. Do not apply this chain to Production.
 - Authenticated browser tests and non-Production backup/rollback verification remain outstanding. No production data or schema touched; no Main merge, production deployment, or paid service used.
+
+
+## CI harness correction — 2026-12-18
+- Corrected the standalone coupon concurrency shell harness to avoid shell-quote ambiguity in generated JSON payloads and to use a disposable database with automatic cleanup. This is a source-level harness correction; runtime pass/fail is still pending GitHub Actions.
+- Corrected the migration manifest's expected C-locale lexical order: `20261217_remove_duplicate_indexes.sql` sorts before the 20261218 Stage 10.2 migration.
+- Latest remote Development branch HEAD at documentation update: `07575209de99925c24b7e929d9261cffe33c5539`.
+- CI execution for the new commit is pending. The migration manifest check is intentionally not represented as proof of full SQL migration-chain application.
