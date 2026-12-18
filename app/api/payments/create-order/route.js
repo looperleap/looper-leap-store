@@ -71,6 +71,9 @@ export async function POST(request) {
     if (attempt?.action === 'busy') {
       return NextResponse.json({ error: 'Your payment attempt is already being prepared. Wait briefly and retry.' }, { status: 409, headers: { 'Retry-After': String(attempt.retry_after_seconds || 15) } });
     }
+    if (attempt?.action === 'paid') {
+      return NextResponse.json({ error: 'This checkout has already been paid. Open your account orders to view the confirmed order.' }, { status: 409 });
+    }
     if (attempt?.action === 'reuse' && attempt.gateway_order_id) {
       if (Number(attempt.amount_paise) !== amountPaise) return NextResponse.json({ error: 'Cart changed. Refresh checkout to start a new payment.' }, { status: 409 });
       return NextResponse.json({ key_id: keyId, gateway_order_id: attempt.gateway_order_id, amount: amountPaise, currency: 'INR' });
