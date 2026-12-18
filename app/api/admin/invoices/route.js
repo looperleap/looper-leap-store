@@ -1,3 +1,4 @@
+import { gstSellerConfig } from '@/lib/gst-seller-config.mjs';
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isAdminRequest } from '@/lib/admin-auth';
@@ -14,7 +15,7 @@ export async function GET(request) {
 export async function POST(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
-  const sellerGstin = process.env.GST_SELLER_GSTIN || '', sellerName = process.env.GST_SELLER_LEGAL_NAME || '';
+  const sellerGstin = process.env.GST_SELLER_GSTIN || gstSellerConfig.gstin, sellerName = process.env.GST_SELLER_LEGAL_NAME || gstSellerConfig.legalName;
   const sellerAddress = process.env.GST_SELLER_ADDRESS || '', sellerStateCode = process.env.GST_SELLER_STATE_CODE || '';
   const sellerPincode = process.env.GST_SELLER_PINCODE || '';
   if (process.env.GST_PRICE_INCLUDES_TAX !== 'true' || !sellerGstin || !sellerName || !sellerAddress || !sellerStateCode || !sellerPincode || sellerGstin.slice(0, 2) !== sellerStateCode) {
