@@ -13,6 +13,7 @@ JSON
 AMOUNT=10000
 
 "${PSQL[@]}" -f scripts/stage10-2-postgres-setup.sql
+"${PSQL[@]}" -f supabase/migrations/20261217201000_stage10_1_razorpay_hardening.sql
 "${PSQL[@]}" -f supabase/migrations/20261218220000_stage10_2_checkout_reservation_first.sql
 
 # Concurrent requests with the same user/key: the first transaction holds the
@@ -70,12 +71,21 @@ v=json.loads(sys.argv[1])
 assert v['action']=='reuse' and v['gateway_order_id']=='order_ci_success_01',v
 PY
 
-CAPTURED=$("${PSQL[@]}" -c "select public.complete_payment_intent_safe('order_ci_success_01','pay_ci_success_01',$AMOUNT);")
+CAPTURE_EVENT='{"payload":{"payment":{"entity":{"id":"pay_ci_success_01","order_id":"order_ci_success_01","amount":10000,"currency":"INR"}}}}'
+CAPTURED=$("${PSQL[@]}" -c "select public.process_razorpay_webhook('evt_capture_01','payment.captured','$CAPTURE_EVENT'::jsonb);")
 python3 - "$CAPTURED" <<'PY'
 import json,sys
 v=json.loads(sys.argv[1])
-assert v['status']=='Paid' and v['gateway_payment_id']=='pay_ci_success_01',v
+assert v['duplicate'] is False
 PY
+PAID_STATUS=$("${PSQL[@]}" -c "select status || ':' || gateway_payment_id from public.payment_intents where gateway_order_id='order_ci_success_01';")
+test "$PAID_STATUS" = "Paid:pay_ci_success_01"
+DUP_CAPTURE=$("${PSQL[@]}" -c "select public.process_razorpay_webhook('evt_capture_01','payment.captured','$CAPTURE_EVENT'::jsonb);")
+python3 - "$DUP_CAPTURE" <<'PY'
+import json,sys
+assert json.loads(sys.argv[1])['duplicate'] is True
+PY
+test "$("${PSQL[@]}" -c "select count(*) from payment_attempts where gateway_payment_id='pay_ci_success_01';")" = "1"
 PAID_RETRY=$("${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_ONE');")
 python3 - "$PAID_RETRY" <<'PY'
 import json,sys
@@ -89,8 +99,37 @@ if "${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$CHANGED'::jso
   exit 1
 fi
 
+# A failed webhook is recorded once and the same reserved gateway order remains retryable.
+FAIL_START=$("${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_TWO');")
+python3 - "$FAIL_START" <<'PY'
+import json,sys
+assert json.loads(sys.argv[1])['action']=='create'
+PY
+FAIL_TOKEN=$("${PSQL[@]}" -c "select reservation_token from public.payment_checkout_keys where user_id='$USER_ID' and checkout_key='$KEY_TWO';")
+"${PSQL[@]}" -c "select public.complete_payment_checkout_attempt('$USER_ID','$KEY_TWO','$FAIL_TOKEN','order_ci_failed_01');" >/dev/null
+FAILED_EVENT='{"payload":{"payment":{"entity":{"id":"pay_ci_failed_01","order_id":"order_ci_failed_01","amount":0,"currency":"INR","error_code":"BAD_REQUEST_ERROR","error_description":"Test failure"}}}}'
+FAILED=$("${PSQL[@]}" -c "select public.process_razorpay_webhook('evt_failed_01','payment.failed','$FAILED_EVENT'::jsonb);")
+python3 - "$FAILED" <<'PY'
+import json,sys
+assert json.loads(sys.argv[1])['duplicate'] is False
+PY
+FAIL_STATUS=$("${PSQL[@]}" -c "select status || ':' || last_attempt_status from payment_intents where gateway_order_id='order_ci_failed_01';")
+test "$FAIL_STATUS" = "Reserved:Failed"
+DUP_FAILED=$("${PSQL[@]}" -c "select public.process_razorpay_webhook('evt_failed_01','payment.failed','$FAILED_EVENT'::jsonb);")
+python3 - "$DUP_FAILED" <<'PY'
+import json,sys
+assert json.loads(sys.argv[1])['duplicate'] is True
+PY
+RETRY_FAILED=$("${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_TWO');")
+python3 - "$RETRY_FAILED" <<'PY'
+import json,sys
+v=json.loads(sys.argv[1])
+assert v['action']=='reuse' and v['gateway_order_id']=='order_ci_failed_01',v
+PY
+
 # A stale Creating lease is recovered by restoring stock before a new attempt.
-STALE=$("${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_TWO');")
+KEY_THREE="33333333-3333-4333-8333-333333333333"
+STALE=$("${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_THREE');")
 python3 - "$STALE" <<'PY'
 import json,sys
 assert json.loads(sys.argv[1])['action']=='create'
