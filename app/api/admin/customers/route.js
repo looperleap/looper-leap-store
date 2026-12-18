@@ -18,13 +18,14 @@ export async function GET(request) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
-  const { page, pageSize, search, sortBy, sortDirection } = parsed.value;
+  const { page, pageSize, search, sortBy, sortDirection, emailStatus } = parsed.value;
   const { data, error } = await supabaseAdmin.rpc('admin_list_customers', {
     p_page: page,
     p_page_size: pageSize,
     p_search: search,
     p_sort_by: sortBy,
-    p_sort_direction: sortDirection
+    p_sort_direction: sortDirection,
+    p_email_status: emailStatus
   });
 
   if (error || !data || !Array.isArray(data.customers)) {
