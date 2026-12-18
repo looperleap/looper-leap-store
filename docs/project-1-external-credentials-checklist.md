@@ -25,3 +25,12 @@ Do not paste secrets into ChatGPT, GitHub issues, source files, or this document
 2. Provider credentials are confirmed as sandbox/test credentials and stored privately.
 3. CI passes on the exact Development commit.
 4. Browser/API tests are executed only against the isolated backend.
+
+
+## Refund provider integration — additional requirements
+
+- Razorpay Test Mode Key ID and Key Secret for authenticated refund API calls (same Test Mode API credentials as order/payment sandbox; do not use Live credentials in tests).
+- A successful captured Test Mode payment ID and matching order ID to create and verify a sandbox refund.
+- Confirm the Razorpay account's refund API permissions and webhook subscription for refund lifecycle events supported by the account.
+- Test duplicate refund request handling using a stable idempotency key/reference; the current Stage 14 application records a manually supplied settlement reference and does not call Razorpay or prove an external refund occurred.
+- Live refund execution remains disabled until separate explicit owner approval. Never test against a real customer payment.
