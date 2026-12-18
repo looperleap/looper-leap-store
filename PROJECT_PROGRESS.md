@@ -356,3 +356,10 @@ Continue static route, migration, automated-test and security review on the Deve
 - Storage backup/restore and SHA-256 are the only items designated POST-LAUNCH PENDING. Storage RLS/bucket-policy code review remains a separate pre-launch task and must not be conflated with backup execution.
 - External integration evidence remains gated by safe non-Production isolation and private sandbox credentials/provider configuration. Never paste secrets into chat or commit them. Current Preview/Development Supabase environment isolation must be positively verified before any write-capable browser/API E2E.
 - Keep India-only Phase 1, INR, ₹0, and all existing Production protections. No Production DB writes/migrations, real payment/refund, customer/order/product/inventory changes, Main merge or Production deployment. Obtain separate explicit owner approval for Main merge and Production deployment at the final release gate.
+
+
+## API & Security Audit — bounded request bodies — 2026-12-18
+- Identified a source-level abuse gap: order tracking only checked the declared Content-Length before calling request.json(), so missing/incorrect length headers did not impose a hard byte limit; the Razorpay webhook read its entire body before HMAC verification.
+- Added a streaming bounded JSON reader with declared-length and actual-stream byte checks, strict UTF-8 decoding and JSON parse failure handling. Applied a 2 KiB cap to public order tracking and a 256 KiB cap to Razorpay webhook payloads. Webhook HMAC uses the exact original raw text bytes, not reserialized JSON.
+- Added unit coverage for valid JSON, declared/streamed oversized bodies, invalid content length and malformed JSON. Exact commit and Push/PR CI evidence to be appended after the commit is created and checks complete.
+- Remaining audit scope: all route-level auth/input/error/rate controls, RPC grants, RLS/storage policy review, concurrency/idempotency, and isolated browser tests. No Production/remote DB, Main merge, deployment, real payment/refund, or Storage backup action.

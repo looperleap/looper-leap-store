@@ -238,3 +238,9 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Authenticated mobile/desktop browser E2E must not target the currently shared Production Supabase project. First positively verify an isolated non-Production Supabase URL and service-role key; otherwise perform static/source and non-writing UI checks only.
 - Release gate: stages are marked COMPLETE only when implementation, exact-head CI, required isolated integration/browser evidence and external-provider verification pass. Backup/restore is excluded from pre-launch readiness by owner instruction and remains POST-LAUNCH PENDING.
 - Preserve India-only Phase 1, INR and ₹0. No Production DB writes/migrations, real payment/refund, customer/order/product/inventory changes, Main merge or Production deployment. Main merge and Production deployment each require separate explicit owner approval at the end.
+
+
+## API & Security Audit — request body limits — 2026-12-18
+- Source audit identified unbounded request-body reads on order tracking and Razorpay webhook routes. Added a reusable streaming byte-limited JSON parser; tracking now rejects payloads above 2 KiB and webhook rejects payloads above 256 KiB before HMAC processing. The webhook verifies the exact original raw body text.
+- Unit tests cover normal JSON, declared and streamed size overflow, invalid Content-Length and malformed JSON. Exact-head CI evidence pending.
+- This is a source-level change only. No authenticated browser/API write tests have been run against any Supabase project. Refund E2E, GST product HSN/rate master, and Storage backup remain pending under owner constraints.

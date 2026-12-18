@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isValidIndianMobile } from '@/lib/india-only.mjs';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 import {
   createOrderTrackingClientKey,
   createOrderTrackingTargetKey,
@@ -64,17 +65,14 @@ export async function POST(request) {
     );
   }
 
-  const contentLength = Number(request.headers.get('content-length') || 0);
-  if (contentLength > 2048) {
-    return NextResponse.json({ error: 'Request is too large.' }, { status: 413, headers: NO_STORE });
+  const parsedBody = await readJsonBodyLimited(request, 2048);
+  if (parsedBody.error) {
+    return NextResponse.json(
+      { error: parsedBody.status === 413 ? 'Request is too large.' : 'Invalid request body.' },
+      { status: parsedBody.status, headers: NO_STORE }
+    );
   }
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid request body.' }, { status: 400, headers: NO_STORE });
-  }
+  const body = parsedBody.data;
 
   const orderId = typeof body?.order_id === 'string' ? body.order_id.trim() : '';
   const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
