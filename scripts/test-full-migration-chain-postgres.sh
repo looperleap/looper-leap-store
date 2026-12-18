@@ -234,6 +234,28 @@ end
 $assert$;
 SQL
 
+# Race two COD checkouts for the final unit of one size. Row locking must
+# prevent overselling and create exactly one order.
+STOCK_PRODUCT="99999999-9999-4999-8999-999999999999"
+STOCK_USER="00000000-0000-4000-8000-000000000099"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into public.products(id,name,slug,category,mrp,sale_price,stock_qty,sizes,stock_by_size)
+values('$STOCK_PRODUCT','Race Test Set','race-test-set','Baby',100,100,1,array['M'],'{""M"":1}'::jsonb);"
+ORDER_PAYLOAD="jsonb_build_object('user_id','$STOCK_USER','customer_name','CI Race Buyer','email','race@example.com','phone','9876543210','address','Test Street','city','Tiruppur','state','Tamil Nadu','pincode','641601','items',jsonb_build_array(jsonb_build_object('id','$STOCK_PRODUCT','size','M','quantity',1)),'total_amount',100)"
+set +e
+psql -X -q -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.place_order_with_stock($ORDER_PAYLOAD);" >/tmp/cod-stock-race-one.out 2>&1 &
+STOCK_ONE_PID=$!
+psql -X -q -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.place_order_with_stock($ORDER_PAYLOAD);" >/tmp/cod-stock-race-two.out 2>&1 &
+STOCK_TWO_PID=$!
+wait "$STOCK_ONE_PID"; STOCK_ONE_STATUS=$?
+wait "$STOCK_TWO_PID"; STOCK_TWO_STATUS=$?
+set -e
+if [[ $(( (STOCK_ONE_STATUS == 0) + (STOCK_TWO_STATUS == 0) )) -ne 1 ]]; then
+  echo "Concurrent COD checkouts must have exactly one successful order" >&2; exit 1
+fi
+test "$(psql -X -At -d "$DB_NAME" -c "select stock_qty from public.products where id='$STOCK_PRODUCT';")" = "0"
+test "$(psql -X -At -d "$DB_NAME" -c "select stock_by_size->>'M' from public.products where id='$STOCK_PRODUCT';")" = "0"
+test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.orders where items @> jsonb_build_array(jsonb_build_object('id','$STOCK_PRODUCT'));")" = "1"
+
 echo "PASS: all ${#MIGRATIONS[@]} migrations applied in order twice to disposable database $DB_NAME"
 echo "PASS: schema object counts stable after duplicate execution: $FIRST_SNAPSHOT"
 echo "PASS: disposable pg_dump / pg_restore round-trip preserved schema and fixture rows"
