@@ -16,8 +16,9 @@ export async function POST(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
   const sellerGstin = process.env.GST_SELLER_GSTIN || gstSellerConfig.gstin, sellerName = process.env.GST_SELLER_LEGAL_NAME || gstSellerConfig.legalName;
-  const sellerAddress = process.env.GST_SELLER_ADDRESS || '', sellerStateCode = process.env.GST_SELLER_STATE_CODE || '';
-  const sellerPincode = process.env.GST_SELLER_PINCODE || '';
+  const sellerAddress = process.env.GST_SELLER_ADDRESS || gstSellerConfig.registeredAddress;
+  const sellerStateCode = process.env.GST_SELLER_STATE_CODE || gstSellerConfig.stateCode;
+  const sellerPincode = process.env.GST_SELLER_PINCODE || gstSellerConfig.pincode;
   const pricesIncludeTax = process.env.GST_PRICE_INCLUDES_TAX === undefined
     ? gstSellerConfig.priceIncludesTax
     : process.env.GST_PRICE_INCLUDES_TAX === 'true';
