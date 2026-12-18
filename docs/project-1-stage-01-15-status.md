@@ -73,3 +73,13 @@ Last reviewed: 2026-12-18 (remote Development branch)
 ## Completion rule
 
 A stage may be marked COMPLETE only after its code, isolated tests, CI and required external/browser evidence all pass. A source file, SQL migration, CI fixture or READY old Preview is not proof of live integration. Production merge and deployment remain separately approval-gated.
+
+
+## CI recheck and Development-only fixes — 2026-12-18
+- Confirmed remote Development branch HEAD at the latest doc update: `45b17d19882dec98d85dc8249595c4481b71f4b3`. PR #29 remains open, draft and unmerged.
+- User-supplied commit `79d5874e159735e2393fd7cd6d359f7a201b9830`: CI push #452 (`50314427663`) and PR #453 (`50314435468`) both passed. Full migration-chain step (including Stage 01 migration) and disposable PostgreSQL backup/restore round-trip passed. However these workflow versions did not run the dedicated `test-stage01-api-protections-postgres.sh` step; Stage 01 rate-limit and SQL pagination assertions are not proven by those runs.
+- Branch HEAD `81c3a067...`: CI push #513 (`50316391698`) and PR #514 (`50316401159`) failed during restore because PG client output contained `SET transaction_timeout = 0`, unsupported by PostgreSQL 16. Full migration chain had applied twice; the backup restore failed; all later steps were skipped.
+- Fixed the disposable restore script in commit `9fbb31164e8188e2e0e1630591c94ab8045f567a`: convert the custom archive to SQL, strip the PG17+ transaction_timeout session setting, restore using psql, and clean up temporary SQL/archive and disposable DBs.
+- Added unit-testable admin allowlist authorization policy and tests for bearer-token validation, empty allowlist, confirmed email, case-insensitive matching, invalid tokens and provider errors. Commits: `1855b13f862ada6dea6f59d4a3b5620b2b682edb`, `3de9c531647b8a94861d82c4da608464224d56f0`, `6cf63d587ceba5a5856fd2c9abf102cbefc2adaf`, `45b17d19882dec98d85dc8249595c4481b71f4b3`.
+- Current-head CI #524 push (`50317481434`) and #525 pull_request (`50317485168`) are queued at this update. Stage 01 SQL tests, backup/restore and build remain PENDING for current HEAD until those runs finish and job steps are inspected.
+- No Production DB writes/credentials, Main merge, deployment, paid service, live payment/refund, or customer/order/product data change.
