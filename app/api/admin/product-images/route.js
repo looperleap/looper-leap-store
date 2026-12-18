@@ -76,11 +76,12 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, product: updated, uploadedCount: uploaded.length });
   } catch (error) {
+    console.error('Admin product image upload error:', error);
     // Preserve any uploaded objects after an ambiguous database failure:
     // deleting them could break a product update that committed before a
     // network error was returned. Unreferenced objects can be reconciled later.
     return NextResponse.json({
-      error: error.message || 'Image upload failed.',
+      error: 'Image upload failed.',
       uploadedFilesPreserved: uploadedPaths.length > 0,
     }, { status: 500 });
   }
@@ -115,6 +116,7 @@ export async function PUT(request) {
     // are not broken by an admin gallery edit.
     return NextResponse.json({ success: true, product: updated, detachedImageCount: previous.filter((url) => !images.includes(url)).length });
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Could not update product gallery.' }, { status: 500 });
+    console.error('Admin product gallery update error:', error);
+    return NextResponse.json({ error: 'Could not update product gallery.' }, { status: 500 });
   }
 }
