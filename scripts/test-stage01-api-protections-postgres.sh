@@ -93,6 +93,14 @@ begin
     end if;
   end loop;
 
+  update public.order_tracking_rate_limits
+    set window_started_at = now() - interval '16 minutes', attempt_count = 11, updated_at = now()
+    where key_hash = repeat('a',64);
+  v_result := public.consume_order_tracking_rate_limit(repeat('a',64),10);
+  if (v_result->>'allowed')::boolean is not true or (v_result->>'remaining')::integer <> 9 then
+    raise exception 'Tracking rate-limit window did not reset after 15 minutes: %', v_result;
+  end if;
+
   for v_index in 1..6 loop
     v_result := public.consume_order_tracking_rate_limit(repeat('b',64),5);
     if v_index <= 5 and (v_result->>'allowed')::boolean is not true then
