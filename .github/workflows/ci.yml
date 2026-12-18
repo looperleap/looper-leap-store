@@ -48,6 +48,15 @@ jobs:
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
+      - name: Apply full migration chain twice to disposable PostgreSQL database
+        run: bash scripts/test-full-migration-chain-postgres.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGDATABASE: postgres
+          POSTGRES_PASSWORD: postgres
+
       - name: Run Razorpay reservation-first concurrency integration tests
         run: bash scripts/test-stage10-2-postgres.sh
         env:
