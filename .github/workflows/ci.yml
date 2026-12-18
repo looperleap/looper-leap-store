@@ -106,3 +106,13 @@ jobs:
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
           ADMIN_EMAILS: admin@example.com
+      
+      - name: Verify service-role key is absent from browser bundles
+        run: |
+          if grep -R -n -E 'SUPABASE_SERVICE_ROLE_KEY|ci-placeholder-service-role-key' .next/static; then
+            echo "Service-role material detected in browser bundle."
+            exit 1
+          fi
+
+      - name: Run isolated API runtime security tests
+        run: node scripts/test-api-runtime-security.mjs
