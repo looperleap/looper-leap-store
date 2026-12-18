@@ -90,3 +90,11 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Follow-on Development commits `0e8b6614bef550f0e95a45f7ccfdbb28a58b6eb5` and `32b5a55b474dbd6a9fd17c053689c6b422442ef8` add customer search against `raw_user_meta_data.phone` and expand SQL tests to cover metadata-phone search, email ascending sort and name descending sort, alongside pagination/search/filter/rate-limit assertions.
 - Current branch HEAD: `32b5a55b474dbd6a9fd17c053689c6b422442ef8`; CI #531 push (`50317639155`) and #532 pull_request (`50317649006`) are running. Expanded assertions are PENDING until these exact-head runs complete.
 - The Stage 01 SQL migration remains source-only; no Production migration has been applied. No Production DB writes, Main merge, deployment, paid service, or live payment/refund.
+
+
+## CI completion evidence — implementation commit
+- Commit `32b5a55b474dbd6a9fd17c053689c6b422442ef8` passed both GitHub Actions workflows: push #531 (`50317639155`) and pull_request #532 (`50317649006`), both `success`.
+- Passed steps in both runs: Node tests (including new Admin authorization tests), migration inventory, all migrations twice, disposable PostgreSQL pg_dump/pg_restore round-trip, Stage 01 tracking-rate-limit and customer pagination PostgreSQL assertions, Razorpay reservation tests, GST, Stage 11–14, coupon concurrency and Next.js build.
+- The Stage 01 PostgreSQL suite verifies 10/IP and 5/order rate limits, service_role-only grants, RLS enabled, customer page boundaries/total, name/email/metadata-phone search, created_at/email/name sorting, and verified/pending filters. API authorization unit tests cover bearer-token shape, empty allowlist, confirmed email allowlist matching, invalid auth and provider errors.
+- Latest branch HEAD after documentation-only updates: `d7f26302fd5e26bdc34422753bf8192691993787`. CI push #534 (`50317734955`) and pull_request #535 (`50317746942`) are running for this exact documentation-updated HEAD; pending final conclusion. No source-code changes followed the tested implementation commit.
+- Backup evidence remains a disposable PostgreSQL schema/fixture restore test only. Supabase Storage object backup, Production backup and Production restore rehearsal are still PENDING.
