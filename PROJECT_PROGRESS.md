@@ -302,3 +302,10 @@ Continue static route, migration, automated-test and security review on the Deve
 - Latest HEAD `40555d10ec153fbca46d0d107b226290249e869e` adds explicit assertions for the intended product/order/coupon RLS row predicates and confirms no browser-role RLS policies on privileged tables. Push CI run `50325690289` is queued; exact-head CI is PENDING.
 - Two early test-harness failures were triaged and corrected before the successful `6f37e26...` run: cancellation fixture JSON quoting and size-stock JSON fixture quoting. Do not treat the failed runs as code-test passes.
 - Production remains untouched; no Preview write testing, Main merge, deployment or paid upgrade.
+
+
+## RLS predicate assertions and external blocker register — 2026-12-18
+- Expanded `scripts/test-full-migration-chain-postgres.sh` to assert the intended active-products, customer-owned-orders and active-coupons RLS predicates; it also rejects browser-role policies on privileged payment, invoice, marketing, tracking, return and coupon-redemption tables. The exact commit `40555d10ec153fbca46d0d107b226290249e869e` completed the full migration-chain step successfully in Push `50325690289` and PR `50325699126`; overall workflow/build was still running at the time of this update.
+- Added `docs/project-1-external-credentials-checklist.md` to track Razorpay Test Mode, carrier sandbox, isolated Supabase, email sender/SMTP and product HSN/GST data requirements without collecting secrets in chat.
+- Added `docs/storage-backup-restore-zero-cost.md` earlier in this continuation; the method is local Docker + Supabase CLI recursive object copy + manifest/hash + restore into a separate local stack. No Storage backup was run and no Production credentials/data were accessed.
+- Latest Development HEAD before this documentation update: `4019672b13a392035fa79982471e08d893d73038`. New exact-head CI is pending; no pass claim until its push and PR workflows complete.
