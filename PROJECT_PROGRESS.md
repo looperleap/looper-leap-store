@@ -139,3 +139,12 @@ Continue static route, migration, automated-test and security review on the Deve
 - This is an isolated GitHub Actions PostgreSQL service, not Supabase Production and not the user's local Docker DB. No Production SQL, migrations, writes, Main merge, Vercel deployment, payment, paid service, or local database operation was performed.
 - Evidence links: CI run `https://github.com/looperleap/looper-leap-store/actions/runs/50309223165` (run #427, success); new CI run `https://github.com/looperleap/looper-leap-store/actions/runs/50309729371` (run #433, pending at update); full-chain test script `scripts/test-full-migration-chain-postgres.sh`.
 - Stage 01 remains NOT COMPLETE. The full-chain run, complete RLS/Storage review, route security review, tracking anti-enumeration control, isolated authenticated browser tests, Razorpay Test Mode E2E, backup/rollback rehearsal, GST seller particulars and carrier integration remain release-gating items.
+
+
+## Full migration-chain CI failure and correction — 2026-12-18
+- CI run #433 for commit `d19b13f2ed5a2dfbc2f58cb8a9e09251d72ef4f7` created a uniquely named disposable PostgreSQL database and successfully applied migrations 1–13 in order through Stage 13 GST. It then stopped at Stage 14 because the newly edited dollar-quote block had an invalid delimiter (`DO $` / `END $`).
+- This was a real migration syntax failure, not a Production issue. The CI job failed closed; later integration/build steps were skipped. Its cleanup trap ran and the GitHub PostgreSQL service container was removed.
+- Fixed Stage 14's delimiter to the valid tagged form `DO $migration$ ... $migration$`. Commit: `7aa0633a60ae3cdc89eb712ee8e69ac0d8d9fe39`.
+- New CI run #437 for that exact commit was queued. Awaiting its full-chain step and overall result; no migration-chain success is claimed yet.
+- The disposable test harness uses a GitHub-hosted PostgreSQL 16 service and creates/drops only its own database. It bootstraps minimal `auth.users`, `auth.uid()`, roles, and `storage.buckets` to emulate the Supabase objects referenced by these migrations. This is a controlled compatibility fixture, not a full Supabase Auth/Storage runtime.
+- No local Supabase service or local DB was started/touched; no Supabase project API was used; no Production migration/write, Main merge, Vercel deployment, payment/refund, or paid service was used.
