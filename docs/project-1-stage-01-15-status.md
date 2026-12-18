@@ -112,3 +112,12 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - `070185ccfd0fae5737e4a045517484daee760e5e`: added explicit 15-minute rate-limit window expiry/reset test. Current HEAD at this update; CI #552 push (`50318830268`) and #553 PR (`50318840430`) are in progress. This new reset assertion remains PENDING until CI completes.
 - A temporary earlier test commit failed from an over-escaped regex; corrected in `ce9d955...`, with both #548/#549 passing.
 - No Production database writes/migrations, Main merge, deployment, paid service or live transaction. The latest branch deployment remains an older Preview commit, not this branch HEAD.
+
+
+## Final Stage 01 automated test checkpoint — 2026-12-18
+- Commit `070185ccfd0fae5737e4a045517484daee760e5e` passed push #552 (`50318830268`) and PR #553 (`50318840430`), both `success`, including Next.js build.
+- Dedicated Stage 01 PostgreSQL tests passed for 10/IP, 5/order, 15-minute window reset, service_role-only grants, RLS, customer pagination, name/email/metadata-phone search, sorting and email verification filters. Node tests passed for admin authorization and all active Admin API handlers checking authorization before DB access.
+- Full disposable migration chain applied twice; disposable pg_dump/pg_restore round-trip passed; payment-table RLS/direct-grant assertions passed; product-images bucket public-read, 8 MiB size and MIME allowlist assertions passed.
+- Important backup limitation: this is disposable PostgreSQL only. Actual Supabase Storage object backup and Production backup/restore rehearsal remain PENDING.
+- Latest branch HEAD after documentation updates: `28e1b5da07b91ca90a7cd15a66b323803faf2ee7`; CI #555 push (`50319000721`) and #556 PR (`50319005765`) are pending/in progress for docs-updated HEAD. PR #29 stays open/draft/unmerged.
+- No Production DB writes/migrations, Main merge, deployment, paid service or live payment/refund.
