@@ -8,6 +8,7 @@ command -v supabase >/dev/null || { echo "Supabase CLI is required." >&2; exit 2
 command -v psql >/dev/null || { echo "psql is required." >&2; exit 2; }
 command -v curl >/dev/null || { echo "curl is required." >&2; exit 2; }
 command -v sha256sum >/dev/null || { echo "sha256sum is required." >&2; exit 2; }
+command -v jq >/dev/null || { echo "jq is required." >&2; exit 2; }
 CLI_VERSION="$(supabase --version | grep -oE "[0-9]+\\.[0-9]+\\.[0-9]+" | head -1)"
 CLI_MAJOR="${CLI_VERSION%%.*}"
 if [[ -z "$CLI_MAJOR" || "$CLI_MAJOR" -lt 3 ]]; then
@@ -55,6 +56,9 @@ psql "$LOCAL_DB" -X -v ON_ERROR_STOP=1 -Atc \
   "select json_build_object('id',id,'name',name,'public',public,'file_size_limit',file_size_limit,'allowed_mime_types',allowed_mime_types)::text from storage.buckets where id='$BUCKET'" \
   > "$BACKUP/bucket-config.json"
 test -s "$BACKUP/bucket-config.json" || { echo "Local product-images bucket is missing; apply migrations to the local stack first." >&2; exit 4; }
+jq -e '.public == true and .file_size_limit == 8388608 and .allowed_mime_types == ["image/jpeg","image/png","image/webp"]' "$BACKUP/bucket-config.json" >/dev/null || {
+  echo "Local product-images bucket policy does not match the reviewed 8 MiB JPEG/PNG/WebP configuration." >&2; exit 4;
+}
 psql "$LOCAL_DB" -X -v ON_ERROR_STOP=1 -c \
   "\\copy (select schemaname,tablename,policyname,permissive,roles,cmd,qual,with_check from pg_policies where schemaname='storage' and tablename='objects' order by policyname) to '$BACKUP/storage-object-policies.csv' csv header"
 psql "$LOCAL_DB" -X -v ON_ERROR_STOP=1 -c \
