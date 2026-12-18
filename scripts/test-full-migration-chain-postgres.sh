@@ -223,7 +223,7 @@ begin
     select 1 from pg_policies
     where schemaname='public'
       and tablename in ('payment_intents','payment_checkout_keys','payment_attempts',
-        'payment_webhook_events','invoices','coupon_redemptions','newsletter_subscribers',
+        'payment_webhook_events','invoices','coupon_redemptions','coupon_payment_reservations','newsletter_subscribers',
         'marketing_events','order_tracking_rate_limits','order_returns')
       and (roles::text[] && array['anon','authenticated'])
   ) then
@@ -242,7 +242,7 @@ begin
     raise exception 'A SECURITY DEFINER RPC has unsafe browser/service_role EXECUTE grants';
   end if;
 
-  foreach required_table in array array['payment_intents','payment_checkout_keys','payment_attempts','payment_webhook_events'] loop
+  foreach required_table in array array['payment_intents','payment_checkout_keys','payment_attempts','payment_webhook_events','coupon_payment_reservations'] loop
     if not (select relrowsecurity from pg_class where oid=('public.' || required_table)::regclass) then
       raise exception 'RLS is not enabled on %', required_table;
     end if;
@@ -260,6 +260,16 @@ begin
       raise exception 'service_role lacks expected access to %', required_table;
     end if;
   end loop;
+  if not (select relrowsecurity from pg_class where oid='public.coupon_payment_reservations'::regclass) then
+    raise exception 'RLS is not enabled on coupon_payment_reservations';
+  end if;
+  if has_table_privilege('anon','public.coupon_payment_reservations','SELECT')
+     or has_table_privilege('authenticated','public.coupon_payment_reservations','SELECT')
+     or has_table_privilege('anon','public.coupon_payment_reservations','INSERT')
+     or has_table_privilege('authenticated','public.coupon_payment_reservations','INSERT') then
+    raise exception 'Browser roles have direct access to coupon payment reservations';
+  end if;
+
   if not exists (
     select 1 from storage.buckets
     where id='product-images' and public=true and file_size_limit=8388608
