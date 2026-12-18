@@ -193,6 +193,43 @@ begin
     raise exception 'Expected public catalogue columns are not readable';
   end if;
 
+  -- Check the intended row predicates, not just the RLS enabled bit.
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='products'
+      and policyname='Public can read active products' and cmd='SELECT'
+      and roles::text[] @> array['anon'] and qual ilike '%is_active%'
+  ) then
+    raise exception 'Active-products public SELECT policy is missing or changed';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='orders'
+      and policyname='Customers can read their own orders' and cmd='SELECT'
+      and roles::text[] @> array['authenticated']
+      and qual ilike '%auth.uid%' and qual ilike '%user_id%'
+  ) then
+    raise exception 'Customer order ownership SELECT policy is missing or changed';
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname='public' and tablename='coupons'
+      and policyname='Public can read active coupons' and cmd='SELECT'
+      and roles::text[] @> array['anon'] and qual ilike '%active%'
+  ) then
+    raise exception 'Active coupon row policy is missing or changed';
+  end if;
+  if exists (
+    select 1 from pg_policies
+    where schemaname='public'
+      and tablename in ('payment_intents','payment_checkout_keys','payment_attempts',
+        'payment_webhook_events','invoices','coupon_redemptions','newsletter_subscribers',
+        'marketing_events','order_tracking_rate_limits','order_returns')
+      and (roles::text[] && array['anon','authenticated'])
+  ) then
+    raise exception 'A privileged application table has a browser-role RLS policy';
+  end if;
+
   -- Every public SECURITY DEFINER RPC must be explicitly non-callable by
   -- browser roles and executable by the trusted server role only.
   if exists (
