@@ -58,24 +58,67 @@ export async function POST(request) {
     }
     const amountPaise = Math.round((subtotal - discount) * 100);
     if (!Number.isSafeInteger(amountPaise) || amountPaise < 100) return NextResponse.json({ error: 'Payment amount must be at least ₹1.' }, { status: 400 });
-    const gatewayResponse = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64'), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ amount: amountPaise, currency: 'INR', receipt: 'll_' + randomUUID().replace(/-/g,'').slice(0,20), notes: { user_id: auth.user.id } }),
-      cache: 'no-store',
+    const checkoutKey = text(body.idempotency_key);
+    const checkoutOrder = {
+      user_id: auth.user.id, customer_name: customerName, email, phone, address, city, state, pincode,
+      items: requested, coupon_code: couponCode,
+    };
+    const begin = await supabaseAdmin.rpc('begin_payment_checkout_attempt', {
+      p_order: checkoutOrder, p_amount_paise: amountPaise, p_checkout_key: checkoutKey,
     });
-    const gateway = await gatewayResponse.json();
-    if (!gatewayResponse.ok || !gateway.id) return NextResponse.json({ error: 'Payment gateway could not create an order. Please try again.' }, { status: 502 });
-    const reservation = await supabaseAdmin.rpc('reserve_order_stock_for_payment_idempotent', {
-      p_order: { user_id: auth.user.id, customer_name: customerName, email, phone, address, city, state, pincode, items: requested, coupon_code: couponCode },
-      p_gateway_order_id: gateway.id, p_amount_paise: amountPaise, p_checkout_key: text(body.idempotency_key),
-    });
-    if (reservation.error) {
-      const couponFailure = /COUPON:/i.test(reservation.error.message || '');
-      return NextResponse.json({ error: couponFailure ? 'Coupon could not be reserved. Reapply it and try again.' : 'Stock changed or could not be reserved. Refresh your bag and try again.' }, { status: 409 });
+    if (begin.error) return NextResponse.json({ error: 'Could not reserve inventory for this payment. Please retry.' }, { status: 409 });
+    const attempt = begin.data;
+    if (attempt?.action === 'busy') {
+      return NextResponse.json({ error: 'Your payment attempt is already being prepared. Wait briefly and retry.' }, { status: 409, headers: { 'Retry-After': String(attempt.retry_after_seconds || 15) } });
     }
-    const reservedIntent = reservation.data;
-    if (!reservedIntent?.gateway_order_id || Math.round(Number(reservedIntent.total_amount) * 100) !== amountPaise) return NextResponse.json({ error: 'Payment reservation could not be confirmed. Please refresh checkout.' }, { status: 409 });
-    return NextResponse.json({ key_id: keyId, gateway_order_id: reservedIntent.gateway_order_id, amount: amountPaise, currency: 'INR' });
+    if (attempt?.action === 'reuse' && attempt.gateway_order_id) {
+      if (Number(attempt.amount_paise) !== amountPaise) return NextResponse.json({ error: 'Cart changed. Refresh checkout to start a new payment.' }, { status: 409 });
+      return NextResponse.json({ key_id: keyId, gateway_order_id: attempt.gateway_order_id, amount: amountPaise, currency: 'INR' });
+    }
+    if (attempt?.action !== 'create' || !attempt.reservation_token || Number(attempt.amount_paise) !== amountPaise) {
+      return NextResponse.json({ error: 'Checkout reservation could not be confirmed. Refresh your bag.' }, { status: 409 });
+    }
+
+    let gateway;
+    try {
+      const gatewayResponse = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: { Authorization: 'Basic ' + Buffer.from(keyId + ':' + keySecret).toString('base64'), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: amountPaise, currency: 'INR',
+          receipt: 'll_' + attempt.reservation_token.replace(/^pending_/, '').slice(0, 32),
+          notes: { user_id: auth.user.id, checkout_key: checkoutKey },
+        }),
+        cache: 'no-store',
+      });
+      gateway = await gatewayResponse.json();
+      if (!gatewayResponse.ok || !gateway.id) {
+        await supabaseAdmin.rpc('release_payment_checkout_reservation', {
+          p_user_id: auth.user.id, p_checkout_key: checkoutKey, p_reservation_token: attempt.reservation_token,
+        });
+        return NextResponse.json({ error: 'Payment gateway could not create an order. Inventory was released; please retry.' }, { status: 502 });
+      }
+    } catch {
+      await supabaseAdmin.rpc('release_payment_checkout_reservation', {
+        p_user_id: auth.user.id, p_checkout_key: checkoutKey, p_reservation_token: attempt.reservation_token,
+      });
+      return NextResponse.json({ error: 'Payment gateway request failed. Inventory reservation was released; please retry.' }, { status: 502 });
+    }
+
+    let finalized = await supabaseAdmin.rpc('complete_payment_checkout_attempt', {
+      p_user_id: auth.user.id, p_checkout_key: checkoutKey,
+      p_reservation_token: attempt.reservation_token, p_gateway_order_id: gateway.id,
+    });
+    if (finalized.error) {
+      finalized = await supabaseAdmin.rpc('complete_payment_checkout_attempt', {
+        p_user_id: auth.user.id, p_checkout_key: checkoutKey,
+        p_reservation_token: attempt.reservation_token, p_gateway_order_id: gateway.id,
+      });
+    }
+    if (finalized.error || !finalized.data?.gateway_order_id) {
+      return NextResponse.json({ error: 'Payment order was created but could not be finalized. Retry shortly with the same checkout session.' }, { status: 503 });
+    }
+    return NextResponse.json({ key_id: keyId, gateway_order_id: gateway.id, amount: amountPaise, currency: 'INR' });
   } catch {
     return NextResponse.json({ error: 'Could not start secure online payment. Please try again.' }, { status: 500 });
   }
