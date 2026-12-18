@@ -117,7 +117,8 @@ export async function POST(request) {
     if (error) return databaseErrorResponse(error);
     return NextResponse.json({ success: true, product: data });
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Product save failed' }, { status: 500 });
+    console.error('Admin product save error:', error);
+    return NextResponse.json({ error: 'Product save failed.' }, { status: 500 });
   }
 }
 
