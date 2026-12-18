@@ -360,7 +360,7 @@ export default function Checkout() {
               <div style={{ margin: '14px 0', padding: 14, background: '#fff', borderRadius: 12 }}>
                 <label htmlFor="coupon-code" style={{ display: 'block', fontWeight: 700, marginBottom: 8 }}>Coupon code</label>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <input id="coupon-code" value={couponCode} onChange={e => { setCouponCode(e.target.value.toUpperCase().slice(0, 32)); setCouponQuote(null); setCouponMessage(''); }} placeholder="Enter coupon code" maxLength={32} style={{ ...inputStyle, flex: '1 1 130px', minWidth: 0, marginBottom: 0 }} />
+                  <input id="coupon-code" value={couponCode} onChange={e => { setCouponCode(e.target.value.toUpperCase().slice(0, 32)); setCouponQuote(null); setCouponMessage(''); setPaymentAttemptKey(''); }} placeholder="Enter coupon code" maxLength={32} style={{ ...inputStyle, flex: '1 1 130px', minWidth: 0, marginBottom: 0 }} />
                   <button type="button" onClick={applyCoupon} disabled={couponLoading || !couponCode.trim()} className="kids-button">{couponLoading ? 'Checking…' : 'Apply'}</button>
                 </div>
                 {couponMessage && <p role="status" aria-live="polite" style={{ color: couponQuote ? '#16834c' : '#b42318', fontSize: 13 }}>{couponMessage}</p>}
