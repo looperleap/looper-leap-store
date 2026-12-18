@@ -54,6 +54,15 @@ jobs:
           PGDATABASE: postgres
           POSTGRES_PASSWORD: postgres
 
+      - name: Run GST invoice PostgreSQL integration tests
+        run: bash scripts/test-stage13-gst-postgres.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGDATABASE: postgres
+          POSTGRES_PASSWORD: postgres
+
       - name: Build production app
         run: npm run build
         env:
