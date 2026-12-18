@@ -76,11 +76,13 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, product: updated, uploadedCount: uploaded.length });
   } catch (error) {
-    // Best-effort rollback for files uploaded before a later upload/database error.
-    if (uploadedPaths.length) {
-      await supabaseAdmin.storage.from('product-images').remove(uploadedPaths).catch(() => {});
-    }
-    return NextResponse.json({ error: error.message || 'Image upload failed.' }, { status: 500 });
+    // Preserve any uploaded objects after an ambiguous database failure:
+    // deleting them could break a product update that committed before a
+    // network error was returned. Unreferenced objects can be reconciled later.
+    return NextResponse.json({
+      error: error.message || 'Image upload failed.',
+      uploadedFilesPreserved: uploadedPaths.length > 0,
+    }, { status: 500 });
   }
 }
 
