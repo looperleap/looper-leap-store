@@ -10,7 +10,7 @@ export async function POST(request) {
   const uploadedPaths = [];
   const contentLength = request.headers.get('content-length');
   const maximumRequestBytes = 8 * 8 * 1024 * 1024 + 64 * 1024;
-  if (contentLength !== null && !/^\\d+$/.test(contentLength)) {
+  if (contentLength !== null && !/^\d+$/.test(contentLength)) {
     return NextResponse.json({ error: 'Invalid upload request length.' }, { status: 400 });
   }
   if (contentLength !== null && Number(contentLength) > maximumRequestBytes) {
