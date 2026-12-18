@@ -96,15 +96,21 @@ export async function POST(request) {
       });
       gateway = await gatewayResponse.json();
       if (!gatewayResponse.ok || !gateway.id) {
-        await supabaseAdmin.rpc('release_payment_checkout_reservation', {
+        const released = await supabaseAdmin.rpc('release_payment_checkout_reservation', {
           p_user_id: auth.user.id, p_checkout_key: checkoutKey, p_reservation_token: attempt.reservation_token,
         });
+        if (released.error || released.data !== true) {
+          return NextResponse.json({ error: 'Gateway order failed, but the inventory hold could not be confirmed as released. Do not retry with a new cart; wait briefly and contact support if the hold remains.' }, { status: 503 });
+        }
         return NextResponse.json({ error: 'Payment gateway could not create an order. Inventory was released; please retry.' }, { status: 502 });
       }
     } catch {
-      await supabaseAdmin.rpc('release_payment_checkout_reservation', {
+      const released = await supabaseAdmin.rpc('release_payment_checkout_reservation', {
         p_user_id: auth.user.id, p_checkout_key: checkoutKey, p_reservation_token: attempt.reservation_token,
       });
+      if (released.error || released.data !== true) {
+        return NextResponse.json({ error: 'Gateway request failed and inventory release could not be confirmed. The short reservation lease will recover automatically; retry shortly.' }, { status: 503 });
+      }
       return NextResponse.json({ error: 'Payment gateway request failed. Inventory reservation was released; please retry.' }, { status: 502 });
     }
 
