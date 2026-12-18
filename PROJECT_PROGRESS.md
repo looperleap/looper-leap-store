@@ -15,9 +15,9 @@ Last updated: 2026-12-18
 ## Repository
 - Repository: `looperleap/looper-leap-store`
 - Development branch: `feature/india-only-storefront-phase1`
-- Latest Development HEAD at this checkpoint: `658482138aa20ed9ee76984625f7a915febb8ecb`
+- Latest Development HEAD at this checkpoint: `6380527997172dc8b07f84c02cb9eccb774ea734`
 - PR: #29 (open, draft, mergeable; head tracks Development branch).
-- Latest CI for `1d726dffe2f69ff921de4ceabc33da3a3450d2e0`: 2/2 `production-build` checks passed. CI for commit `29425000d62e0d7ccc6e589f0240468915628115` passed 2/2. CI for `c8a170c50f7cc97a4568d5f2d72f23c830f0501e` passed 2/2. CI for current HEAD `658482138aa20ed9ee76984625f7a915febb8ecb` is queued; final result pending.
+- Latest CI for `1d726dffe2f69ff921de4ceabc33da3a3450d2e0`: 2/2 `production-build` checks passed. CI for commit `29425000d62e0d7ccc6e589f0240468915628115` passed 2/2. CI for `c8a170c50f7cc97a4568d5f2d72f23c830f0501e` passed 2/2. CI for current HEAD `6380527997172dc8b07f84c02cb9eccb774ea734` passed 2/2 `production-build` checks. This includes `npm test` and `npm run build`.
 - Previous commit `4b43cec517f83179300dfb41d04e1c0e3dc234f1` includes compatibility fixes for customer/admin returns APIs when refund columns are absent. Refunded status is blocked until refund settlement columns exist.
 
 ## Supabase
@@ -67,7 +67,7 @@ Last updated: 2026-12-18
 2. Complete route-by-route and UI review; fix issues only on Development branch.
 3. Re-run and verify the webhook regression test and full CI after latest commit.
 3. Investigate payment idempotency: Razorpay gateway order is currently created before DB idempotency reservation; avoid duplicate charge risk and orphan orders with a tested safe design.
-4. Verify current HEAD CI (tests and production build) after the latest checkout-fingerprint and image-upload changes.
+4. Continue review of all remaining UI/API paths; CI is green for current HEAD.
 5. Verify returns migration compatibility and admin/customer UI handling when refund fields are unavailable.
 6. Review GST invoice seller/tax assumptions; SQL source is corrected but not applied or executed. Review order invoice API, shipping/tracking workflow, inventory, coupons, auth, storage, image upload, and mobile/desktop UI.
 7. Add/run meaningful unit/integration/regression tests; ensure build and CI pass on final HEAD.
@@ -77,4 +77,4 @@ Last updated: 2026-12-18
 11. After verified production completion, report commit SHA, Supabase state, Vercel deployment, URL, test evidence, pending issues; stop for Stage 02 approval.
 
 ## Next action
-Poll CI for current HEAD `658482138aa20ed9ee76984625f7a915febb8ecb`; continue admin/mobile UI, GST and returns workflow review. Do not execute migrations on Production. Do not execute migrations on Production.
+Continue final admin/mobile UI, GST and returns workflow review; CI 2/2 passed on `6380527997172dc8b07f84c02cb9eccb774ea734`. Do not execute migrations on Production. Do not execute migrations on Production.
