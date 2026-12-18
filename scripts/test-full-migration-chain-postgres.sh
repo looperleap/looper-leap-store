@@ -167,6 +167,25 @@ begin
   if not (select relrowsecurity from pg_class where oid='public.payment_intents'::regclass) then
     raise exception 'RLS is not enabled on payment_intents';
   end if;
+
+  foreach required_table in array array['payment_intents','payment_checkout_keys','payment_attempts','payment_webhook_events'] loop
+    if not (select relrowsecurity from pg_class where oid=('public.' || required_table)::regclass) then
+      raise exception 'RLS is not enabled on %', required_table;
+    end if;
+    if has_table_privilege('anon', 'public.' || required_table, 'SELECT')
+       or has_table_privilege('authenticated', 'public.' || required_table, 'SELECT')
+       or has_table_privilege('anon', 'public.' || required_table, 'INSERT')
+       or has_table_privilege('authenticated', 'public.' || required_table, 'INSERT')
+       or has_table_privilege('anon', 'public.' || required_table, 'UPDATE')
+       or has_table_privilege('authenticated', 'public.' || required_table, 'UPDATE')
+       or has_table_privilege('anon', 'public.' || required_table, 'DELETE')
+       or has_table_privilege('authenticated', 'public.' || required_table, 'DELETE') then
+      raise exception 'Client role has direct privileges on %', required_table;
+    end if;
+    if not has_table_privilege('service_role', 'public.' || required_table, 'SELECT') then
+      raise exception 'service_role lacks expected access to %', required_table;
+    end if;
+  end loop;
   if not exists (select 1 from storage.buckets where id='product-images') then
     raise exception 'product-images storage bucket was not configured';
   end if;
