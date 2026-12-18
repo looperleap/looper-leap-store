@@ -107,6 +107,7 @@ begin
     v_search = ''
     or position(v_search in lower(coalesce(u.email, ''))) > 0
     or position(v_search in lower(coalesce(u.phone, ''))) > 0
+    or position(v_search in lower(coalesce(u.raw_user_meta_data->>'phone', ''))) > 0
     or position(v_search in lower(coalesce(u.raw_user_meta_data->>'full_name', ''))) > 0
   )
   and (
@@ -142,6 +143,7 @@ begin
       v_search = ''
       or position(v_search in lower(coalesce(u.email, ''))) > 0
       or position(v_search in lower(coalesce(u.phone, ''))) > 0
+    or position(v_search in lower(coalesce(u.raw_user_meta_data->>'phone', ''))) > 0
       or position(v_search in lower(coalesce(u.raw_user_meta_data->>'full_name', ''))) > 0
     )
     and (
