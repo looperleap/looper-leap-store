@@ -309,3 +309,8 @@ Continue static route, migration, automated-test and security review on the Deve
 - Added `docs/project-1-external-credentials-checklist.md` to track Razorpay Test Mode, carrier sandbox, isolated Supabase, email sender/SMTP and product HSN/GST data requirements without collecting secrets in chat.
 - Added `docs/storage-backup-restore-zero-cost.md` earlier in this continuation; the method is local Docker + Supabase CLI recursive object copy + manifest/hash + restore into a separate local stack. No Storage backup was run and no Production credentials/data were accessed.
 - Latest Development HEAD before this documentation update: `4019672b13a392035fa79982471e08d893d73038`. New exact-head CI is pending; no pass claim until its push and PR workflows complete.
+
+
+## Exact RLS predicate CI result — 2026-12-18
+- Commit `40555d10ec153fbca46d0d107b226290249e869e`: Push run `50325690289` and PR run `50325699126` both SUCCESS. The full migration-chain step, including explicit RLS predicate assertions, passed; all configured workflow steps and Next.js build passed.
+- Exact follow-on commit `4019672b13a392035fa79982471e08d893d73038` adds the external credential checklist document. Its push run `50325872712` and PR run `50325881471` are still in progress. Progress docs have since been updated; latest docs-only HEAD CI is queued/pending.
