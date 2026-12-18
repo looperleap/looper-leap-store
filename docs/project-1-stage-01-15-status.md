@@ -126,3 +126,11 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 ## Evidence correction for commit 79d5874 — important
 - Exact-file recheck at `79d5874e159735e2393fd7cd6d359f7a201b9830` shows its full-chain script listed only the earlier 14 migrations. It did NOT contain the Stage 01 API protections migration and did NOT contain pg_dump/pg_restore. This corrects an earlier overstatement in this document. CI #452/#453 passed, but cannot be used as evidence for Stage 01 or backup/restore.
 - The later implementation commit `070185ccfd0fae5737e4a045517484daee760e5e` contains the Stage 01 migration, dedicated Stage 01 PostgreSQL test, 15-minute window reset assertion and disposable pg_dump/pg_restore round-trip. Both CI #552 (`50318830268`) and #553 (`50318840430`) passed all steps including build.
+
+
+## Stage 13 seller configuration update — 2026-12-18
+- Added only the user-provided Business Name `LOOPER TEX` and GSTIN `33AUBPA4544Q1ZM` to Development source config (`lib/gst-seller-config.mjs`) and `.env.example`. The Admin GST invoice API uses the supplied GSTIN as its default; it does not map the business display name into the legal-name field.
+- Legal Name, registered address, seller State Code and PIN code remain blank/unset. GST-inclusive pricing confirmation remains false. The invoice API stays fail-closed until all required fields are verified and configured.
+- GSTIN's leading `33` is noted but not accepted as independent State Code verification. No unconfirmed value was inferred.
+- Added `lib/gst-seller-config.test.mjs` to ensure unconfirmed values remain blank. Stage 13 SQL tests continue to use a synthetic test-only GSTIN and create disposable `gst_invoice_test`; no owner GSTIN or Production database is used by tests.
+- PENDING: verify GST portal legal name, registered address, State Code and registered PIN, and obtain explicit GST-inclusive price confirmation. No statutory invoice should be issued before this.
