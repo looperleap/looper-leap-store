@@ -214,3 +214,13 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Local run sequence is documented in `docs/storage-backup-restore-zero-cost.md`: Docker Desktop, `supabase start`, `supabase status`, then local Storage backup/restore script. Official CLI documentation confirms local start requires a project config/container runtime and applies local migrations; recommended RAM is 7 GB.
 - Current HEAD `e32c83857be06bcc1633e43fd885e6c44db39ca4`: Push `50329020546` / PR `50329028833` in progress at update; exact-head CI pending.
 - Actual local Storage object backup/restore, SHA-256 comparison and Storage API RLS runtime checks remain PENDING because Docker/Supabase CLI/psql are unavailable in this model runtime.
+
+
+## Online coupon hardening — verified CI — 2026-12-18
+- Exact commit `40acdbcc77bea60ac7649d9e55e9fcb8206d461f`: Push `50330307286` SUCCESS; PR `50330320073` SUCCESS. All workflow steps passed: Node tests, Storage script bash syntax, migration inventory, full migration chain twice, Stage 01, Razorpay, GST, Stage 11–14, coupon concurrency and Next.js build.
+- Added `online_coupon_reservation_ready()` fail-closed preflight so online coupon checkout only proceeds when payment-intent reservation, redemption-capacity and pending-coupon-term guard triggers are enabled for normal sessions.
+- Added a coupon-term update guard: coupon terms/eligibility/active window/limits cannot change while an active online reservation holds capacity; usage_count-only changes remain permitted. Disposable PostgreSQL tests verify this behaviour and trigger readiness.
+- Exact-head integration coverage includes total and per-customer pending quota, COD-vs-online contention, gateway failure release/stock restore, successful capture/redemption, used-coupon rejection and term immutability.
+- Local Storage script metadata export uses stable common columns and the backup directory is gitignored. Local Docker Storage runtime and SHA-256 object restore still PENDING because Docker/Supabase CLI/psql are unavailable in the current execution runtime.
+- Current branch HEAD before this docs update: `40acdbcc77bea60ac7649d9e55e9fcb8206d461f`; PR #29 remains open/draft/unmerged.
+- Production remained untouched; no Vercel write testing, Main merge, deployment, paid upgrade or live transaction.
