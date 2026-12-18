@@ -95,7 +95,7 @@ export async function POST(request) {
         cache: 'no-store',
       });
       gateway = await gatewayResponse.json();
-      if (!gatewayResponse.ok || !gateway.id) {
+      if (!gatewayResponse.ok || !/^order_[A-Za-z0-9]+$/.test(gateway.id || '') || Number(gateway.amount) !== amountPaise || gateway.currency !== 'INR') {
         const released = await supabaseAdmin.rpc('release_payment_checkout_reservation', {
           p_user_id: auth.user.id, p_checkout_key: checkoutKey, p_reservation_token: attempt.reservation_token,
         });
