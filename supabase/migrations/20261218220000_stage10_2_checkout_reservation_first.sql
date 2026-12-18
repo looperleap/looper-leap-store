@@ -78,7 +78,11 @@ begin
 
   if v_key.gateway_order_status='Ready' and v_key.gateway_order_id is not null then
     select * into v_intent from public.payment_intents where gateway_order_id=v_key.gateway_order_id;
-    if found and v_intent.status='Reserved' and v_intent.expires_at>now() then
+    if not found then raise exception 'Idempotent checkout points to a missing payment intent'; end if;
+    if v_intent.status='Paid' then
+      return jsonb_build_object('action','paid','order_id',v_intent.order_id);
+    end if;
+    if v_intent.status='Reserved' and v_intent.expires_at>now() then
       return jsonb_build_object('action','reuse','gateway_order_id',v_intent.gateway_order_id,
         'amount_paise',round(v_intent.total_amount*100)::bigint);
     end if;
