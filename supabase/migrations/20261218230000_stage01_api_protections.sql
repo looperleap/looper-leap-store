@@ -66,7 +66,8 @@ create or replace function public.admin_list_customers(
   p_page_size integer default 25,
   p_search text default '',
   p_sort_by text default 'created_at',
-  p_sort_direction text default 'desc'
+  p_sort_direction text default 'desc',
+  p_email_status text default 'all'
 ) returns jsonb
 language plpgsql
 security definer
@@ -92,13 +93,19 @@ begin
   if p_sort_direction is null or p_sort_direction not in ('asc', 'desc') then
     raise exception 'Invalid customer sort direction';
   end if;
+  if p_email_status is null or p_email_status not in ('all', 'verified', 'pending') then
+    raise exception 'Invalid customer email status filter';
+  end if;
 
   select count(*) into v_total
   from auth.users u
   where v_search = ''
      or position(v_search in lower(coalesce(u.email, ''))) > 0
      or position(v_search in lower(coalesce(u.phone, ''))) > 0
-     or position(v_search in lower(coalesce(u.raw_user_meta_data->>'full_name', ''))) > 0;
+     or position(v_search in lower(coalesce(u.raw_user_meta_data->>'full_name', ''))) > 0)
+    and (p_email_status = 'all'
+      or (p_email_status = 'verified' and u.email_confirmed_at is not null)
+      or (p_email_status = 'pending' and u.email_confirmed_at is null));
 
   select coalesce(jsonb_agg(to_jsonb(rows) - 'sort_name'), '[]'::jsonb)
     into v_customers
@@ -116,7 +123,10 @@ begin
     where v_search = ''
        or position(v_search in lower(coalesce(u.email, ''))) > 0
        or position(v_search in lower(coalesce(u.phone, ''))) > 0
-       or position(v_search in lower(coalesce(u.raw_user_meta_data->>'full_name', ''))) > 0
+       or position(v_search in lower(coalesce(u.raw_user_meta_data->>'full_name', ''))) > 0)
+      and (p_email_status = 'all'
+        or (p_email_status = 'verified' and u.email_confirmed_at is not null)
+        or (p_email_status = 'pending' and u.email_confirmed_at is null))
     order by
       case when p_sort_by = 'created_at' and p_sort_direction = 'asc' then u.created_at end asc nulls last,
       case when p_sort_by = 'created_at' and p_sort_direction = 'desc' then u.created_at end desc nulls last,
@@ -139,8 +149,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.admin_list_customers(integer, integer, text, text, text) from public, anon, authenticated;
-grant execute on function public.admin_list_customers(integer, integer, text, text, text) to service_role;
+revoke all on function public.admin_list_customers(integer, integer, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.admin_list_customers(integer, integer, text, text, text, text) to service_role;
  or p_limit is null or p_limit < 1 or p_limit > 10 then
     raise exception 'Invalid tracking rate-limit request';
   end if;
