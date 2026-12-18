@@ -394,3 +394,10 @@ Continue static route, migration, automated-test and security review on the Deve
 - Exact-head database CI proves disposable PostgreSQL migration, RLS/RPC, tracking rate limit, admin customer pagination, payment reservation, GST invoice, returns/refund evidence, coupon quota and inventory concurrency suites. These tests do not touch Production.
 - API & Security Audit remains IN PROGRESS; remaining source-review work includes image-upload multipart abuse bounds and gallery update race handling, per-route field bounds for remaining JSON endpoints, and a final RPC/RLS/Storage privilege inventory. Authenticated browser write testing remains blocked until isolated non-Production Supabase is proven.
 - Refund E2E remains blocked by captured Test Mode payment/refund API permission; GST Product Master remains blocked by per-SKU HSN/rate confirmation; Storage runtime policy tests and all backup/restore/SHA-256 work remain deferred / POST-LAUNCH PENDING as instructed.
+
+
+## API & Security Audit — Admin image upload hardening — 2026-12-18
+- Commit `7c198254d83291bc72ebb201ec864d87d497b17e` adds a declared multipart Content-Length ceiling of 64 MiB plus bounded multipart overhead before parsing, and converts malformed multipart parsing to HTTP 400. This is a declared-length guard; chunked/no-length request streaming still relies on the hosting platform's request-size ceiling and is not claimed as a complete streaming parser.
+- Commit `39feddcf8bff8c3a6904746eae5b16db80a76af1` corrects the Content-Length digit validator. Exact-head Push run `50336250444` and PR run `50336259401` are IN PROGRESS.
+- Existing per-file checks remain: up to 8 files, each 8 MiB maximum, JPEG/PNG/WebP MIME and file-signature validation; route is Admin allowlist protected.
+- Remaining source-level review: concurrent gallery updates can race when multiple Admin edits read the same current gallery; implement/verify atomic append or compare-and-swap before declaring image upload fully audited. Review chunked upload behavior against the hosting platform's documented limit. API audit is still IN PROGRESS.

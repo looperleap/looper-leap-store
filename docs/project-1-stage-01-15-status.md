@@ -271,3 +271,10 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - API route inventory has 21 routes. Shared Admin allowlist / customer-session static route inventory tests are in CI. RLS/RPC source review confirms browser-role revocation and service_role grants for core application tables and reviewed payment/coupon/tracking/customer/GST functions. Storage bucket config is public-read, 8 MiB, JPEG/PNG/WebP; Admin image upload validates file signatures.
 - Audit remains IN PROGRESS. Remaining: multipart image upload request-size/stream bounds and concurrent gallery update handling; input size bounds for other JSON endpoints; final SQL function/RLS/Storage privilege matrix. No authenticated write-capable browser/API E2E until isolated non-Production Supabase is proven.
 - Refund E2E, per-SKU GST HSN/rate master and carrier sandbox are externally pending. Storage runtime policy verification is separate from Backup/Restore; all Backup/Restore and SHA-256 activity is POST-LAUNCH PENDING.
+
+
+## API & Security Audit — image upload request size guard — 2026-12-18
+- `7c198254d83291bc72ebb201ec864d87d497b17e` adds a 64 MiB plus multipart-overhead Content-Length ceiling before form parsing and returns 400 for malformed multipart bodies. Per-file 8 MiB and max-8 count plus MIME/signature checks remain in place.
+- `39feddcf8bff8c3a6904746eae5b16db80a76af1` fixes the digit-only Content-Length validator. Push CI `50336250444` and PR CI `50336259401` IN PROGRESS at documentation time.
+- Limitation explicitly retained: this is a declared Content-Length guard, not a streaming multipart byte counter; no-length/chunked upload behavior still depends on the hosting platform's body limit. Concurrent Admin gallery edits can race and are still a source-review item.
+- API & Security Audit remains IN PROGRESS; do not mark complete until image-gallery concurrency and remaining per-route input limits are addressed, exact-head CI passes, and the RPC/RLS/Storage privilege inventory is complete. Browser write E2E remains blocked until non-Production Supabase isolation is proven.
