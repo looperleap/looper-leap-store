@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 import { isAdminRequest } from '@/lib/admin-auth';
-import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 import { getIndianStateCode } from '@/lib/india-only.mjs';
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
