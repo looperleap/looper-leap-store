@@ -18,6 +18,7 @@ EXPECTED=(
   "20261218220000_stage10_2_checkout_reservation_first.sql"
   "20261218230000_stage01_api_protections.sql"
   "20261218240000_stage12_online_coupon_reservations.sql"
+  "20261218250000_stage01_product_gallery_cas.sql"
 )
 for file in "${EXPECTED[@]}"; do
   test -f "$DIR/$file" || { echo "Missing migration: $file" >&2; exit 1; }
@@ -38,5 +39,6 @@ grep -q "alter table public.payment_checkout_keys" "$DIR/20261218220000_stage10_
 grep -q "create table if not exists public.coupon_payment_reservations" "$DIR/20261218240000_stage12_online_coupon_reservations.sql"
 grep -q "payment_intent_coupon_reservation" "$DIR/20261218240000_stage12_online_coupon_reservations.sql"
 grep -q "create or replace function public.process_razorpay_webhook" "$DIR/20261217201000_stage10_1_razorpay_hardening.sql"
+grep -q "update_product_image_gallery" "$DIR/20261218250000_stage01_product_gallery_cas.sql"
 echo "Migration manifest and critical dependency-order checks passed."
 echo "Note: this is an inventory/dependency-order check, not a full-chain apply test."

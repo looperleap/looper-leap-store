@@ -72,6 +72,7 @@ MIGRATIONS=(
   "20261218220000_stage10_2_checkout_reservation_first.sql"
   "20261218230000_stage01_api_protections.sql"
   "20261218240000_stage12_online_coupon_reservations.sql"
+  "20261218250000_stage01_product_gallery_cas.sql"
 )
 
 apply_chain() {
@@ -164,6 +165,14 @@ begin
   end if;
   if not exists (select 1 from pg_proc where oid='public.process_razorpay_webhook(text,text,jsonb)'::regprocedure) then
     raise exception 'process_razorpay_webhook function missing';
+  end if;
+  if not exists (select 1 from pg_proc where oid='public.update_product_image_gallery(uuid,text,text[],text[])'::regprocedure) then
+    raise exception 'update_product_image_gallery function missing';
+  end if;
+  if has_function_privilege('anon','public.update_product_image_gallery(uuid,text,text[],text[])','EXECUTE')
+     or has_function_privilege('authenticated','public.update_product_image_gallery(uuid,text,text[],text[])','EXECUTE')
+     or not has_function_privilege('service_role','public.update_product_image_gallery(uuid,text,text[],text[])','EXECUTE') then
+    raise exception 'Product gallery RPC must be service_role-only';
   end if;
 
   if not (select relrowsecurity from pg_class where oid='public.products'::regclass) then
@@ -384,4 +393,16 @@ psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.release_payment_check
 echo "PASS: all ${#MIGRATIONS[@]} migrations applied in order twice to disposable database $DB_NAME"
 echo "PASS: schema object counts stable after duplicate execution: $FIRST_SNAPSHOT"
 echo "PASS: disposable pg_dump / pg_restore round-trip preserved schema and fixture rows"
+# Product gallery compare-and-swap prevents concurrent Admin edits from overwriting each other.
+GALLERY_PRODUCT="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into public.products(id,name,slug,category,mrp,sale_price,stock_qty,sizes,image_url,image_urls)
+values('$GALLERY_PRODUCT','Gallery CAS Test','gallery-cas-test','Baby',100,100,1,array['M'],null,'{}');"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.update_product_image_gallery('$GALLERY_PRODUCT',null,'{}',array['https://images.example/one.jpg']);" >/dev/null
+if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.update_product_image_gallery('$GALLERY_PRODUCT',null,'{}',array['https://images.example/stale.jpg']);" >/tmp/gallery-stale-write.out 2>&1; then
+  echo "Stale product gallery write unexpectedly overwrote a concurrent edit" >&2; exit 1
+fi
+test "$(psql -X -At -d "$DB_NAME" -c "select image_url from public.products where id='$GALLERY_PRODUCT';")" = "https://images.example/one.jpg"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.update_product_image_gallery('$GALLERY_PRODUCT','https://images.example/one.jpg',array['https://images.example/one.jpg'],array['https://images.example/one.jpg','https://images.example/two.jpg']);" >/dev/null
+test "$(psql -X -At -d "$DB_NAME" -c "select cardinality(image_urls) from public.products where id='$GALLERY_PRODUCT';")" = "2"
+
 echo "PASS: required tables, columns, RPCs, RLS and product-images bucket verified"

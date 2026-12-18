@@ -79,13 +79,18 @@ export async function POST(request) {
     }
 
     const images = (replace ? uploaded : [...current, ...uploaded]).slice(0, 8);
-    const { data: updated, error: updateError } = await supabaseAdmin
-      .from('products')
-      .update({ image_urls: images, image_url: images[0] || null })
-      .eq('id', product.id)
-      .select('id,slug,image_url,image_urls')
-      .single();
-    if (updateError) throw updateError;
+    const { data: updated, error: updateError } = await supabaseAdmin.rpc('update_product_image_gallery', {
+      p_product_id: product.id,
+      p_expected_image_url: product.image_url,
+      p_expected_image_urls: product.image_urls || [],
+      p_new_image_urls: images,
+    });
+    if (updateError) {
+      if ((updateError.message || '').includes('PRODUCT_GALLERY_CONFLICT')) {
+        return NextResponse.json({ error: 'Product gallery changed while these files were uploading. Refresh and retry; uploaded files were preserved.', uploadedFilesPreserved: true }, { status: 409 });
+      }
+      throw updateError;
+    }
 
     return NextResponse.json({ success: true, product: updated, uploadedCount: uploaded.length });
   } catch (error) {
@@ -119,10 +124,18 @@ export async function PUT(request) {
     if (images.some((url) => !previous.includes(url))) {
       return NextResponse.json({ error: 'Image list contains an unknown image.' }, { status: 400 });
     }
-    const { data: updated, error: updateError } = await supabaseAdmin
-      .from('products').update({ image_urls: images, image_url: images[0] || null })
-      .eq('id', product.id).select('id,slug,image_url,image_urls').single();
-    if (updateError) throw updateError;
+    const { data: updated, error: updateError } = await supabaseAdmin.rpc('update_product_image_gallery', {
+      p_product_id: product.id,
+      p_expected_image_url: product.image_url,
+      p_expected_image_urls: product.image_urls || [],
+      p_new_image_urls: images,
+    });
+    if (updateError) {
+      if ((updateError.message || '').includes('PRODUCT_GALLERY_CONFLICT')) {
+        return NextResponse.json({ error: 'Product gallery changed concurrently. Refresh and retry.' }, { status: 409 });
+      }
+      throw updateError;
+    }
 
     // Detach removed gallery URLs from the active product, but retain the
     // Storage objects so historical order snapshots and archived references
