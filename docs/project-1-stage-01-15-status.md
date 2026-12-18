@@ -178,3 +178,8 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Added `docs/project-1-external-credentials-checklist.md` covering Razorpay Test Mode, India carrier sandbox, isolated Supabase backend, email delivery configuration and per-product HSN/GST data.
 - Zero-cost local Storage backup/restore procedure remains documented but not executed; actual Storage RLS runtime verification is pending local stack reconciliation. Production has not been accessed.
 - Latest Development HEAD before this docs update: `4019672b13a392035fa79982471e08d893d73038`; docs commit and exact-head CI must still be verified.
+
+
+## RLS predicate CI verification — 2026-12-18
+- `40555d10ec153fbca46d0d107b226290249e869e`: Push `50325690289` and PR `50325699126` both SUCCESS, including full migration chain, explicit product/order/coupon RLS predicate assertions, privileged-table browser-policy denial, and build.
+- Follow-on credential checklist commit `4019672b13a392035fa79982471e08d893d73038` push `50325872712` / PR `50325881471` remain in progress; latest docs-only commit needs its own CI verification.
