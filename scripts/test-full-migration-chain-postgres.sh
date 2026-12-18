@@ -10,9 +10,13 @@ set -euo pipefail
 export PGHOST PGPORT PGUSER PGDATABASE
 export PGPASSWORD="${POSTGRES_PASSWORD:-${PGPASSWORD:-postgres}}"
 
-DB_NAME="looper_migration_chain_${GITHUB_RUN_ID:-local}_$$_${RANDOM}"
+DB_NAME="looper_migration_chain_${GITHUB_RUN_ID:-local}_$_${RANDOM}"
+RESTORE_DB_NAME="${DB_NAME}_restore"
+BACKUP_FILE="$(mktemp /tmp/looper-migration-backup.XXXXXX.dump)"
 cleanup() {
+  dropdb --if-exists --force "$RESTORE_DB_NAME" >/dev/null 2>&1 || true
   dropdb --if-exists --force "$DB_NAME" >/dev/null 2>&1 || true
+  rm -f "$BACKUP_FILE"
 }
 trap cleanup EXIT
 
@@ -79,26 +83,42 @@ apply_chain() {
 
 apply_chain 1
 
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into auth.users(id) values ('00000000-0000-4000-8000-000000000099');"
+
 snapshot() {
-  psql -X -At -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "
+  local database="$1"
+  psql -X -At -v ON_ERROR_STOP=1 -d "$database" -c "
     select
       (select count(*) from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p','i')),
       (select count(*) from pg_constraint c join pg_class t on t.oid=c.conrelid where t.relnamespace='public'::regnamespace),
       (select count(*) from pg_policies where schemaname='public'),
       (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'),
-      (select count(*) from information_schema.columns where table_schema='public');
+      (select count(*) from information_schema.columns where table_schema='public'),
+      (select count(*) from auth.users);
   "
 }
-FIRST_SNAPSHOT="$(snapshot)"
+FIRST_SNAPSHOT="$(snapshot "$DB_NAME")"
 
 # Apply the same ordered chain a second time. Any duplicate DDL or dependency
 # failure aborts the test immediately.
 apply_chain 2
-SECOND_SNAPSHOT="$(snapshot)"
+SECOND_SNAPSHOT="$(snapshot "$DB_NAME")"
 if [[ "$FIRST_SNAPSHOT" != "$SECOND_SNAPSHOT" ]]; then
   echo "Schema object counts changed on duplicate migration execution." >&2
   echo "First:  $FIRST_SNAPSHOT" >&2
   echo "Second: $SECOND_SNAPSHOT" >&2
+  exit 1
+fi
+
+# Verify a disposable PostgreSQL backup can restore the migrated schema and fixture data.
+pg_dump --format=custom --no-owner --no-acl --file "$BACKUP_FILE" "$DB_NAME"
+createdb "$RESTORE_DB_NAME"
+pg_restore --exit-on-error --no-owner --no-acl --dbname "$RESTORE_DB_NAME" "$BACKUP_FILE"
+RESTORED_SNAPSHOT="$(snapshot "$RESTORE_DB_NAME")"
+if [[ "$FIRST_SNAPSHOT" != "$RESTORED_SNAPSHOT" ]]; then
+  echo "Backup/restore verification changed schema or fixture row counts." >&2
+  echo "Source:   $FIRST_SNAPSHOT" >&2
+  echo "Restored: $RESTORED_SNAPSHOT" >&2
   exit 1
 fi
 
@@ -152,4 +172,5 @@ SQL
 
 echo "PASS: all 14 migrations applied in order twice to disposable database $DB_NAME"
 echo "PASS: schema object counts stable after duplicate execution: $FIRST_SNAPSHOT"
+echo "PASS: disposable pg_dump / pg_restore round-trip preserved schema and fixture rows"
 echo "PASS: required tables, columns, RPCs, RLS and product-images bucket verified"
