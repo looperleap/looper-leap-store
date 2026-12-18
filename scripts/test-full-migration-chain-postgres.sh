@@ -328,6 +328,11 @@ assert json.loads(sys.argv[1])['action']=='create'
 PY
 ONLINE_TOKEN=$(psql -X -At -d "$DB_NAME" -c "select reservation_token from public.payment_checkout_keys where user_id='$ONLINE_USER_ONE' and checkout_key='$ONLINE_KEY_ONE';")
 test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.coupon_payment_reservations where status='Reserved';")" = "1"
+# Coupon terms cannot be edited while a payment is holding the quota.
+if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "update public.coupons set active=false where code='ONLINEONE';" >/tmp/coupon-edit-pending.out 2>&1; then
+  echo "Coupon terms unexpectedly changed during a pending online reservation" >&2; exit 1
+fi
+test "$(psql -X -At -d "$DB_NAME" -c "select active from public.coupons where code='ONLINEONE';")" = "t"
 # Another customer cannot claim the final coupon slot while the first payment is pending.
 if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$ONLINE_ORDER_TWO'::jsonb,9000,'$ONLINE_KEY_TWO');" >/tmp/online-coupon-quota-race.out 2>&1; then
   echo "Second online checkout unexpectedly reserved the last coupon use" >&2; exit 1
