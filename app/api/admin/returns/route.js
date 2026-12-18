@@ -5,14 +5,27 @@ import { isValidReturnStatusTransition, parseRefundSettlement } from '@/lib/indi
 
 export const dynamic = 'force-dynamic';
 
+function missingRefundSchema(error) {
+  return ['42703', 'PGRST204', 'PGRST200'].includes(error?.code) || /column .* does not exist|schema cache/i.test(error?.message || '');
+}
+
 export async function GET(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
-  const { data, error } = await supabaseAdmin.from('order_returns')
+  let { data, error } = await supabaseAdmin.from('order_returns')
     .select('id,order_id,customer_phone,reason,status,refund_amount,refund_method,refund_reference,refund_note,refund_processed_at,created_at,updated_at')
     .order('created_at', { ascending: false }).limit(250);
+  let refundFieldsAvailable = true;
+  if (error && missingRefundSchema(error)) {
+    refundFieldsAvailable = false;
+    const fallback = await supabaseAdmin.from('order_returns')
+      .select('id,order_id,customer_phone,reason,status,created_at')
+      .order('created_at', { ascending: false }).limit(250);
+    data = fallback.data;
+    error = fallback.error;
+  }
   if (error) return NextResponse.json({ error: 'Could not load return requests.' }, { status: 500 });
-  return NextResponse.json({ returns: data || [] });
+  return NextResponse.json({ returns: data || [], refund_fields_available: refundFieldsAvailable });
 }
 
 export async function PATCH(request) {
@@ -48,9 +61,19 @@ export async function PATCH(request) {
         refund_processed_at: new Date().toISOString()
       });
     }
-    const { data, error } = await supabaseAdmin.from('order_returns').update(update)
+    let { data, error } = await supabaseAdmin.from('order_returns').update(update)
       .eq('id', id).eq('status', current.status)
       .select('id,order_id,status,refund_amount,refund_method,refund_reference,refund_processed_at').maybeSingle();
+    if (error && missingRefundSchema(error)) {
+      if (status === 'Refunded') {
+        return NextResponse.json({ error: 'Refund settlement fields are not activated. Apply the reviewed returns migration before recording a refund.' }, { status: 503 });
+      }
+      const fallback = await supabaseAdmin.from('order_returns').update({ status })
+        .eq('id', id).eq('status', current.status)
+        .select('id,order_id,status').maybeSingle();
+      data = fallback.data;
+      error = fallback.error;
+    }
     if (error) throw error;
     if (!data) return NextResponse.json({ error: 'Return request changed concurrently. Refresh and try again.' }, { status: 409 });
     return NextResponse.json({ success: true, return_request: data });
