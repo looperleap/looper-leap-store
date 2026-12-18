@@ -271,3 +271,11 @@ Continue static route, migration, automated-test and security review on the Deve
 - Admin invoice route falls back to the confirmed source config only when the environment variable is absent; an explicit environment value of `false` continues to disable invoice issuance.
 - Stage 13 SQL derives taxable value and GST from the GST-inclusive line amount. No Production schema/data changes were made.
 - Remaining seller details (GST portal legal name, registered address, State Code and PIN) are still blank; invoice issuance remains blocked. Exact latest-head CI is running (push run 50321073040) and is not yet verified.
+
+
+## GST registration certificate details applied — 2026-12-18
+- Read the uploaded amended Government of India GST REG-06 registration certificate (3 pages; issue date 06/07/2026). Page 1 supplies legal name, trade name, GSTIN, principal-place address, Tamil Nadu and PIN; Annexure B page 3 confirms proprietor identity.
+- Development seller configuration now contains legal name `MURUGESAN ANAND BABU`, trade name `LOOPER TEX`, GSTIN `33AUBPA4544Q1ZM`, registered principal-place address `Building No.4/571, Veerapandi Road, Near Tirupur City Police Check Post, Veerapandi Privu, Tiruppur, District Tiruppur, Tamil Nadu - 641605, India`, State Code `33`, PIN `641605`, and GST-inclusive pricing `true`.
+- Admin GST invoice API now falls back to all certificate-backed seller particulars from `gstSellerConfig`; `.env.example` contains the same non-secret configuration. The seller config test asserts all values.
+- GST particulars are transcribed from the user's uploaded certificate, not independently re-queried from the GST portal. HSN/rate and each order's tax snapshot still need valid order data. Do not issue an invoice until latest CI passes and the isolated invoice flow is verified.
+- Source changes are Development-branch only. No Production DB, Main branch, merge or deployment was touched.
