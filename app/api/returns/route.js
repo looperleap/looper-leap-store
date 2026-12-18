@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 import { parseReturnRequest } from '@/lib/india-only.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -45,7 +46,9 @@ export async function POST(request) {
     const { data: auth, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !auth.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
 
-    const input = parseReturnRequest(await request.json());
+    const parsedBody = await readJsonBodyLimited(request, 8192);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Return request is too large.' : 'Invalid JSON request.' }, { status: parsedBody.status });
+    const input = parseReturnRequest(parsedBody.data);
     if (input.error) return NextResponse.json({ error: input.error }, { status: 400 });
 
     const { data: order, error: orderError } = await supabaseAdmin
