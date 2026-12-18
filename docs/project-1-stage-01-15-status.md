@@ -171,3 +171,10 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Latest HEAD `40555d10ec153fbca46d0d107b226290249e869e` adds assertions that active-product, customer-owned-order and active-coupon RLS predicates remain present and that privileged tables do not acquire anon/authenticated policies. Push run `50325690289` is queued; this exact-head assertion is pending.
 - Initial CI harness failures for malformed JSON fixtures were fixed and subsequent exact commits passed; failed attempts are not counted as passing evidence.
 - No Production Supabase access/write, Vercel write test, Main merge, deployment, or paid upgrade.
+
+
+## RLS predicate and external dependency documentation — 2026-12-18
+- Added full-chain SQL assertions for product active-row policy, customer order ownership policy, active coupon policy, and absence of browser-role RLS policies on privileged tables. Commit `40555d10ec153fbca46d0d107b226290249e869e` passed the full migration-chain step in Push `50325690289` and PR `50325699126`; overall CI/build remained in progress at documentation time.
+- Added `docs/project-1-external-credentials-checklist.md` covering Razorpay Test Mode, India carrier sandbox, isolated Supabase backend, email delivery configuration and per-product HSN/GST data.
+- Zero-cost local Storage backup/restore procedure remains documented but not executed; actual Storage RLS runtime verification is pending local stack reconciliation. Production has not been accessed.
+- Latest Development HEAD before this docs update: `4019672b13a392035fa79982471e08d893d73038`; docs commit and exact-head CI must still be verified.
