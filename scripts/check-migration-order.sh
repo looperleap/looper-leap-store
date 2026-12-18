@@ -16,6 +16,7 @@ EXPECTED=(
   "20261217201000_stage10_1_razorpay_hardening.sql"
   "20261217_remove_duplicate_indexes.sql"
   "20261218220000_stage10_2_checkout_reservation_first.sql"
+  "20261218230000_stage01_api_protections.sql"
 )
 for file in "${EXPECTED[@]}"; do
   test -f "$DIR/$file" || { echo "Missing migration: $file" >&2; exit 1; }
