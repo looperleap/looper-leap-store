@@ -59,4 +59,4 @@ Last updated: 2026-12-18
 - Stage 01 is NOT complete. The isolation, authenticated browser tests, sandbox E2E, backup/rollback and remaining reviews are release blockers.
 
 ## Next action
-Establish a dedicated non-Production Supabase project/branch and configure Preview/Development environment variables to use it; verify the target before running write-capable tests. In parallel, finish static route/API review and security findings review on the Development branch.
+Continue static route, migration, automated-test and security review on the Development branch while the user inspects local Supabase configuration. Use only the existing Local Supabase Docker setup at ₹0; do not create a project/paid branch. Do not start Local services until the configuration and current container state are confirmed. Do not run any Production writes, migrations, merge or deployment.
