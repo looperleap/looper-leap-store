@@ -98,3 +98,9 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - The Stage 01 PostgreSQL suite verifies 10/IP and 5/order rate limits, service_role-only grants, RLS enabled, customer page boundaries/total, name/email/metadata-phone search, created_at/email/name sorting, and verified/pending filters. API authorization unit tests cover bearer-token shape, empty allowlist, confirmed email allowlist matching, invalid auth and provider errors.
 - Latest branch HEAD after documentation-only updates: `d7f26302fd5e26bdc34422753bf8192691993787`. CI push #534 (`50317734955`) and pull_request #535 (`50317746942`) are running for this exact documentation-updated HEAD; pending final conclusion. No source-code changes followed the tested implementation commit.
 - Backup evidence remains a disposable PostgreSQL schema/fixture restore test only. Supabase Storage object backup, Production backup and Production restore rehearsal are still PENDING.
+
+
+## Payment-table RLS/grant audit expansion — 2026-12-18
+- Docs checkpoint `d7f26302fd5e26bdc34422753bf8192691993787` passed push #534 (`50317734955`) and PR #535 (`50317746942`), both `success`, including Stage 01 migration/tests, disposable pg_dump/pg_restore, other integration suites and Next.js build.
+- Added a further disposable full-chain assertion in commit `15a7e97e2c56d434be9f7202b287585e03c9bd13`: all four payment tables must have RLS enabled, anon/authenticated must have no direct SELECT/INSERT/UPDATE/DELETE privileges, and service_role must retain expected access. This is a CI-only test; it does not change Production.
+- Latest HEAD `15a7e97e...` has this new grant assertion PENDING CI. Earlier implementation commit `32b5a55...` passed both #531/#532, including the Stage 01 expanded SQL tests and admin authorization unit tests.
