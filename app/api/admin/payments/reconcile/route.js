@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 import { isAdminRequest } from '@/lib/admin-auth';
 export const dynamic = 'force-dynamic';
 export async function POST(request) {
@@ -7,7 +8,9 @@ export async function POST(request) {
   const keyId = process.env.RAZORPAY_KEY_ID, keySecret = process.env.RAZORPAY_KEY_SECRET;
   if (!keyId || !keySecret || !supabaseAdmin) return NextResponse.json({ error: 'Payment reconciliation is unavailable.' }, { status: 503 });
   try {
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 4096);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large.' : 'Invalid JSON request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     const gatewayOrderId = typeof body.gateway_order_id === 'string' ? body.gateway_order_id.trim() : '';
     if (!/^order_[A-Za-z0-9]+$/.test(gatewayOrderId)) return NextResponse.json({ error: 'Enter a valid Razorpay order reference.' }, { status: 400 });
     const { data: intent, error: intentError } = await supabaseAdmin.from('payment_intents')
