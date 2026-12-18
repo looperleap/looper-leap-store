@@ -142,3 +142,10 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - Admin invoice route uses the confirmed config default only when the environment variable is absent; an explicit `false` override still blocks invoice issuance.
 - Stage 13 SQL already backs GST out of GST-inclusive line totals to calculate taxable value and CGST/SGST or IGST.
 - Seller legal name, registered address, State Code and PIN remain unconfirmed. Stage 13 remains PARTIAL and invoice issuance remains fail-closed. Latest-head push CI run 50321073040 is in progress; no pass claim yet.
+
+
+## GST registration certificate details applied — 2026-12-18
+- Transcribed the uploaded amended GST REG-06 certificate: legal name `MURUGESAN ANAND BABU`; trade name `LOOPER TEX`; GSTIN `33AUBPA4544Q1ZM`; principal place `Building No.4/571, Veerapandi Road, Near Tirupur City Police Check Post, Veerapandi Privu, Tiruppur, District Tiruppur, Tamil Nadu - 641605`; State Code `33`; PIN `641605`. Certificate page 3 confirms proprietor name.
+- Development seller config, seller config unit test, `.env.example`, and Admin GST invoice API defaults updated with these values. GST-inclusive price flag remains true.
+- Values are taken from the uploaded certificate, not independently verified against a live GST portal. Stage 13 remains PARTIAL until exact latest-head CI and isolated invoice UI verification pass; HSN/GST rate order snapshots must also be valid.
+- No Production database changes, Main merge or Vercel deployment.
