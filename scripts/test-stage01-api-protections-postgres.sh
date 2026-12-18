@@ -67,7 +67,7 @@ begin
   end if;
 
   for v_index in 1..11 loop
-    v_result := public.consume_order_tracking_rate_limit(repeat('a',64));
+    v_result := public.consume_order_tracking_rate_limit(repeat('a',64),10);
     if v_index <= 10 and (v_result->>'allowed')::boolean is not true then
       raise exception 'Tracking request % should have been allowed: %', v_index, v_result;
     end if;
@@ -76,9 +76,19 @@ begin
     end if;
   end loop;
 
-  if has_function_privilege('anon','public.consume_order_tracking_rate_limit(text)','EXECUTE')
-     or has_function_privilege('authenticated','public.consume_order_tracking_rate_limit(text)','EXECUTE')
-     or not has_function_privilege('service_role','public.consume_order_tracking_rate_limit(text)','EXECUTE') then
+  for v_index in 1..6 loop
+    v_result := public.consume_order_tracking_rate_limit(repeat('b',64),5);
+    if v_index <= 5 and (v_result->>'allowed')::boolean is not true then
+      raise exception 'Per-order tracking request % should have been allowed: %', v_index, v_result;
+    end if;
+    if v_index = 6 and (v_result->>'allowed')::boolean is not false then
+      raise exception 'Per-order tracking request 6 should have been rate limited: %', v_result;
+    end if;
+  end loop;
+
+  if has_function_privilege('anon','public.consume_order_tracking_rate_limit(text,integer)','EXECUTE')
+     or has_function_privilege('authenticated','public.consume_order_tracking_rate_limit(text,integer)','EXECUTE')
+     or not has_function_privilege('service_role','public.consume_order_tracking_rate_limit(text,integer)','EXECUTE') then
     raise exception 'Tracking RPC grants are not service_role-only';
   end if;
   if has_function_privilege('anon','public.admin_list_customers(integer,integer,text,text,text)','EXECUTE')
@@ -94,5 +104,5 @@ $assert$;
 SQL
 
 echo "PASS: customer pagination, stable sorting, search and filtering RPC"
-echo "PASS: order tracking 10-per-15-minute atomic rate limit and service_role-only grants"
+echo "PASS: order tracking IP (10) and per-order (5) 15-minute atomic limits and service_role-only grants"
 echo "PASS: disposable database cleanup is armed"
