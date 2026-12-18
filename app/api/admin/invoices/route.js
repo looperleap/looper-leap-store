@@ -32,7 +32,10 @@ export async function POST(request) {
       p_seller_address: sellerAddress, p_seller_state_code: sellerStateCode,
       p_seller_pincode: sellerPincode, p_customer_state_code: customerStateCode,
     });
-    if (error) return NextResponse.json({ error: error.message || 'GST invoice could not be issued. Check HSN/GST details and order status.' }, { status: 409 });
+    if (error) {
+      console.error('Admin GST invoice creation error:', error);
+      return NextResponse.json({ error: 'GST invoice could not be issued. Check HSN/GST details and order status.' }, { status: 409 });
+    }
     return NextResponse.json({ success: true, invoice: data });
   } catch { return NextResponse.json({ error: 'Could not issue GST invoice.' }, { status: 500 }); }
 }
