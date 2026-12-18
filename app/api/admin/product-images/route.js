@@ -8,11 +8,24 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
   const uploadedPaths = [];
+  const contentLength = request.headers.get('content-length');
+  const maximumRequestBytes = 8 * 8 * 1024 * 1024 + 64 * 1024;
+  if (contentLength !== null && !/^\\d+$/.test(contentLength)) {
+    return NextResponse.json({ error: 'Invalid upload request length.' }, { status: 400 });
+  }
+  if (contentLength !== null && Number(contentLength) > maximumRequestBytes) {
+    return NextResponse.json({ error: 'Image upload request exceeds the 64 MiB total limit.' }, { status: 413 });
+  }
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
   try {
-    const form = await request.formData();
+    let form;
+    try {
+      form = await request.formData();
+    } catch {
+      return NextResponse.json({ error: 'Invalid image upload form.' }, { status: 400 });
+    }
     const slug = String(form.get('slug') || '').trim();
     const files = form.getAll('images').filter((item) => item && typeof item.arrayBuffer === 'function');
     const replace = form.get('replace') === 'true';
