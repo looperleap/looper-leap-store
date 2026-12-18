@@ -18,10 +18,15 @@ AMOUNT=10000
 # Concurrent requests with the same user/key: the first transaction holds the
 # checkout-key row lock; the second must wait and then observe Creating/busy.
 (
-  "${PSQL[@]}" -c "begin; select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_ONE'); select pg_sleep(1.5); commit;" > /tmp/checkout-first.out
+  { printf "begin; select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_ONE');\\n"; sleep 1.5; printf "commit;\\n"; } |
+    "${PSQL[@]}" > /tmp/checkout-first.out
 ) &
 FIRST_PID=$!
-sleep 0.25
+for attempt in $(seq 1 30); do
+  if grep -q '"action": "create"' /tmp/checkout-first.out 2>/dev/null; then break; fi
+  sleep 0.1
+done
+grep -q '"action": "create"' /tmp/checkout-first.out
 "${PSQL[@]}" -c "select public.begin_payment_checkout_attempt('$ORDER'::jsonb,$AMOUNT,'$KEY_ONE');" > /tmp/checkout-second.out
 wait "$FIRST_PID"
 python3 - <<'PY'
