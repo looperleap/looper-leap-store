@@ -75,10 +75,18 @@ export default function Admin() {
   const loadProducts = useCallback(async () => {
     setProductLoading(true);
     try {
-      const response = await fetch('/api/admin/products', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not load products.');
-      const rows = result.products || [];
+      const session = (await getSupabaseBrowserClient().auth.getSession()).data.session;
+      if (!session?.access_token) throw new Error('Admin session expired. Please sign in again.');
+      const firstResponse = await fetch('/api/admin/products?page=1&page_size=100', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+      const firstResult = await firstResponse.json();
+      if (!firstResponse.ok) throw new Error(firstResult.error || 'Could not load products.');
+      const rows = [...(firstResult.products || [])];
+      for (let page = 2; page <= Number(firstResult.total_pages || 1); page += 1) {
+        const pageResponse = await fetch(`/api/admin/products?page=${page}&page_size=100`, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+        const pageResult = await pageResponse.json();
+        if (!pageResponse.ok) throw new Error(pageResult.error || 'Could not load all product pages.');
+        rows.push(...(pageResult.products || []));
+      }
       setProducts(rows);
       setStockDrafts(Object.fromEntries(rows.map(p => [p.slug, String(p.stock_qty ?? 0)])));
       setSizeStockDrafts(Object.fromEntries(rows.map(p => [p.slug, p.stock_by_size && typeof p.stock_by_size === 'object' ? { ...p.stock_by_size } : Object.fromEntries((Array.isArray(p.sizes) ? p.sizes : []).map(size => [size, '']))])));
@@ -92,10 +100,18 @@ export default function Admin() {
   const loadOrders = useCallback(async () => {
     setOrderLoading(true);
     try {
-      const response = await fetch('/api/admin/orders', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not load orders.');
-      const rows = result.orders || [];
+      const session = (await getSupabaseBrowserClient().auth.getSession()).data.session;
+      if (!session?.access_token) throw new Error('Admin session expired. Please sign in again.');
+      const firstResponse = await fetch('/api/admin/orders?page=1&page_size=100', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+      const firstResult = await firstResponse.json();
+      if (!firstResponse.ok) throw new Error(firstResult.error || 'Could not load orders.');
+      const rows = [...(firstResult.orders || [])];
+      for (let page = 2; page <= Number(firstResult.total_pages || 1); page += 1) {
+        const pageResponse = await fetch(`/api/admin/orders?page=${page}&page_size=100`, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+        const pageResult = await pageResponse.json();
+        if (!pageResponse.ok) throw new Error(pageResult.error || 'Could not load all order pages.');
+        rows.push(...(pageResult.orders || []));
+      }
       setOrders(rows);
       setOrderDrafts(Object.fromEntries(rows.map(o => [o.id, o.status || 'Placed'])));
       setTrackingDrafts(Object.fromEntries(rows.map(o => [o.id, o.tracking_number || ''])));
