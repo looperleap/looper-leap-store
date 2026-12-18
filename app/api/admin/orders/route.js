@@ -16,7 +16,10 @@ export async function GET(request) {
     .order('created_at', { ascending: false })
     .limit(250);
 
-  if (error) return NextResponse.json({ error: error.message || 'Could not load orders' }, { status: 500 });
+  if (error) {
+    console.error('Admin orders GET error:', error);
+    return NextResponse.json({ error: 'Could not load orders.' }, { status: 500 });
+  }
   return NextResponse.json({ orders: data || [] });
 }
 
@@ -72,6 +75,7 @@ export async function PATCH(request) {
     if (!data) return NextResponse.json({ error: 'Order status changed concurrently. Refresh and try again.' }, { status: 409 });
     return NextResponse.json({ success: true, order: data });
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Order update failed' }, { status: 500 });
+    console.error('Admin order update error:', error);
+    return NextResponse.json({ error: 'Order update failed.' }, { status: 500 });
   }
 }
