@@ -100,8 +100,8 @@ begin
     raise exception 'Tracking RPC grants are not service_role-only';
   end if;
   if has_function_privilege('anon','public.admin_list_customers(integer,integer,text,text,text,text)','EXECUTE')
-     or has_function_privilege('authenticated','public.admin_list_customers(integer,integer,text,text,text)','EXECUTE')
-     or not has_function_privilege('service_role','public.admin_list_customers(integer,integer,text,text,text)','EXECUTE') then
+     or has_function_privilege('authenticated','public.admin_list_customers(integer,integer,text,text,text,text)','EXECUTE')
+     or not has_function_privilege('service_role','public.admin_list_customers(integer,integer,text,text,text,text)','EXECUTE') then
     raise exception 'Admin customer RPC grants are not service_role-only';
   end if;
   if not (select relrowsecurity from pg_class where oid='public.order_tracking_rate_limits'::regclass) then
