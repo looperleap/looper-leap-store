@@ -4,6 +4,10 @@ import { parseReturnRequest } from '@/lib/india-only.mjs';
 
 export const dynamic = 'force-dynamic';
 
+function missingRefundSchema(error) {
+  return ['42703', 'PGRST204', 'PGRST200'].includes(error?.code) || /column .* does not exist|schema cache/i.test(error?.message || '');
+}
+
 export async function GET(request) {
   const authorization = request.headers.get('authorization') || '';
   const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
@@ -15,11 +19,20 @@ export async function GET(request) {
   if (orderError) return NextResponse.json({ error: 'Could not load your return requests.' }, { status: 500 });
   const ids = (orders || []).map(order => order.id);
   if (!ids.length) return NextResponse.json({ returns: [] });
-  const { data, error } = await supabaseAdmin.from('order_returns')
+  let { data, error } = await supabaseAdmin.from('order_returns')
     .select('id,order_id,reason,status,refund_amount,refund_method,refund_reference,refund_processed_at,created_at,updated_at')
     .in('order_id', ids).order('created_at', { ascending: false });
+  let refundFieldsAvailable = true;
+  if (error && missingRefundSchema(error)) {
+    refundFieldsAvailable = false;
+    const fallback = await supabaseAdmin.from('order_returns')
+      .select('id,order_id,reason,status,created_at')
+      .in('order_id', ids).order('created_at', { ascending: false });
+    data = fallback.data;
+    error = fallback.error;
+  }
   if (error) return NextResponse.json({ error: 'Could not load your return requests.' }, { status: 500 });
-  return NextResponse.json({ returns: data || [] });
+  return NextResponse.json({ returns: data || [], refund_fields_available: refundFieldsAvailable });
 }
 
 export async function POST(request) {
