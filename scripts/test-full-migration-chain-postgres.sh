@@ -349,7 +349,7 @@ psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.complete_payment_chec
 psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.complete_payment_intent_safe('order_online_coupon_ci_01','pay_online_coupon_ci_01',9000);" >/dev/null
 test "$(psql -X -At -d "$DB_NAME" -c "select usage_count from public.coupons where code='ONLINEONE';")" = "1"
 test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.coupon_redemptions r join public.coupons c on c.id=r.coupon_id where c.code='ONLINEONE';")" = "1"
-test "$(psql -X -At -d "$DB_NAME" -c "select status from public.coupon_payment_reservations r join public.payment_intents p on p.id=r.payment_intent_id where p.gateway_order_id='order_online_coupon_ci_01';")" = "Redeemed"
+test "$(psql -X -At -d "$DB_NAME" -c "select r.status from public.coupon_payment_reservations r join public.payment_intents p on p.id=r.payment_intent_id where p.gateway_order_id='order_online_coupon_ci_01';")" = "Redeemed"
 if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.begin_payment_checkout_attempt('$ONLINE_ORDER_ONE'::jsonb,9000,'33333333-3333-4333-8333-333333333333');" >/tmp/online-coupon-used.out 2>&1; then
   echo "Previously redeemed online coupon unexpectedly reused" >&2; exit 1
 fi
