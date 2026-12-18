@@ -48,6 +48,7 @@ export default function Admin() {
   const [customerSearchInput, setCustomerSearchInput] = useState('');
   const [customerSortBy, setCustomerSortBy] = useState('created_at');
   const [customerSortDirection, setCustomerSortDirection] = useState('desc');
+  const [customerEmailStatus, setCustomerEmailStatus] = useState('all');
   const [customerTotal, setCustomerTotal] = useState(0);
   const [customerTotalPages, setCustomerTotalPages] = useState(0);
   const [productLoading, setProductLoading] = useState(false);
@@ -118,7 +119,7 @@ export default function Admin() {
   const loadCustomers = useCallback(async () => {
     setCustomerLoading(true);
     try {
-      const query = new URLSearchParams({ page: String(customerPage), page_size: String(customerPageSize), search: customerSearch, sort_by: customerSortBy, sort_direction: customerSortDirection });
+      const query = new URLSearchParams({ page: String(customerPage), page_size: String(customerPageSize), search: customerSearch, sort_by: customerSortBy, sort_direction: customerSortDirection, email_status: customerEmailStatus });
       const session = (await getSupabaseBrowserClient().auth.getSession()).data.session;
       if (!session?.access_token) throw new Error('Admin session expired. Please sign in again.');
       const response = await fetch('/api/admin/customers?' + query.toString(), { headers: { Authorization: 'Bearer ' + session.access_token }, cache: 'no-store' });
@@ -129,7 +130,7 @@ export default function Admin() {
       setCustomerTotalPages(Number(result.total_pages) || 0);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setCustomerLoading(false); }
-  }, [customerPage, customerPageSize, customerSearch, customerSortBy, customerSortDirection]);
+  }, [customerPage, customerPageSize, customerSearch, customerSortBy, customerSortDirection, customerEmailStatus]);
 
   useEffect(() => {
     if (loggedIn) {
@@ -392,10 +393,11 @@ export default function Admin() {
           {active === 'Customers' && <div style={panel}>
             <h3 style={{ marginTop: 0 }}>Registered customers · {customerTotal}</h3>
             <p style={muted}>Customer accounts created on the LOOPER LEAP website.</p>
-            <form onSubmit={(event) => { event.preventDefault(); setCustomerPage(1); setCustomerSearch(customerSearchInput.trim()); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px,1fr) repeat(3,minmax(110px,150px)) auto', gap: 8, alignItems: 'end', marginBottom: 14 }}>
+            <form onSubmit={(event) => { event.preventDefault(); setCustomerPage(1); setCustomerSearch(customerSearchInput.trim()); }} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, alignItems: 'end', marginBottom: 14 }}>
               <label style={muted}>Search name, email or mobile<input value={customerSearchInput} maxLength={100} onChange={event => setCustomerSearchInput(event.target.value)} placeholder="Search customers" style={field} /></label>
               <label style={muted}>Sort by<select value={customerSortBy} onChange={event => { setCustomerPage(1); setCustomerSortBy(event.target.value); }} style={field}><option value="created_at">Date joined</option><option value="name">Name</option><option value="email">Email</option></select></label>
               <label style={muted}>Direction<select value={customerSortDirection} onChange={event => { setCustomerPage(1); setCustomerSortDirection(event.target.value); }} style={field}><option value="desc">Newest / Z–A</option><option value="asc">Oldest / A–Z</option></select></label>
+              <label style={muted}>Email status<select value={customerEmailStatus} onChange={event => { setCustomerPage(1); setCustomerEmailStatus(event.target.value); }} style={field}><option value="all">All</option><option value="verified">Verified</option><option value="pending">Pending</option></select></label>
               <label style={muted}>Rows<select value={customerPageSize} onChange={event => { setCustomerPage(1); setCustomerPageSize(Number(event.target.value)); }} style={field}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
               <button type="submit" style={primary} disabled={customerLoading}>Search</button>
             </form>
