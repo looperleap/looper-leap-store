@@ -347,3 +347,12 @@ Continue static route, migration, automated-test and security review on the Deve
 - Current Development HEAD before this progress-doc update: `40acdbcc77bea60ac7649d9e55e9fcb8206d461f`. PR #29 remains Open / Draft / Unmerged. This is code/CI verification only; local Storage runtime remains pending.
 - Actual Local Docker backup/restore SHA-256 verification and Storage API RLS tests remain PENDING because the execution runtime lacks Docker, Supabase CLI and psql. No Storage objects were copied.
 - No Production Supabase access/write, Vercel write test, Main merge, deployment, paid upgrade, live payment/refund, or customer/order/product modification.
+
+
+## Owner instruction — defer Local Storage backup until after launch — 2026-12-18
+- Owner explicitly postponed all Local Storage Backup/Restore and SHA-256 verification until after the website is live. Status for these activities is **POST-LAUNCH PENDING**.
+- Do not run any Laptop commands, start Docker/Supabase Local, copy Storage objects, create a restore bucket, calculate hashes, or perform backup/restore rehearsal before launch. This instruction supersedes earlier local execution instructions in this document.
+- Continue all other work at ₹0 on the Development branch only: API/security audit; Storage RLS and bucket-policy source review (not backup execution); Razorpay sandbox code/integration; India shipping/tracking; GST invoice; returns/refund; mobile/desktop UI tests where a safe isolated test environment exists; and Stage 01–15 release readiness.
+- Storage backup/restore and SHA-256 are the only items designated POST-LAUNCH PENDING. Storage RLS/bucket-policy code review remains a separate pre-launch task and must not be conflated with backup execution.
+- External integration evidence remains gated by safe non-Production isolation and private sandbox credentials/provider configuration. Never paste secrets into chat or commit them. Current Preview/Development Supabase environment isolation must be positively verified before any write-capable browser/API E2E.
+- Keep India-only Phase 1, INR, ₹0, and all existing Production protections. No Production DB writes/migrations, real payment/refund, customer/order/product/inventory changes, Main merge or Production deployment. Obtain separate explicit owner approval for Main merge and Production deployment at the final release gate.
