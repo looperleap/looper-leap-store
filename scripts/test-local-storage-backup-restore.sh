@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # LOCAL-ONLY Supabase Storage backup/restore and bucket policy test.
-# Never add --remote, --linked, project-ref, or Production credentials here.
+# This script targets only the local stack.
 command -v docker >/dev/null || { echo "Docker is required for the local Supabase stack." >&2; exit 2; }
 command -v supabase >/dev/null || { echo "Supabase CLI is required." >&2; exit 2; }
 command -v psql >/dev/null || { echo "psql is required." >&2; exit 2; }
