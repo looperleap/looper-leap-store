@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase';
 import { isValidIndianMobile } from '@/lib/india-only.mjs';
 import {
   createOrderTrackingClientKey,
+  createOrderTrackingTargetKey,
   getOrderTrackingClientIp
 } from '@/lib/order-tracking-rate-limit.mjs';
 
@@ -43,7 +44,7 @@ export async function POST(request) {
 
   const { data: limit, error: limitError } = await supabaseAdmin.rpc(
     'consume_order_tracking_rate_limit',
-    { p_key_hash: clientKey }
+    { p_key_hash: clientKey, p_limit: 10 }
   );
   if (limitError || !limit || typeof limit.allowed !== 'boolean') {
     console.error('Order tracking rate-limit service error:', limitError || 'Invalid RPC response');
@@ -81,6 +82,28 @@ export async function POST(request) {
     return NextResponse.json(
       { error: 'Enter a valid Order ID and registered 10-digit Indian mobile number.' },
       { status: 400, headers: NO_STORE }
+    );
+  }
+
+  // Also limit attempts against a specific order ID, so rotating client IPs
+  // cannot brute-force the registered phone number for one known order.
+  const targetKey = createOrderTrackingTargetKey(orderId, rateLimitSecret);
+  const { data: targetLimit, error: targetLimitError } = await supabaseAdmin.rpc(
+    'consume_order_tracking_rate_limit',
+    { p_key_hash: targetKey, p_limit: 5 }
+  );
+  if (targetLimitError || !targetLimit || typeof targetLimit.allowed !== 'boolean') {
+    console.error('Order tracking target rate-limit error:', targetLimitError || 'Invalid RPC response');
+    return NextResponse.json(
+      { error: 'Order tracking is temporarily unavailable.' },
+      { status: 503, headers: NO_STORE }
+    );
+  }
+  if (!targetLimit.allowed) {
+    const retryAfter = Math.max(1, Number(targetLimit.retry_after) || 1);
+    return NextResponse.json(
+      { error: 'Too many attempts for this order. Please try again later.' },
+      { status: 429, headers: { ...NO_STORE, 'Retry-After': String(retryAfter) } }
     );
   }
 
