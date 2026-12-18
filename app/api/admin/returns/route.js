@@ -74,6 +74,9 @@ export async function PATCH(request) {
       data = fallback.data;
       error = fallback.error;
     }
+    if (error?.code === '23505') {
+      return NextResponse.json({ error: 'This refund settlement reference has already been recorded.' }, { status: 409 });
+    }
     if (error) throw error;
     if (!data) return NextResponse.json({ error: 'Return request changed concurrently. Refresh and try again.' }, { status: 409 });
     return NextResponse.json({ success: true, return_request: data });
