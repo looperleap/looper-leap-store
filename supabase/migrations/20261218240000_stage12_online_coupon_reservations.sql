@@ -189,3 +189,36 @@ as $function$
 $function$;
 revoke all on function public.online_coupon_reservation_ready() from public,anon,authenticated;
 grant execute on function public.online_coupon_reservation_ready() to service_role;
+
+
+create or replace function public.prevent_coupon_terms_change_with_pending_reservations()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+begin
+  if row(new.code,new.discount_type,new.discount_value,new.min_order,new.active,new.expires_at,
+         new.starts_at,new.max_discount,new.eligible_product_ids,new.eligible_categories,
+         new.per_customer_limit,new.total_usage_limit)
+     is distinct from
+     row(old.code,old.discount_type,old.discount_value,old.min_order,old.active,old.expires_at,
+         old.starts_at,old.max_discount,old.eligible_product_ids,old.eligible_categories,
+         old.per_customer_limit,old.total_usage_limit)
+     and exists (
+       select 1 from public.coupon_payment_reservations
+       where coupon_id=old.id and status='Reserved' and expires_at>now()
+     ) then
+    raise exception 'Coupon terms cannot change while an online payment reservation is pending.';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists coupon_terms_pending_reservation_guard on public.coupons;
+create trigger coupon_terms_pending_reservation_guard
+before update on public.coupons
+for each row execute function public.prevent_coupon_terms_change_with_pending_reservations();
+
+revoke all on function public.prevent_coupon_terms_change_with_pending_reservations() from public,anon,authenticated;
+grant execute on function public.prevent_coupon_terms_change_with_pending_reservations() to service_role;
