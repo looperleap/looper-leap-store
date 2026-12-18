@@ -168,6 +168,43 @@ begin
     raise exception 'RLS is not enabled on payment_intents';
   end if;
 
+  -- Every public application table must be RLS-protected. Browser roles may
+  -- read only the explicitly granted active catalogue columns, never mutate.
+  if exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relkind in ('r','p') and not c.relrowsecurity
+  ) then
+    raise exception 'An application table in public has RLS disabled';
+  end if;
+  if has_table_privilege('anon','public.products','INSERT')
+     or has_table_privilege('authenticated','public.products','INSERT')
+     or has_table_privilege('anon','public.products','UPDATE')
+     or has_table_privilege('authenticated','public.products','UPDATE')
+     or has_table_privilege('anon','public.products','DELETE')
+     or has_table_privilege('authenticated','public.products','DELETE') then
+    raise exception 'Browser role has product mutation privileges';
+  end if;
+  if has_column_privilege('anon','public.products','country_pricing','SELECT')
+     or has_column_privilege('authenticated','public.products','country_pricing','SELECT') then
+    raise exception 'Legacy country_pricing is exposed to browser roles';
+  end if;
+  if not has_column_privilege('anon','public.products','name','SELECT')
+     or not has_column_privilege('authenticated','public.products','sale_price','SELECT') then
+    raise exception 'Expected public catalogue columns are not readable';
+  end if;
+
+  -- Every public SECURITY DEFINER RPC must be explicitly non-callable by
+  -- browser roles and executable by the trusted server role only.
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef
+      and (has_function_privilege('anon',p.oid,'EXECUTE')
+        or has_function_privilege('authenticated',p.oid,'EXECUTE')
+        or not has_function_privilege('service_role',p.oid,'EXECUTE'))
+  ) then
+    raise exception 'A SECURITY DEFINER RPC has unsafe browser/service_role EXECUTE grants';
+  end if;
+
   foreach required_table in array array['payment_intents','payment_checkout_keys','payment_attempts','payment_webhook_events'] loop
     if not (select relrowsecurity from pg_class where oid=('public.' || required_table)::regclass) then
       raise exception 'RLS is not enabled on %', required_table;
