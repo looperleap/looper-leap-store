@@ -186,8 +186,12 @@ begin
       raise exception 'service_role lacks expected access to %', required_table;
     end if;
   end loop;
-  if not exists (select 1 from storage.buckets where id='product-images') then
-    raise exception 'product-images storage bucket was not configured';
+  if not exists (
+    select 1 from storage.buckets
+    where id='product-images' and public=true and file_size_limit=8388608
+      and allowed_mime_types = array['image/jpeg','image/png','image/webp']
+  ) then
+    raise exception 'product-images bucket public-read, 8 MiB size limit or allowed MIME configuration is incorrect';
   end if;
 end
 $assert$;
