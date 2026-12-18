@@ -51,6 +51,10 @@ export async function POST(request) {
     // reserves the coupon quota atomically with the stock reservation below.
     let discount = 0;
     if (couponCode) {
+      const { data: reservationReady, error: readinessError } = await supabaseAdmin.rpc('online_coupon_reservation_ready');
+      if (readinessError || reservationReady !== true) {
+        return NextResponse.json({ error: 'Online coupon reservations are not activated. Please remove the coupon or choose Cash on Delivery.' }, { status: 503 });
+      }
       const { data: quote, error: quoteError } = await supabaseAdmin.rpc('quote_coupon', {
         p_code: couponCode, p_customer_id: auth.user.id, p_email: email, p_order_amount: subtotal, p_items: items,
       });
