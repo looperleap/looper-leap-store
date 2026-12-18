@@ -8,6 +8,12 @@ command -v supabase >/dev/null || { echo "Supabase CLI is required." >&2; exit 2
 command -v psql >/dev/null || { echo "psql is required." >&2; exit 2; }
 command -v curl >/dev/null || { echo "curl is required." >&2; exit 2; }
 command -v sha256sum >/dev/null || { echo "sha256sum is required." >&2; exit 2; }
+CLI_VERSION="$(supabase --version | grep -oE "[0-9]+\\.[0-9]+\\.[0-9]+" | head -1)"
+CLI_MAJOR="${CLI_VERSION%%.*}"
+if [[ -z "$CLI_MAJOR" || "$CLI_MAJOR" -lt 3 ]]; then
+  echo "Supabase CLI v3 or later is required (v3 targets local by default; no remote flag is used)." >&2
+  exit 2
+fi
 
 STATUS="$(supabase status -o env)"
 eval "$STATUS"
@@ -57,7 +63,7 @@ RLS_ENABLED="$(psql "$LOCAL_DB" -X -At -v ON_ERROR_STOP=1 -c "select relrowsecur
 test "$RLS_ENABLED" = "t" || { echo "storage.objects RLS is not enabled." >&2; exit 5; }
 
 # Download every object from the local source bucket and create an immutable hash manifest.
-supabase storage cp "ss:///$BUCKET" "$BACKUP/$BUCKET" --local -r --experimental
+supabase storage cp "ss:///$BUCKET" "$BACKUP/$BUCKET" -r --experimental
 if [[ -d "$BACKUP/$BUCKET" ]]; then
   (cd "$BACKUP/$BUCKET" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) > "$BACKUP/source.sha256"
 else
@@ -73,7 +79,7 @@ BUCKET_CREATED=1
 
 # Restore object bytes to a separate bucket, download again and compare hashes.
 if [[ -d "$BACKUP/$BUCKET" ]]; then
-  supabase storage cp "$BACKUP/$BUCKET" "ss:///$TEST_BUCKET" --local -r --experimental
+  supabase storage cp "$BACKUP/$BUCKET" "ss:///$TEST_BUCKET" -r --experimental
 fi
 supabase storage cp "ss:///$TEST_BUCKET" "$RESTORE" --local -r --experimental
 if [[ -d "$RESTORE" ]]; then
@@ -106,6 +112,14 @@ HTTP_BAD_MIME="$(curl -sS -o "$TMP_DIR/bad-mime.json" -w '%{http_code}' -X POST 
   -H "Content-Type: text/plain" --data-binary 'not-an-image')"
 [[ "$HTTP_BAD_MIME" == 400 || "$HTTP_BAD_MIME" == 415 ]] || {
   echo "Disallowed MIME upload was not rejected: HTTP $HTTP_BAD_MIME" >&2; exit 9;
+}
+truncate -s 8388609 "$TMP_DIR/too-large.jpg"
+HTTP_SIZE="$(curl -sS -o "$TMP_DIR/too-large.json" -w '%{http_code}' -X POST \
+  "$LOCAL_API/storage/v1/object/$TEST_BUCKET/too-large.jpg" \
+  -H "apikey: $LOCAL_SERVICE_KEY" -H "Authorization: Bearer $LOCAL_SERVICE_KEY" \
+  -H "Content-Type: image/jpeg" --data-binary "@$TMP_DIR/too-large.jpg")"
+[[ "$HTTP_SIZE" == 400 || "$HTTP_SIZE" == 413 ]] || {
+  echo "Object above 8 MiB was not rejected: HTTP $HTTP_SIZE" >&2; exit 10;
 }
 test "$(sha256sum "$TMP_DIR/policy.jpg" | awk '{print $1}')" = "$(sha256sum "$TMP_DIR/public-read.jpg" | awk '{print $1}')"
 
