@@ -1,0 +1,75 @@
+# LOOPER LEAP Project 1 — Stage 01–15 Evidence Matrix
+
+Last reviewed: 2026-12-18 (remote Development branch)
+
+## Governing release boundaries
+
+- India-only Phase 1; INR, Indian addresses and six-digit PIN codes. UAE/Saudi storefront and checkout remain excluded.
+- Work only on `feature/india-only-storefront-phase1`.
+- No Main merge, Production deployment, Production database write/migration, real payment/refund, or paid service is authorized.
+- Vercel Preview/Development Supabase environment entries include `SUPABASE_SERVICE_ROLE_KEY`; the remote Preview/Development write path is therefore blocked until a separate non-Production database is configured and verified.
+- Do not run write-capable browser E2E against current Preview/Development.
+- Source migrations are not applied to Production.
+
+## Current verified checkpoint
+
+- Branch HEAD at the time of this review: `309af87285411cac9810e76459bec1af52acda6b`.
+- PR #29 remains Open / Draft / Unmerged.
+- CI #501 (push) and #502 (pull_request) passed for earlier commit `56b2a5f426f2361bd5bcab1b829ba02153f42246`. All configured steps passed, including Node tests, migration inventory, full migration chain, Stage 01 API protection SQL tests, Razorpay reservation concurrency, GST, Stage 11–14 PostgreSQL tests, coupon concurrency, and Next.js build.
+- Later changes after `56b2a5f...` include generic error-response sanitization and a pg_dump/pg_restore round-trip test. They still require CI at the latest HEAD before being marked verified.
+- Earlier CI #445/#446 passed for `c5dee282...`; those are historical and not the latest HEAD.
+- The Stage 01 migration `20261218230000_stage01_api_protections.sql` is source-only. It has not been applied to Production.
+
+## Stage status
+
+| Stage | Scope | Status | Evidence / remaining blocker |
+|---|---|---|---|
+| 01 | Repository & Security Audit | PARTIAL | Branch/PR/CI and provider settings inspected; raw API error leakage fixed in Admin Orders, Customers, Product Images, Products, GST Invoices and order-create catch paths. Added atomic tracking limits (10/IP and 5/order per 15 minutes, HMAC keys, edge x-real-ip only) and service_role-only customer pagination RPC. New Node and disposable-Postgres tests exist. Full API/RLS/Storage review and Production Auth security setting remediation remain. |
+| 02 | Catalogue & Admin | PARTIAL | India-only categories/pricing, product validation, product image validation and archive-not-delete behavior exist. New Admin Customers pagination/search/email-verification filter and sorting are implemented. Authenticated browser verification remains blocked by database isolation. |
+| 03 | Shopping Experience | PARTIAL | Catalogue, product, cart, wishlist and checkout source exist; India-only INR path is covered by automated tests. Authenticated browser checkout/cart validation remains outstanding. |
+| 04 | Orders & Inventory | PARTIAL | Server-side validation, size-wise inventory and atomic order/stock RPC tests exist. Live authenticated browser flow and real order lifecycle acceptance are not verified. |
+| 05 | Payments | PARTIAL | Razorpay create/verify/webhook/reconciliation source and reservation-first SQL tests exist. Online coupon checkout fails closed. Merchant sandbox success/failure/retry/webhook/reconciliation E2E is not verified; webhook secret and isolated backend are blockers. |
+| 06 | International Sales Exclusion | IN-SCOPE COMPLETE | Phase 1 India-only scope is documented; AE/SA storefront, currency and checkout paths are excluded while historical country_pricing data is preserved. Verify current-head static checks in the pending CI run. |
+| 07 | Shipping | PARTIAL | India PIN validation, tracking reference validation and order status transitions exist. No carrier provider was selected/configured; shipment booking and live tracking API are not integrated. |
+| 08 | Marketing & Retention | PARTIAL | Coupon/newsletter/marketing source and PostgreSQL coupon concurrency tests exist. Online-payment coupons are intentionally blocked pending atomic quota reservation. External messaging/marketing delivery is not configured. |
+| 09 | Analytics, Security & Performance | PARTIAL | Security hardening and error sanitization are in progress. Complete route-by-route review, rate-limit abuse testing on a running app, advisor remediation, accessibility/performance/SEO/browser audit remain. |
+| 10 | Razorpay Sandbox | BLOCKED / PARTIAL | Automated PostgreSQL reservation and webhook idempotency fixtures passed in CI #501/#502. No real Razorpay sandbox transaction was run. Need verified Test Mode credentials, webhook secret and isolated backend. |
+| 11 | Shipping & Tracking | PARTIAL | Tracking API now has DB-backed atomic IP/order limits in source migration; tests cover thresholds and service_role grants. No carrier credentials/provider; route E2E awaits isolated backend. |
+| 12 | Backup & Recovery | PARTIAL | A disposable PostgreSQL pg_dump/pg_restore round-trip was added to the full-chain script after CI #502; latest-HEAD CI evidence is pending. This does not back up or restore Supabase Storage objects and is not a Production backup/restore rehearsal. |
+| 13 | GST Invoice | PARTIAL | GST calculation and invoice idempotency PostgreSQL tests passed in earlier CI. Seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis require owner confirmation; real statutory invoice UI flow is unverified. |
+| 14 | Returns & Refunds | PARTIAL | Return/cancellation/refund-settlement PostgreSQL tests passed in earlier CI. Current admin workflow records settlement evidence; it does not prove an external Razorpay refund was executed. Sandbox refund API integration and duplicate-refund E2E remain outstanding. |
+| 15 | Final Readiness Audit | NOT COMPLETE | Requires latest-HEAD CI, full security/API/RLS/Storage review, isolated authenticated browser tests, Razorpay sandbox, carrier integration, GST seller confirmation, Storage backup evidence and rollback rehearsal. No deployment readiness claim is made. |
+
+## Development-only changes in this continuation
+
+- `e3166ccfc845f1641ea1edbd901b33dc0469a17d` — Admin Orders raw error sanitization.
+- `d4a4264dbcd70a2a8283142aa5706d5adaf80924` — Admin Customers raw error sanitization.
+- `2cbf6eece362424cdddc68dd9d96055295eb066e` — Product Images raw error sanitization.
+- `45112e6835bbd9eaba2f673d9ded273fb8d567c0` — Order tracking API rate limiting integration.
+- `3df524c64c3d2fbcd20cc31809a53cc38f35d7c2` — Server-side Admin Customers pagination API.
+- `f6f481e337f3eb1d6349f5cb57c8fdae6666fc4d` — Stage 01 API protections migration.
+- `a4c4bf4ecaafd7c12be3e78022659431ed153a09` — Admin customer pagination/search/filter/sort UI.
+- `77fdb4363e5f17674ea69bff07c351b1918343bf` — Admin Products error sanitization.
+- `a924bd01458e5b5382495a7112cbd1a4a08318f7` — GST Invoice error sanitization.
+- `d97bf07c164c2deb0a9af954428e74b42b16aa3e` — Order creation exception sanitization.
+- `309af87285411cac9810e76459bec1af52acda6b` — Disposable PostgreSQL backup/restore round-trip test added.
+
+## Production and provider findings (read-only)
+
+- Supabase Production project `twzujqtfoikexapkpczn` is ACTIVE_HEALTHY, PostgreSQL 17.12.
+- Production migration ledger remains `20261217103707`, `20261218053749`, `20261218053753`; the new Stage 01 migration is not applied.
+- Security Advisor reports leaked-password protection disabled and four payment tables with RLS enabled but no policies. These payment tables are intended to be service_role-only; confirm effective grants/policies before any future schema changes. No Production security setting or schema was changed.
+- Performance Advisor reports an unindexed FK on `payment_intents.order_id` and five unused indexes; no Production index changes were made.
+- Vercel environment-variable listing (decrypted=false) shows Supabase service-role environment entries targeting Preview, Development and Production. Secret values were not read. This remains a hard isolation blocker.
+- Vercel project is Hobby; no deployment was triggered in this continuation. Existing READY deployment is based on an older commit, not this Development HEAD.
+
+## User inputs needed before external-service completion
+
+1. Razorpay merchant Test Mode webhook secret and confirmation that the configured key pair is Test Mode.
+2. Shipping carrier/provider selection and test credentials/API documentation.
+3. Seller GSTIN, legal name, registered address, GST state code, PIN code and confirmation whether catalogue prices include GST.
+4. A verified non-Production Supabase endpoint is required for remote Preview/Development write tests. Do not reuse the Production project.
+
+## Completion rule
+
+A stage may be marked COMPLETE only after its code, isolated tests, CI and required external/browser evidence all pass. A source file, SQL migration, CI fixture or READY old Preview is not proof of live integration. Production merge and deployment remain separately approval-gated.
