@@ -7,3 +7,6 @@ out/
 .vercel/
 .DS_Store
 npm-debug.log*
+
+# Local-only Supabase Storage backup artifacts (may contain product/customer images).
+.local-storage-backups/
