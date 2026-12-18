@@ -178,13 +178,13 @@ as $function$
       select 1 from pg_trigger
       where tgrelid='public.payment_intents'::regclass
         and tgname='payment_intent_coupon_reservation'
-        and not tgisinternal and tgenabled <> 'D'
+        and not tgisinternal and tgenabled in ('O','A')
     )
     and exists (
       select 1 from pg_trigger
       where tgrelid='public.coupon_redemptions'::regclass
         and tgname='coupon_redemption_capacity_guard'
-        and not tgisinternal and tgenabled <> 'D'
+        and not tgisinternal and tgenabled in ('O','A')
     );
 $function$;
 revoke all on function public.online_coupon_reservation_ready() from public,anon,authenticated;
