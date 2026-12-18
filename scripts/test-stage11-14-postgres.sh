@@ -45,7 +45,7 @@ RACE_CANCEL_ORDER="44444444-4444-4444-8444-444444444444"
 "${PSQL[@]}" -c "update products set stock_qty=8 where id='$PRODUCT_CANCEL';
 insert into orders(id,user_id,status,payment_method,payment_status,items,total_amount)
 values('$RACE_CANCEL_ORDER','$USER_ID','Placed','COD','Pending',
-'[{\\"id\\":\\"$PRODUCT_CANCEL\\",\\"size\\":\\"M\\",\\"quantity\\":2}]'::jsonb,200);"
+jsonb_build_array(jsonb_build_object('id','$PRODUCT_CANCEL','size','M','quantity',2)),200);"
 set +e
 "${PSQL[@]}" -c "select public.cancel_order_and_restore_stock('$RACE_CANCEL_ORDER','$USER_ID');" >/tmp/cancel-race-one.out 2>&1 &
 CANCEL_ONE_PID=$!
