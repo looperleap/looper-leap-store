@@ -34,6 +34,12 @@ export async function PATCH(request) {
       return NextResponse.json({ error: 'Select a valid order and status.' }, { status: 400 });
     }
 
+    // Cancellation must use the dedicated stock-restoration workflow. A direct admin status edit
+    // could otherwise bypass online-refund safeguards and leave inventory inconsistent.
+    if (status === 'Cancelled') {
+      return NextResponse.json({ error: 'Direct admin cancellation is disabled. Use the approved cancellation and refund-settlement workflow.' }, { status: 409 });
+    }
+
     const { data: current, error: readError } = await supabaseAdmin
       .from('orders')
       .select('id,status,tracking_number')
