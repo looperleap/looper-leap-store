@@ -12,6 +12,7 @@ create table public.payment_intents (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
   gateway_order_id text not null unique,
+  gateway_payment_id text unique,
   status text not null default 'Reserved',
   items jsonb not null,
   total_amount numeric(12,2) not null,
@@ -48,6 +49,37 @@ begin
   values((p_order->>'user_id')::uuid,p_gateway_order_id,'Reserved',p_order->'items',p_amount_paise::numeric/100)
   returning * into v_intent;
   return to_jsonb(v_intent);
+end;
+$function$;
+
+
+create or replace function public.complete_payment_intent(
+  p_gateway_order_id text,p_gateway_payment_id text,p_amount_paise bigint
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp
+as $function$
+declare v_intent public.payment_intents%rowtype;
+begin
+  select * into v_intent from public.payment_intents where gateway_order_id=p_gateway_order_id for update;
+  if not found or round(v_intent.total_amount*100)::bigint<>p_amount_paise then raise exception 'Payment does not match reservation'; end if;
+  if v_intent.status='Paid' then return to_jsonb(v_intent); end if;
+  update public.payment_intents set status='Paid',gateway_payment_id=p_gateway_payment_id,
+    order_id=gen_random_uuid(),updated_at=now() where id=v_intent.id returning * into v_intent;
+  return to_jsonb(v_intent);
+end;
+$function$;
+
+create or replace function public.complete_payment_intent_safe(
+  p_gateway_order_id text,p_gateway_payment_id text,p_amount_paise bigint
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp
+as $function$
+declare v_intent public.payment_intents%rowtype;
+begin
+  select * into v_intent from public.payment_intents where gateway_order_id=p_gateway_order_id for update;
+  if not found then raise exception 'Payment reservation not found'; end if;
+  if v_intent.status='Paid' and v_intent.gateway_payment_id is distinct from p_gateway_payment_id then
+    raise exception 'Multiple captured payment attempts detected';
+  end if;
+  return public.complete_payment_intent(p_gateway_order_id,p_gateway_payment_id,p_amount_paise);
 end;
 $function$;
 
