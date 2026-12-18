@@ -163,3 +163,29 @@ grant execute on function public.guard_coupon_redemption_capacity() to service_r
 
 comment on table public.coupon_payment_reservations is
   'Atomic quota holds for online payment intents. Reserved rows consume coupon capacity until captured or released.';
+
+
+create or replace function public.online_coupon_reservation_ready()
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $function$
+  select
+    to_regclass('public.coupon_payment_reservations') is not null
+    and exists (
+      select 1 from pg_trigger
+      where tgrelid='public.payment_intents'::regclass
+        and tgname='payment_intent_coupon_reservation'
+        and not tgisinternal and tgenabled <> 'D'
+    )
+    and exists (
+      select 1 from pg_trigger
+      where tgrelid='public.coupon_redemptions'::regclass
+        and tgname='coupon_redemption_capacity_guard'
+        and not tgisinternal and tgenabled <> 'D'
+    );
+$function$;
+revoke all on function public.online_coupon_reservation_ready() from public,anon,authenticated;
+grant execute on function public.online_coupon_reservation_ready() to service_role;
