@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyRazorpayPaymentSignature, normalizeRazorpayCapturedPayment } from '@/lib/razorpay.mjs';
 import { supabaseAdmin } from '@/lib/supabase';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 
 export const dynamic = 'force-dynamic';
 const text = value => typeof value === 'string' ? value.trim() : '';
@@ -14,7 +15,9 @@ export async function POST(request) {
     if (!token) return NextResponse.json({ error: 'Sign in to verify your payment.' }, { status: 401 });
     const { data: auth, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !auth.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 4096);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large.' : 'Invalid JSON request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     const gatewayOrderId = text(body.razorpay_order_id), paymentId = text(body.razorpay_payment_id), signature = text(body.razorpay_signature);
     if (!gatewayOrderId || !paymentId || !/^[a-f0-9]{64}$/i.test(signature)) return NextResponse.json({ error: 'Payment verification details are incomplete.' }, { status: 400 });
     if (!verifyRazorpayPaymentSignature(gatewayOrderId, paymentId, signature, secret)) return NextResponse.json({ error: 'Payment signature could not be verified.' }, { status: 400 });
