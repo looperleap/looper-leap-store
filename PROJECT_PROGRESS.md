@@ -12,12 +12,13 @@ Last updated: 2026-12-18
 ## GitHub
 - Repository: `looperleap/looper-leap-store`
 - Branch: `feature/india-only-storefront-phase1`
-- Latest code commit before this progress checkpoint: `ddcc7d32dad7b57c509b02fe1f729b5b94290085`
+- Latest code commit before this progress checkpoint: `c9660c7df53bf94062703cdf017050dde1e57278`
 - PR #29: open, draft, mergeable; no merge performed.
 - Last fully green implementation checkpoint: `930d6bb8620dac819f0565f0f9f8ca0ea8c24973` — 60/60 Node tests passed, Stage 10.2 PostgreSQL integration passed, production build compiled, 2/2 CI checks passed.
 - Stage 13 GST PostgreSQL integration passed: intra-state CGST/SGST, inter-state IGST, invoice idempotency and missing HSN/GST rejection.
 - Stage 11/12/14 PostgreSQL integration passed: COD cancellation restores stock once, paid online cancellation is blocked, coupon calculation/redemption/per-customer limit are enforced, return uniqueness is enforced, and Refunded status requires settlement evidence.
-- CI for `ddcc7d32dad7b57c509b02fe1f729b5b94290085` passed 2/2 `production-build` checks. `npm test`: 60/60 passed; PostgreSQL 16 integration passed for Stage 10.2 concurrency/recovery, Stage 13 GST tax/invoice, and Stage 11/12/14 cancellation/coupons/returns; `npm run build` compiled successfully.
+- Product image upload now preserves uploaded objects after ambiguous database errors to avoid deleting files that may already be referenced by a committed product update.
+- CI for `c9660c7df53bf94062703cdf017050dde1e57278` passed 2/2 `production-build` checks. `npm test`: 60/60 passed; PostgreSQL 16 integration passed for Stage 10.1/10.2 concurrency, captured/failed webhook idempotency and recovery; Stage 13 GST tax/invoice; Stage 11/12/14 cancellation/coupons/returns; `npm run build` compiled successfully.
 
 ## Razorpay retry idempotency — Development implementation
 - Added source migration `20261218220000_stage10_2_checkout_reservation_first.sql`.
@@ -28,7 +29,7 @@ Last updated: 2026-12-18
 - Ready retries reuse the same gateway order; Paid retries are rejected.
 - Gateway response ID, INR currency and amount are validated before finalization.
 - Checkout address/coupon edits invalidate the client retry key.
-- PostgreSQL 16 CI test has verified one reservation under concurrent duplicate calls, failure recovery, retry, gateway finalization, captured payment, paid-key rejection, changed-payload rejection and stale-lease recovery.
+- PostgreSQL 16 CI test has verified one reservation under concurrent duplicate calls, failure recovery, retry, gateway finalization, captured/failed webhook event idempotency, payment state changes, paid-key rejection, changed-payload rejection and stale-lease recovery.
 - Migration is not applied to Supabase Production.
 
 ## Other Development changes
@@ -61,7 +62,7 @@ Last updated: 2026-12-18
 - Production deployment has not been performed.
 
 ## Remaining Stage 01 work / blockers
-1. Recheck CI on the latest progress-document commit; implementation HEAD `ddcc7d3...` has 2/2 green CI checks.
+1. Recheck CI on the latest progress-document commit; implementation HEAD `c9660c7...` has 2/2 green CI checks.
 2. Finish route-by-route Admin, inventory, returns and desktop/mobile UI review.
 3. Obtain a safe Preview for the latest Development HEAD and run browser/device smoke tests; currently blocked by Vercel daily deployment limit (>100 deployments/24h).
 4. Configure Razorpay Test Mode webhook secret privately and run genuine sandbox success/failure/retry/webhook/reconciliation E2E on Preview.
