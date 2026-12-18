@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 import { isAdminRequest } from '@/lib/admin-auth';
 
 export const runtime = 'nodejs';
@@ -109,7 +110,9 @@ export async function PUT(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
   try {
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 8192);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Request body is too large.' : 'Invalid JSON request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     const slug = String(body.slug || '').trim();
     const images = Array.isArray(body.images) ? body.images : [];
     if (!slug || images.length > 8 || images.some((url) => typeof url !== 'string')) {
