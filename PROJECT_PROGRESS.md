@@ -122,3 +122,9 @@ Continue static route, migration, automated-test and security review on the Deve
 - Safe Razorpay Test Mode plan once isolation exists: (1) create a dedicated local/test database from a verified base schema; (2) set only Razorpay Test Mode key ID/secret and webhook secret in a private non-production environment; (3) point the app only to that isolated DB and verify project ref before every test; (4) use sandbox orders/payments only; (5) test success/capture, failed payment then retry, invalid signature, duplicate event ID, repeated captured event, mismatched amount/order/currency, network timeout and reconciliation; (6) assert exactly one order, one stock decrement and one payment-attempt row where expected; (7) verify release/expiry restores stock exactly once; (8) retain logs with secrets redacted. No live credentials, real payments or Production resources.
 - Authenticated browser testing remains NOT DONE (Preview SSO access and DB isolation prevent safe write tests). Backup and rollback verification remains NOT DONE; there is no verified non-Production backup artifact/restore rehearsal yet. These are explicit Stage 01 blockers.
 - No Production DB change, Main merge, Vercel deployment, real payment, refund or paid service used.
+
+
+## Admin API error disclosure hardening — 2026-12-18
+- Sanitized `app/api/admin/products/route.js` database error responses. API clients no longer receive raw database message, details, hint, Supabase project reference, or service-key format diagnostics. A server-side log retains only the database error code for triage.
+- This is a narrow security hardening change; current-head CI is pending.
+- Public order tracking remains a release blocker until rate limiting / anti-enumeration controls are implemented and tested. Authenticated browser flows and backup/rollback rehearsal are still outstanding.
