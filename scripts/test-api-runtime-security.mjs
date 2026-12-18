@@ -46,6 +46,9 @@ try {
     ['GET', '/api/admin/invoices'],
     ['GET', '/api/admin/marketing'],
     ['GET', '/api/admin/returns'],
+    ['PATCH', '/api/admin/returns'],
+    ['POST', '/api/admin/product-images'],
+    ['PUT', '/api/admin/product-images'],
     ['POST', '/api/admin/payments/reconcile'],
     ['POST', '/api/admin/coupons'],
     ['POST', '/api/admin/invoices'],
@@ -57,6 +60,8 @@ try {
     ['POST', '/api/returns'],
     ['POST', '/api/newsletter'],
     ['GET', '/api/account/orders'],
+    ['GET', '/api/returns'],
+    ['DELETE', '/api/newsletter'],
     ['GET', '/api/account/orders/00000000-0000-4000-8000-000000000001/invoice'],
   ];
 
@@ -64,6 +69,14 @@ try {
     const response = await request(path, { method });
     assert.equal(response.status, 401, `${method} ${path} must reject unauthenticated access`);
   }
+
+  const retiredAdminRoute = await request('/api/admin/products/orders');
+  assert.equal(retiredAdminRoute.status, 410, 'legacy shared-password admin route must remain retired');
+
+  const invalidWebhook = await request('/api/payments/webhook', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{',
+  });
+  assert.equal(invalidWebhook.status, 400, 'webhook must reject malformed JSON');
 
   const tracking = await request('/api/track-order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
   assert.equal(tracking.status, 503, 'order tracking must fail closed when trusted edge IP identity is absent');
