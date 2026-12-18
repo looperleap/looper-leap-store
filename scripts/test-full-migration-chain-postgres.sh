@@ -155,6 +155,10 @@ begin
   if not exists (select 1 from pg_proc where oid='public.quote_coupon(text,uuid,text,numeric,jsonb)'::regprocedure) then
     raise exception 'quote_coupon function missing';
   end if;
+  if not exists (select 1 from pg_proc where oid='public.online_coupon_reservation_ready()'::regprocedure)
+     or not public.online_coupon_reservation_ready() then
+    raise exception 'Online coupon reservation triggers are not enabled';
+  end if;
   if not exists (select 1 from pg_proc where oid='public.begin_payment_checkout_attempt(jsonb,bigint,text)'::regprocedure) then
     raise exception 'begin_payment_checkout_attempt function missing';
   end if;
