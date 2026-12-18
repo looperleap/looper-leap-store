@@ -195,3 +195,12 @@ A stage may be marked COMPLETE only after its code, isolated tests, CI and requi
 - External blockers: Razorpay Test Mode key pair + webhook secret; Test Mode captured payment and refund API permission/event setup; selected India carrier sandbox/API credentials; isolated non-Production Supabase endpoint; email sender/SMTP; product HSN/GST rates. See `docs/project-1-external-credentials-checklist.md`.
 - Current Development HEAD at this update: `e68265a1b620ebcdee058a3e4735121c46acfe61`; exact-head CI remains PENDING.
 - No Production access/write, Vercel write test, Main merge, deployment, paid upgrade or live transaction.
+
+
+## Online coupon quota and local Supabase setup — CI evidence — 2026-12-18
+- `b530cd0e02f682f6e126ac212ecc4305b60ba321`: Push `50328530293` and PR `50328538922` both SUCCESS; total coupon quota race, COD-vs-online reserved quota, gateway-failure release, stock restoration, successful capture/redeem and used coupon rejection passed in the disposable full-chain PostgreSQL suite.
+- `e68265a1b620ebcdee058a3e4735121c46acfe61`: Push `50328711691` and PR `50328724088` both SUCCESS; per-customer online pending coupon reservation test passed, as did full migration chain, Node tests, Stage 01, Razorpay, GST, Stage 11–14 and Next.js build.
+- Added `supabase/config.toml` with isolated local project ID `looper-leap-local`, PostgreSQL 17, no seed data, localhost ports and product-images bucket settings. This is local-only config with no hosted ref or credentials.
+- Local run sequence is documented in `docs/storage-backup-restore-zero-cost.md`: Docker Desktop, `supabase start`, `supabase status`, then local Storage backup/restore script. Official CLI documentation confirms local start requires a project config/container runtime and applies local migrations; recommended RAM is 7 GB.
+- Current HEAD `e32c83857be06bcc1633e43fd885e6c44db39ca4`: Push `50329020546` / PR `50329028833` in progress at update; exact-head CI pending.
+- Actual local Storage object backup/restore, SHA-256 comparison and Storage API RLS runtime checks remain PENDING because Docker/Supabase CLI/psql are unavailable in this model runtime.
