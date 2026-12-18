@@ -15,9 +15,9 @@ Last updated: 2026-12-18
 ## Repository
 - Repository: `looperleap/looper-leap-store`
 - Development branch: `feature/india-only-storefront-phase1`
-- Latest Development HEAD at this checkpoint: `6380527997172dc8b07f84c02cb9eccb774ea734`
+- Latest Development HEAD at this checkpoint: `a0adfd28510b96e972993efbe70531c93fc704db`
 - PR: #29 (open, draft, mergeable; head tracks Development branch).
-- Latest CI for `1d726dffe2f69ff921de4ceabc33da3a3450d2e0`: 2/2 `production-build` checks passed. CI for commit `29425000d62e0d7ccc6e589f0240468915628115` passed 2/2. CI for `c8a170c50f7cc97a4568d5f2d72f23c830f0501e` passed 2/2. CI for current HEAD `6380527997172dc8b07f84c02cb9eccb774ea734` passed 2/2 `production-build` checks. This includes `npm test` and `npm run build`.
+- Latest CI for `1d726dffe2f69ff921de4ceabc33da3a3450d2e0`: 2/2 `production-build` checks passed. CI for commit `29425000d62e0d7ccc6e589f0240468915628115` passed 2/2. CI for `c8a170c50f7cc97a4568d5f2d72f23c830f0501e` passed 2/2. CI for current HEAD `a0adfd28510b96e972993efbe70531c93fc704db` passed 2/2 `production-build` checks. `npm test`: 60/60 passed; PostgreSQL Stage 10.2 integration test passed; `npm run build` compiled successfully.n-build` checks. This includes `npm test` and `npm run build`.
 - Previous commit `4b43cec517f83179300dfb41d04e1c0e3dc234f1` includes compatibility fixes for customer/admin returns APIs when refund columns are absent. Refunded status is blocked until refund settlement columns exist.
 
 ## Supabase
@@ -28,7 +28,7 @@ Last updated: 2026-12-18
 - Migration ledger observed: `20261217103707`, `20261218053749`, `20261218053753`.
 - `order_returns` base table lacks refund settlement fields expected by the complete returns/refunds workflow.
 - GST invoice migration not yet verified as applied; source was reconstructed to a single clean function after CI exposed duplicated/truncated SQL fragments.
-- Stage 10.2 reservation-first migration is source-only and not applied; Production schema was not modified.
+- Stage 10.2 reservation-first migration is source-only and not applied to Supabase; Production schema was not modified.
 - Schema/migration ledger reconciliation remains necessary before any migration.
 - Confirm backup and rollback capability before proposing Production schema changes.
 - Read-only SQL audit: RLS enabled on products, orders, coupons, returns and payment tables. Public SELECT is limited to active products and active coupons; customer SELECT on orders is constrained by `auth.uid()`; service_role has operational policies.
@@ -57,7 +57,8 @@ Last updated: 2026-12-18
 - Razorpay create-order route now calls `begin_payment_checkout_attempt` before gateway creation, finalizes the actual gateway order afterward, reuses ready attempts, returns an in-progress conflict for concurrent calls, releases stock on gateway failure, and retries DB finalization once.
 - Checkout details/coupon changes invalidate the retry key to avoid reusing a reservation for changed delivery or discount data.
 - Product image upload now validates product slug and verifies JPG/PNG/WebP binary signatures before writing to Storage. Commit `c8a170c...` passed 2/2 CI checks.
-- Regression tests added for reservation-before-gateway order, checkout-key locking/concurrent requests, gateway failure recovery, successful finalization, paid-key duplicate prevention, and image content validation.
+- Regression tests added for reservation-before-gateway order, checkout-key locking/concurrent requests, gateway failure recovery, successful finalization, paid-key duplicate prevention, checkout fingerprint validation, image content validation, and mobile invoice layout.
+- Commit `a0adfd2...`: 60/60 Node tests passed; ephemeral PostgreSQL 16 integration verified concurrent duplicate requests serialize to one stock reservation, gateway-failure release restores stock, retry creates a new reservation, gateway finalization succeeds, captured payment transitions to Paid, subsequent retry is blocked, changed checkout payload is rejected, and stale creation lease recovers. `npm run build` compiled successfully; 2/2 CI checks passed.
 - Reviewed COD order creation, admin order status transition, customer order tracking, and cancellation safeguards.
 - No real Razorpay transaction or refund executed.
 - No Production DB changes, merge, or Production deployment.
@@ -67,12 +68,12 @@ Last updated: 2026-12-18
 2. Complete route-by-route and UI review; fix issues only on Development branch.
 3. Re-run and verify the webhook regression test and full CI after latest commit.
 3. Investigate payment idempotency: Razorpay gateway order is currently created before DB idempotency reservation; avoid duplicate charge risk and orphan orders with a tested safe design.
-4. Continue review of all remaining UI/API paths; CI is green for current HEAD.
+4. Continue final route/UI review and verify all current CI runs after any further code changes.
 5. Verify returns migration compatibility and admin/customer UI handling when refund fields are unavailable.
 6. Review GST invoice seller/tax assumptions; SQL source is corrected but not applied or executed. Review order invoice API, shipping/tracking workflow, inventory, coupons, auth, storage, image upload, and mobile/desktop UI.
 7. Add/run meaningful unit/integration/regression tests; ensure build and CI pass on final HEAD.
-8. Obtain/verify a safe Preview deployment for final Development HEAD, then run smoke tests. Vercel previously reported its free deployment API daily limit exceeded; no paid upgrade is authorized.
-9. Review Supabase migration ledger/schema drift and backup/rollback readiness. Do not apply Production migrations without separate explicit approval.
+8. Obtain/verify a safe Preview deployment for final Development HEAD, then run desktop/mobile smoke tests. Vercel has no deployment for current HEAD; a previous Vercel bot comment reported the free deployment API daily limit exceeded. No paid upgrade is authorized.
+9. Review Supabase migration ledger/schema drift and backup/rollback readiness. Stage 10.2, Stage 13 GST, Stage 14 returns/refunds and Stage 12 coupon migrations are not activated in the Production project. Do not apply them without separate explicit approval.
 10. Before Production deployment, present final readiness report and ask user for explicit deployment approval. Only after approval merge/deploy and verify live URL.
 11. After verified production completion, report commit SHA, Supabase state, Vercel deployment, URL, test evidence, pending issues; stop for Stage 02 approval.
 
