@@ -167,3 +167,15 @@ Continue static route, migration, automated-test and security review on the Deve
 - Current GitHub Actions run #443 is running for commit `df60d220a8fb8ffa2b0771a0a245e943679e1147`; it includes the full-chain test and idempotent Stage 10.2 fixture fix. Check the exact run result before reporting the follow-on suite complete.
 - Current release blockers remain: confirm CI #443 full suite; Preview Supabase isolation; authenticated browser flows; Razorpay sandbox webhook secret + isolated backend; tracking anti-enumeration/rate limiting; complete API error sanitization and route audit; full Storage/RLS review; local Supabase Auth/Storage service checks; backup/restore rehearsal; GST seller particulars; carrier integration; current-head Vercel preview/build/runtime verification. Stage 01 and Project 1 are NOT complete.
 - No Production DB change, Main merge, Production deployment, real payment/refund, or paid plan purchase was performed.
+
+
+## Admin API error sanitization — 2026-12-18
+- Read-only inspection of the current Development branch found database/provider error messages were returned to clients by the Admin Orders GET/PATCH handlers, Admin Customers GET handler, and Product Images POST/PUT handlers.
+- Replaced client-facing raw error details with stable generic messages and added server-side error logging. Product image upload response still reports whether uploaded objects were preserved after an ambiguous failure; no Storage object cleanup or data mutation behavior was changed.
+- Development-only commits:
+  - `e3166ccfc845f1641ea1edbd901b33dc0469a17d` — Admin Orders error sanitization.
+  - `d4a4264dbcd70a2a8283142aa5706d5adaf80924` — Admin Customers error sanitization.
+  - `2cbf6eece362424cdddc68dd9d96055295eb066e` — Product Images POST/PUT error sanitization.
+- These source edits have not yet been validated by a CI run at the new branch HEAD. Do not mark the security review complete until CI and route-level tests pass.
+- Additional confirmed review gaps remain: public order tracking currently has no evident application-level rate limit; Admin Customers lists only page 1 with up to 1000 users; authenticated browser tests, isolated non-Production backend, Razorpay sandbox, Storage/RLS review, backup/restore, GST seller particulars and carrier integration remain outstanding.
+- No Production database, Main branch, customer/order/product data, payment transaction, Vercel deployment, or paid service was touched.
