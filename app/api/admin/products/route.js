@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isAdminRequest } from '@/lib/admin-auth';
 import { getProductArchiveUpdate, isValidHsnCode, isValidGstRate, normalizeSizeStock } from '@/lib/india-only.mjs';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,18 +20,31 @@ export async function GET(request) {
     return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
   }
 
-  const { data, error } = await supabaseAdmin
-    .from('products')
-    .select('id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate')
-    .order('created_at', { ascending: false });
-
+  const params = new URL(request.url).searchParams;
+  const page = params.has('page') ? Number(params.get('page')) : 1;
+  const pageSize = params.has('page_size') ? Number(params.get('page_size')) : 100;
+  if (!Number.isSafeInteger(page) || page < 1 || page > 100000 ||
+      !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    return NextResponse.json({ error: 'Page must be 1–100000 and page_size must be 1–100.' }, { status: 400 });
+  }
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+  const columns = 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate';
+  let { data, error, count } = await supabaseAdmin.from('products')
+    .select(columns, { count: 'exact' }).order('created_at', { ascending: false }).range(from, to);
+  let gstFieldsPending = false;
   if (error && /hsn_code|gst_rate|schema cache/i.test(error.message || '')) {
-    const fallback = await supabaseAdmin.from('products').select('id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at').order('created_at', { ascending: false });
-    if (fallback.error) return databaseErrorResponse(fallback.error);
-    return NextResponse.json({ products: fallback.data || [], gst_fields_pending: true });
+    gstFieldsPending = true;
+    const fallback = await supabaseAdmin.from('products')
+      .select('id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at', { count: 'exact' })
+      .order('created_at', { ascending: false }).range(from, to);
+    data = fallback.data; error = fallback.error; count = fallback.count;
   }
   if (error) return databaseErrorResponse(error);
-  return NextResponse.json({ products: data || [], gst_fields_pending: false });
+  return NextResponse.json({
+    products: data || [], total: Number(count) || 0, page, page_size: pageSize,
+    total_pages: Math.ceil((Number(count) || 0) / pageSize), gst_fields_pending: gstFieldsPending
+  }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
 }
 
 export async function POST(request) {
@@ -42,7 +56,9 @@ export async function POST(request) {
   }
 
   try {
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 32 * 1024);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Product request is too large.' : 'Invalid product request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     if (typeof body.name !== 'string' || !body.name.trim() || typeof body.slug !== 'string' || !body.slug.trim()) {
       return NextResponse.json({ error: 'Product name and slug are required.' }, { status: 400 });
     }
