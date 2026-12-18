@@ -13,14 +13,14 @@ EXPECTED=(
   "20261217195000_stage13_gst_invoices.sql"
   "20261217200000_stage14_returns_refunds.sql"
   "20261217201000_stage10_1_razorpay_hardening.sql"
-  "20261218220000_stage10_2_checkout_reservation_first.sql"
   "20261217_remove_duplicate_indexes.sql"
+  "20261218220000_stage10_2_checkout_reservation_first.sql"
 )
-for file in "\${EXPECTED[@]}"; do
+for file in "${EXPECTED[@]}"; do
   test -f "$DIR/$file" || { echo "Missing migration: $file" >&2; exit 1; }
 done
 ACTUAL="$(find "$DIR" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | LC_ALL=C sort)"
-EXPECTED_TEXT="$(printf '%s\n' "\${EXPECTED[@]}")"
+EXPECTED_TEXT="$(printf '%s\n' "${EXPECTED[@]}")"
 if [ "$ACTUAL" != "$EXPECTED_TEXT" ]; then
   echo "Migration inventory/order differs from the reviewed manifest." >&2
   echo "Actual:" >&2
