@@ -20,6 +20,16 @@ Last reviewed: 2026-12-18 (remote Development branch)
 - Earlier CI #445/#446 passed for `c5dee282...`; those are historical and not the latest HEAD.
 - The Stage 01 migration `20261218230000_stage01_api_protections.sql` is source-only. It has not been applied to Production.
 
+
+## Latest continuation checkpoint — 2026-12-18
+
+- Requested HEAD `37227d509bbdd64d06ddf240377e4e087d7793c4`: Push `50326047136` and PR `50326051023` both SUCCESS.
+- Online coupon quota implementation commit `e68265a1b620ebcdee058a3e4735121c46acfe61`: Push `50328711691` and PR `50328724088` both SUCCESS, including per-customer pending reservation tests.
+- Local Supabase config commit `e32c83857be06bcc1633e43fd885e6c44db39ca4`: Push `50329020546` and PR `50329028833` both SUCCESS, including config/static tests and build.
+- Current Development HEAD at this status update: `ba0b5bce54db64343a46736e8c35b779a126a131`. Its latest Push/PR CI is pending.
+- Local Storage runtime has not run because this execution runtime lacks Docker, Supabase CLI and psql. Do not mark Storage backup/restore or Storage API RLS tests complete.
+- GST seller particulars are confirmed from the uploaded amended Government REG-06 certificate; current live GST Portal status and per-product HSN/GST rate data remain pending.
+
 ## Stage status
 
 | Stage | Scope | Status | Evidence / remaining blocker |
@@ -28,17 +38,17 @@ Last reviewed: 2026-12-18 (remote Development branch)
 | 02 | Catalogue & Admin | PARTIAL | India-only categories/pricing, product validation, product image validation and archive-not-delete behavior exist. New Admin Customers pagination/search/email-verification filter and sorting are implemented. Authenticated browser verification remains blocked by database isolation. |
 | 03 | Shopping Experience | PARTIAL | Catalogue, product, cart, wishlist and checkout source exist; India-only INR path is covered by automated tests. Authenticated browser checkout/cart validation remains outstanding. |
 | 04 | Orders & Inventory | PARTIAL | Server-side validation, size-wise inventory and atomic order/stock RPC tests exist. Live authenticated browser flow and real order lifecycle acceptance are not verified. |
-| 05 | Payments | PARTIAL | Razorpay create/verify/webhook/reconciliation source and reservation-first SQL tests exist. Online coupon checkout fails closed. Merchant sandbox success/failure/retry/webhook/reconciliation E2E is not verified; webhook secret and isolated backend are blockers. |
+| 05 | Payments | PARTIAL | Online coupons are enabled through payment-intent quota reservations; total-use and per-customer concurrency, COD-vs-online contention, release/restore and capture/redeem pass in disposable PostgreSQL CI at `e68265a...`. Razorpay provider sandbox E2E still needs Test Mode credentials/webhook secret and isolated backend. |
 | 06 | International Sales Exclusion | IN-SCOPE COMPLETE | Phase 1 India-only scope is documented; AE/SA storefront, currency and checkout paths are excluded while historical country_pricing data is preserved. Verify current-head static checks in the pending CI run. |
 | 07 | Shipping | PARTIAL | India PIN validation, tracking reference validation and order status transitions exist. No carrier provider was selected/configured; shipment booking and live tracking API are not integrated. |
-| 08 | Marketing & Retention | PARTIAL | Coupon/newsletter/marketing source and PostgreSQL coupon concurrency tests exist. Online-payment coupons are intentionally blocked pending atomic quota reservation. External messaging/marketing delivery is not configured. |
+| 08 | Marketing & Retention | PARTIAL | Coupon quota reservations cover online and COD concurrency; newsletter consent and marketing event source/tests exist. Email sender/SMTP and external campaign delivery remain unconfigured. |
 | 09 | Analytics, Security & Performance | PARTIAL | Security hardening and error sanitization are in progress. Complete route-by-route review, rate-limit abuse testing on a running app, advisor remediation, accessibility/performance/SEO/browser audit remain. |
 | 10 | Razorpay Sandbox | BLOCKED / PARTIAL | Automated PostgreSQL reservation and webhook idempotency fixtures passed in CI #501/#502. No real Razorpay sandbox transaction was run. Need verified Test Mode credentials, webhook secret and isolated backend. |
 | 11 | Shipping & Tracking | PARTIAL | Tracking API now has DB-backed atomic IP/order limits in source migration; tests cover thresholds and service_role grants. No carrier credentials/provider; route E2E awaits isolated backend. |
-| 12 | Backup & Recovery | PARTIAL | A disposable PostgreSQL pg_dump/pg_restore round-trip was added to the full-chain script after CI #502; latest-HEAD CI evidence is pending. This does not back up or restore Supabase Storage objects and is not a Production backup/restore rehearsal. |
-| 13 | GST Invoice | PARTIAL | GST calculation and invoice idempotency PostgreSQL tests passed in earlier CI. Seller GSTIN/legal name/address/state/PIN and GST-inclusive price basis is confirmed; real statutory invoice UI flow is unverified. |
+| 12 | Backup & Recovery | PARTIAL | Disposable PostgreSQL pg_dump/pg_restore round-trip passes CI. Local Supabase config and Storage backup/restore + SHA-256 + Storage policy test script are prepared. Actual Local Docker execution/object restore/RLS API test is PENDING; no Production backup was run. |
+| 13 | GST Invoice | PARTIAL | Uploaded amended Government GST REG-06 certificate (06/07/2026) confirms GSTIN, legal name, trade name, principal address, Tamil Nadu/State Code 33 and PIN 641605; GST-inclusive pricing is owner-confirmed. Live GST Portal active-status check, per-product HSN/GST rates and isolated statutory invoice UI E2E remain pending. |
 | 14 | Returns & Refunds | PARTIAL | Return/cancellation/refund-settlement PostgreSQL tests passed in earlier CI. Current admin workflow records settlement evidence; it does not prove an external Razorpay refund was executed. Sandbox refund API integration and duplicate-refund E2E remain outstanding. |
-| 15 | Final Readiness Audit | NOT COMPLETE | Requires latest-HEAD CI, full security/API/RLS/Storage review, isolated authenticated browser tests, Razorpay sandbox, carrier integration, GST seller legal/address/state/PIN verification, Storage backup evidence and rollback rehearsal. No deployment readiness claim is made. |
+| 15 | Final Readiness Audit | NOT COMPLETE | Requires exact latest-HEAD CI, Local Docker Storage backup/restore and runtime RLS checks, isolated authenticated browser tests, Razorpay sandbox, carrier integration, external refund API verification, GST live status/HSN master, rollback rehearsal and release approval. No deployment readiness is claimed. |
 
 ## Development-only changes in this continuation
 
