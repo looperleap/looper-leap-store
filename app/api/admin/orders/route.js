@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isAdminRequest } from '@/lib/admin-auth';
 import { isValidOrderStatusTransition, isValidIndianTrackingNumber } from '@/lib/india-only.mjs';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 
 export const dynamic = 'force-dynamic';
 const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
@@ -10,17 +11,26 @@ export async function GET(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
-  const { data, error } = await supabaseAdmin
-    .from('orders')
-    .select('id, customer_name, email, phone, address, city, state, pincode, payment_method, total_amount, status, tracking_number, items, created_at')
-    .order('created_at', { ascending: false })
-    .limit(250);
-
+  const params = new URL(request.url).searchParams;
+  const page = params.has('page') ? Number(params.get('page')) : 1;
+  const pageSize = params.has('page_size') ? Number(params.get('page_size')) : 50;
+  if (!Number.isSafeInteger(page) || page < 1 || page > 100000 ||
+      !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    return NextResponse.json({ error: 'Page must be 1–100000 and page_size must be 1–100.' }, { status: 400 });
+  }
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+  const { data, error, count } = await supabaseAdmin.from('orders')
+    .select('id, customer_name, email, phone, address, city, state, pincode, payment_method, total_amount, status, tracking_number, items, created_at', { count: 'exact' })
+    .order('created_at', { ascending: false }).range(from, to);
   if (error) {
-    console.error('Admin orders GET error:', error);
+    console.error('Admin orders GET error:', { code: error.code || null });
     return NextResponse.json({ error: 'Could not load orders.' }, { status: 500 });
   }
-  return NextResponse.json({ orders: data || [] });
+  return NextResponse.json({
+    orders: data || [], total: Number(count) || 0, page, page_size: pageSize,
+    total_pages: Math.ceil((Number(count) || 0) / pageSize)
+  }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
 }
 
 export async function PATCH(request) {
@@ -28,7 +38,9 @@ export async function PATCH(request) {
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
   try {
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 8 * 1024);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Order update is too large.' : 'Invalid order update.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
     const id = String(body.id || '').trim();
     const status = String(body.status || '').trim();
     const trackingNumber = body.tracking_number == null ? null : String(body.tracking_number).trim();
