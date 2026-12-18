@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# This script creates and destroys its own uniquely named PostgreSQL database.
+# It never accepts or uses a Supabase URL/project ref.
+: "${PGHOST:=127.0.0.1}"
+: "${PGPORT:=5432}"
+: "${PGUSER:=postgres}"
+: "${PGDATABASE:=postgres}"
+export PGHOST PGPORT PGUSER PGDATABASE
+export PGPASSWORD="${POSTGRES_PASSWORD:-${PGPASSWORD:-postgres}}"
+
+DB_NAME="looper_migration_chain_${GITHUB_RUN_ID:-local}_$$_${RANDOM}"
+cleanup() {
+  dropdb --if-exists --force "$DB_NAME" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+createdb "$DB_NAME"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" <<'SQL'
+do $roles$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+end
+$roles$;
+
+create schema auth;
+create table auth.users (id uuid primary key);
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$ select null::uuid $$;
+
+create schema storage;
+create table storage.buckets (
+  id text primary key,
+  name text not null,
+  public boolean not null default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+SQL
+
+MIGRATIONS=(
+  "20261213_001_base_store_tables.sql"
+  "20261216_global_catalogue_pricing.sql"
+  "20261216_product_image_gallery.sql"
+  "20261216_public_catalogue_column_grants.sql"
+  "20261216_security_hardening.sql"
+  "20261216_size_wise_inventory.sql"
+  "20261217190000_stage12_coupons_marketing.sql"
+  "20261217193000_stage11_order_cancellation.sql"
+  "20261217194000_stage10_india_razorpay_payments.sql"
+  "20261217195000_stage13_gst_invoices.sql"
+  "20261217200000_stage14_returns_refunds.sql"
+  "20261217201000_stage10_1_razorpay_hardening.sql"
+  "20261217_remove_duplicate_indexes.sql"
+  "20261218220000_stage10_2_checkout_reservation_first.sql"
+)
+
+apply_chain() {
+  local pass="$1"
+  echo "=== Applying full migration chain: pass $pass ==="
+  for migration in "${MIGRATIONS[@]}"; do
+    echo "APPLY pass=$pass file=$migration"
+    psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -f "supabase/migrations/$migration"
+  done
+}
+
+apply_chain 1
+
+snapshot() {
+  psql -X -At -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "
+    select
+      (select count(*) from pg_class where relnamespace='public'::regnamespace and relkind in ('r','p','i')),
+      (select count(*) from pg_constraint c join pg_class t on t.oid=c.conrelid where t.relnamespace='public'::regnamespace),
+      (select count(*) from pg_policies where schemaname='public'),
+      (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public'),
+      (select count(*) from information_schema.columns where table_schema='public');
+  "
+}
+FIRST_SNAPSHOT="$(snapshot)"
+
+# Apply the same ordered chain a second time. Any duplicate DDL or dependency
+# failure aborts the test immediately.
+apply_chain 2
+SECOND_SNAPSHOT="$(snapshot)"
+if [[ "$FIRST_SNAPSHOT" != "$SECOND_SNAPSHOT" ]]; then
+  echo "Schema object counts changed on duplicate migration execution." >&2
+  echo "First:  $FIRST_SNAPSHOT" >&2
+  echo "Second: $SECOND_SNAPSHOT" >&2
+  exit 1
+fi
+
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" <<'SQL'
+do $assert$
+declare
+  required_table text;
+begin
+  foreach required_table in array array[
+    'products','orders','order_returns','coupons','coupon_redemptions',
+    'newsletter_subscribers','marketing_events','payment_intents',
+    'payment_checkout_keys','payment_attempts','payment_webhook_events','invoices'
+  ] loop
+    if to_regclass('public.' || required_table) is null then
+      raise exception 'Required table missing after migration chain: %', required_table;
+    end if;
+  end loop;
+
+  if not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='stock_by_size' and not attisdropped) then
+    raise exception 'products.stock_by_size missing';
+  end if;
+  if not exists (select 1 from pg_attribute where attrelid='public.payment_checkout_keys'::regclass and attname='reservation_token' and not attisdropped) then
+    raise exception 'payment_checkout_keys.reservation_token missing';
+  end if;
+  if not exists (select 1 from pg_attribute where attrelid='public.order_returns'::regclass and attname='refund_reference' and not attisdropped) then
+    raise exception 'order_returns.refund_reference missing';
+  end if;
+
+  if not exists (select 1 from pg_proc where oid='public.quote_coupon(text,uuid,text,numeric,jsonb)'::regprocedure) then
+    raise exception 'quote_coupon function missing';
+  end if;
+  if not exists (select 1 from pg_proc where oid='public.begin_payment_checkout_attempt(jsonb,bigint,text)'::regprocedure) then
+    raise exception 'begin_payment_checkout_attempt function missing';
+  end if;
+  if not exists (select 1 from pg_proc where oid='public.process_razorpay_webhook(text,text,jsonb)'::regprocedure) then
+    raise exception 'process_razorpay_webhook function missing';
+  end if;
+
+  if not (select relrowsecurity from pg_class where oid='public.products'::regclass) then
+    raise exception 'RLS is not enabled on products';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.payment_intents'::regclass) then
+    raise exception 'RLS is not enabled on payment_intents';
+  end if;
+  if not exists (select 1 from storage.buckets where id='product-images') then
+    raise exception 'product-images storage bucket was not configured';
+  end if;
+end
+$assert$;
+SQL
+
+echo "PASS: all 14 migrations applied in order twice to disposable database $DB_NAME"
+echo "PASS: schema object counts stable after duplicate execution: $FIRST_SNAPSHOT"
+echo "PASS: required tables, columns, RPCs, RLS and product-images bucket verified"
