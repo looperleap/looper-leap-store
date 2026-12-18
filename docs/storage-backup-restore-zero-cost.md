@@ -57,3 +57,20 @@ Important limitation: recursive object copy recreates object records; it does no
 ## Execution status in this ChatGPT runtime
 
 The current execution container has no Docker, Supabase CLI or psql executable installed. Therefore the local Supabase stack could not be started here and no object was copied or restored. CI can validate migration SQL and shell syntax, but it cannot substitute for the requested local Storage API/RLS runtime test. This remains PENDING until the script is run on the Windows laptop with Docker Desktop and the local stack.
+
+
+## Local stack configuration added
+
+The Development branch now includes `supabase/config.toml` with a separate local project ID `looper-leap-local`, PostgreSQL major version 17, local-only ports, disabled seed data, and the reviewed `product-images` bucket settings (public read, 8 MiB, JPEG/PNG/WebP). It contains no hosted project reference or credentials.
+
+On the Windows laptop, after updating this Development branch and confirming Docker Desktop is running:
+
+```powershell
+supabase start
+supabase status
+bash scripts/test-local-storage-backup-restore.sh
+```
+
+Supabase CLI requires a project config to start the local stack; the CLI starts local containers and applies local migrations. The command targets the local stack by default in CLI v3. Do not use `--remote`, `supabase link`, Production project refs, or Production credentials. The CLI recommends at least 7 GB RAM for all local services. See:
+- https://supabase.com/docs/reference/cli/supabase-start
+- https://supabase.com/docs/guides/local-development/cli-workflows
