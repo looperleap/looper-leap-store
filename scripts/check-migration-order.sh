@@ -2,6 +2,7 @@
 set -euo pipefail
 DIR="supabase/migrations"
 EXPECTED=(
+  "20261213_001_base_store_tables.sql"
   "20261216_global_catalogue_pricing.sql"
   "20261216_product_image_gallery.sql"
   "20261216_public_catalogue_column_grants.sql"
