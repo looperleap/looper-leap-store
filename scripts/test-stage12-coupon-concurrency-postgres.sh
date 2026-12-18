@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PGPASSWORD=postgres
-export PGHOST="${PGHOST:-127.0.0.1}" PGPORT="${PGPORT:-5432}" PGUSER="${PGUSER:-postgres}"
+export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres
 DB="stage12_coupon_concurrency_test"
 createdb "$DB"
 trap 'dropdb --if-exists "$DB"' EXIT
