@@ -42,6 +42,14 @@ export default function Admin() {
   const [refundDrafts, setRefundDrafts] = useState({});
   const [registeredCustomers, setRegisteredCustomers] = useState([]);
   const [customerLoading, setCustomerLoading] = useState(false);
+  const [customerPage, setCustomerPage] = useState(1);
+  const [customerPageSize, setCustomerPageSize] = useState(25);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerSearchInput, setCustomerSearchInput] = useState('');
+  const [customerSortBy, setCustomerSortBy] = useState('created_at');
+  const [customerSortDirection, setCustomerSortDirection] = useState('desc');
+  const [customerTotal, setCustomerTotal] = useState(0);
+  const [customerTotalPages, setCustomerTotalPages] = useState(0);
   const [productLoading, setProductLoading] = useState(false);
   const [orderLoading, setOrderLoading] = useState(false);
   const [stockDrafts, setStockDrafts] = useState({});
@@ -110,22 +118,30 @@ export default function Admin() {
   const loadCustomers = useCallback(async () => {
     setCustomerLoading(true);
     try {
-      const response = await fetch('/api/admin/customers', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
+      const query = new URLSearchParams({ page: String(customerPage), page_size: String(customerPageSize), search: customerSearch, sort_by: customerSortBy, sort_direction: customerSortDirection });
+      const session = (await getSupabaseBrowserClient().auth.getSession()).data.session;
+      if (!session?.access_token) throw new Error('Admin session expired. Please sign in again.');
+      const response = await fetch('/api/admin/customers?' + query.toString(), { headers: { Authorization: 'Bearer ' + session.access_token }, cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not load customers.');
       setRegisteredCustomers(result.customers || []);
+      setCustomerTotal(Number(result.total) || 0);
+      setCustomerTotalPages(Number(result.total_pages) || 0);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setCustomerLoading(false); }
-  }, []);
+  }, [customerPage, customerPageSize, customerSearch, customerSortBy, customerSortDirection]);
 
   useEffect(() => {
     if (loggedIn) {
       loadProducts();
       loadOrders();
       loadReturns();
-      loadCustomers();
     }
-  }, [loggedIn, loadProducts, loadOrders, loadReturns, loadCustomers]);
+  }, [loggedIn, loadProducts, loadOrders, loadReturns]);
+
+  useEffect(() => {
+    if (loggedIn) loadCustomers();
+  }, [loggedIn, loadCustomers]);
 
   const totalSales = orders.filter(o => o.status !== 'Cancelled').reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
   const lowStock = products.filter(p => Number(p.stock_qty || 0) <= 5);
@@ -374,12 +390,23 @@ export default function Admin() {
           {active === 'Categories' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{CATEGORIES.map(c => <div key={c} style={panel}><div style={muted}>CATEGORY</div><h2>{c}</h2><div style={{ fontSize: 28, fontWeight: 900 }}>{products.filter(p => p.category === c).length}</div><div style={muted}>Products</div><button style={{ ...primary, marginTop: 12 }} onClick={() => { setCategoryFilter(c); setActive('Inventory'); }}>View stock</button></div>)}</div>}
 
           {active === 'Customers' && <div style={panel}>
-            <h3 style={{ marginTop: 0 }}>Registered customers · {registeredCustomers.length}</h3>
+            <h3 style={{ marginTop: 0 }}>Registered customers · {customerTotal}</h3>
             <p style={muted}>Customer accounts created on the LOOPER LEAP website.</p>
+            <form onSubmit={(event) => { event.preventDefault(); setCustomerPage(1); setCustomerSearch(customerSearchInput.trim()); }} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px,1fr) repeat(3,minmax(110px,150px)) auto', gap: 8, alignItems: 'end', marginBottom: 14 }}>
+              <label style={muted}>Search name, email or mobile<input value={customerSearchInput} maxLength={100} onChange={event => setCustomerSearchInput(event.target.value)} placeholder="Search customers" style={field} /></label>
+              <label style={muted}>Sort by<select value={customerSortBy} onChange={event => { setCustomerPage(1); setCustomerSortBy(event.target.value); }} style={field}><option value="created_at">Date joined</option><option value="name">Name</option><option value="email">Email</option></select></label>
+              <label style={muted}>Direction<select value={customerSortDirection} onChange={event => { setCustomerPage(1); setCustomerSortDirection(event.target.value); }} style={field}><option value="desc">Newest / Z–A</option><option value="asc">Oldest / A–Z</option></select></label>
+              <label style={muted}>Rows<select value={customerPageSize} onChange={event => { setCustomerPage(1); setCustomerPageSize(Number(event.target.value)); }} style={field}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
+              <button type="submit" style={primary} disabled={customerLoading}>Search</button>
+            </form>
             {customerLoading ? <p>Loading customer accounts…</p> : registeredCustomers.map((c) => <div key={c.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: 12, borderTop: '1px solid #edf1f5' }}>
               <b>{c.name || 'Name not provided'}</b><span style={muted}>{c.email || 'No email'}</span><span style={muted}>{c.phone || 'Mobile not provided'}</span><span style={muted}>Joined: {c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : '—'}</span><span style={{ ...muted, color: c.email_confirmed_at ? '#087a48' : '#a16207' }}>{c.email_confirmed_at ? 'Email verified' : 'Email pending verification'}</span>
             </div>)}
-            {!customerLoading && !registeredCustomers.length && <p style={muted}>No registered customer accounts yet.</p>}
+            {!customerLoading && !registeredCustomers.length && <p style={muted}>No registered customer accounts match this search.</p>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 14, paddingTop: 12, borderTop: '1px solid #edf1f5' }}>
+              <span style={muted}>Page {customerPage} of {Math.max(1, customerTotalPages)} · {customerTotal} customer(s)</span>
+              <div style={{ display: 'flex', gap: 8 }}><button type="button" style={primary} disabled={customerLoading || customerPage <= 1} onClick={() => setCustomerPage(page => Math.max(1, page - 1))}>Previous</button><button type="button" style={primary} disabled={customerLoading || customerPage >= customerTotalPages} onClick={() => setCustomerPage(page => Math.min(customerTotalPages, page + 1))}>Next</button></div>
+            </div>
           </div>}
 
           {active === 'Payments' && <div style={panel}><h3 style={{ marginTop: 0 }}>Payment overview</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Recorded order value', money(totalSales), 'Excluding cancelled orders')}{card('COD orders', orders.filter(o => (o.payment_method || 'COD') === 'COD').length, 'Cash on Delivery')}{card('Online payment orders', orders.filter(o => o.payment_method === 'ONLINE').length, 'Razorpay source added; sandbox and migration pending')}</div><p style={muted}>COD order creation is available. Razorpay checkout, signature verification, webhook and stock-reservation code are present, but online payments remain unavailable until the reviewed database migration and merchant sandbox tests are completed. No live payment settings have been enabled.</p></div>}
