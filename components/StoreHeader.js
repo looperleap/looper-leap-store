@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import BrandWordmark from '@/components/BrandWordmark';
 
@@ -13,33 +13,12 @@ const departments = [
 
 export default function StoreHeader() {
   const [openMenu, setOpenMenu] = useState('');
-  const [country, setCountry] = useState('IN');
-
-  useEffect(() => {
-    const match = document.cookie.match(/(?:^|; )ll-country=([^;]+)/);
-    if (match && ['IN', 'AE', 'SA'].includes(decodeURIComponent(match[1]))) setCountry(decodeURIComponent(match[1]));
-  }, []);
-
-  function changeCountry(event) {
-    const next = event.target.value;
-    setCountry(next);
-    document.cookie = 'll-country=' + next + '; path=/; max-age=31536000; samesite=lax';
-    window.dispatchEvent(new Event('ll-country-change'));
-  }
   return (
     <>
       <div className="ll-announcement"><span>WELCOME TO OUR WORLD</span><b>•</b><span>EVERYDAY COMFORT, THOUGHTFULLY MADE</span></div>
       <header className="ll-header ll-retail-header">
         <button className="ll-mobile-menu" type="button" aria-label="Open categories" onClick={() => setOpenMenu(openMenu === 'mobile' ? '' : 'mobile')}>☰</button>
         <Link className="ll-wordmark" href="/"><BrandWordmark /></Link>
-        <label className="ll-country-switch" aria-label="Choose shopping country">
-          <span>SHIP TO</span>
-          <select value={country} onChange={changeCountry} aria-label="Shopping country">
-            <option value="IN">India · INR ₹</option>
-            <option value="AE">UAE · AED</option>
-            <option value="SA">Saudi Arabia · SAR</option>
-          </select>
-        </label>
         <nav aria-label="Main navigation">
           {departments.map((item) => <button key={item.name} type="button" className={openMenu === item.name ? 'active' : ''} onClick={() => setOpenMenu(openMenu === item.name ? '' : item.name)}>{item.name}<span>⌄</span></button>)}
           <Link href="/shop?sort=newest">NEW IN</Link>
@@ -48,6 +27,7 @@ export default function StoreHeader() {
         </nav>
         <div className="ll-header-actions">
           <Link href="/shop" aria-label="Search products">⌕ <span className="ll-action-label">SEARCH</span></Link>
+          <Link href="/wishlist" aria-label="Wishlist">♡ <span className="ll-action-label">WISHLIST</span></Link>
           <Link href="/account">♙ <span className="ll-action-label">ACCOUNT / LOGIN</span></Link>
           <Link className="ll-bag" href="/cart">BAG ↗</Link>
         </div>

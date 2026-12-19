@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getProducts } from '@/lib/data';
 import StoreHeader from '@/components/StoreHeader';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import BrandWordmark from '@/components/BrandWordmark';
 import ProductCard from '@/components/ProductCard';
 
@@ -10,7 +11,7 @@ const departments = [
   { name: 'Baby', href: '/shop?category=Baby', note: 'SOFTNESS FOR LITTLE ONES', image: 'baby' },
   { name: 'Boys', href: '/shop?category=Boys', note: 'EVERYDAY STYLE, MADE TO MOVE', image: 'boys' },
   { name: 'Girls', href: '/shop?category=Girls', note: 'PLAYFUL EVERYDAY FAVOURITES', image: 'girls' },
-  { name: 'Nightwear', href: '/shop?style=Nightwear', note: 'COMFORT FROM DAY TO DREAMS', image: 'nightwear', terms: ['nightwear', 'night suit', 'sleepwear', 'pyjama', 'pajama'] }
+  { name: 'Maternity', href: '/shop?category=Maternity', note: 'COMFORT THROUGH EVERY LITTLE CHANGE', image: 'maternity' }
 ];
 
 function productText(product) {
@@ -86,7 +87,7 @@ export default async function Home() {
 
       <footer className="ll-directory-footer">
         <div className="ll-footer-top">
-          <div className="ll-footer-signup"><span className="ll-footer-kicker">THE LOOPER LEAP LETTER</span><h2>Little updates.<br/><em>Lovely everyday style.</em></h2><p>Discover new collections, product stories and updates from LOOPER LEAP.</p><Link href="/shop" className="ll-footer-cta">EXPLORE THE COLLECTIONS ↗</Link></div>
+          <div className="ll-footer-signup"><span className="ll-footer-kicker">THE LOOPER LEAP LETTER</span><h2>Little updates.<br/><em>Lovely everyday style.</em></h2><p>Discover new collections, product stories and updates from LOOPER LEAP.</p><NewsletterSignup /></div>
           <div className="ll-footer-brand-panel"><Link className="ll-footer-wordmark" href="/"><BrandWordmark /></Link><p>THE LEADER OF ELITE.</p><small>EVERYDAY COMFORT, THOUGHTFULLY MADE.</small></div>
         </div>
         <div className="ll-footer-directory">

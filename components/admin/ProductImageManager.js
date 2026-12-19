@@ -9,6 +9,13 @@ export default function ProductImageManager({ slug, initialImages = [], onUpload
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [filePreviews, setFilePreviews] = useState([]);
+
+  useEffect(() => {
+    const previews = files.map((file) => ({ name: file.name, url: URL.createObjectURL(file) }));
+    setFilePreviews(previews);
+    return () => previews.forEach((preview) => URL.revokeObjectURL(preview.url));
+  }, [files]);
 
   useEffect(() => {
     setImages(initialImages);
@@ -97,9 +104,9 @@ export default function ProductImageManager({ slug, initialImages = [], onUpload
             </div>
           </div>
         ))}
-        {files.map((file, index) => (
-          <div key={file.name + index}>
-            <img src={URL.createObjectURL(file)} alt={file.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 8 }} />
+        {filePreviews.map((preview, index) => (
+          <div key={preview.url}>
+            <img src={preview.url} alt={preview.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 8 }} />
             <small style={{ display: 'block', textAlign: 'center' }}>New {index + 1}</small>
           </div>
         ))}

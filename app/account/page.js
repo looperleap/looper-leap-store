@@ -5,6 +5,7 @@ import Link from 'next/link';
 import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
 
 const fieldStyle = {
   width: '100%', boxSizing: 'border-box', padding: '14px 15px',
@@ -76,7 +77,7 @@ export default function AccountPage() {
     try {
       const supabase = getSupabaseBrowserClient();
       if (mode === 'signup') {
-        if (!name.trim() || !/^[0-9]{10}$/.test(phone)) throw new Error('Enter your full name and a valid 10-digit mobile number.');
+        if (!name.trim() || !isValidIndianMobile(phone)) throw new Error('Enter your full name and a valid 10-digit mobile number.');
         if (password.length < 8) throw new Error('Create a password with at least 8 characters.');
         if (password !== confirmPassword) throw new Error('Password and Confirm Password do not match.');
         const { data, error } = await supabase.auth.signUp({
@@ -159,8 +160,8 @@ export default function AccountPage() {
     setBusy(true);
     setMessage('');
     try {
-      if (!name.trim() || !/^[0-9]{10}$/.test(phone)) throw new Error('Enter a valid name and 10-digit mobile number.');
-      if (!address.address.trim() || !address.city.trim() || !address.state.trim() || !/^[0-9]{6}$/.test(address.pincode)) {
+      if (!name.trim() || !isValidIndianMobile(phone)) throw new Error('Enter a valid name and 10-digit mobile number.');
+      if (!address.address.trim() || !address.city.trim() || !address.state.trim() || !isValidIndianPincode(address.pincode)) {
         throw new Error('Enter the complete delivery address and a valid 6-digit PIN code.');
       }
       const { data, error } = await getSupabaseBrowserClient().auth.updateUser({
@@ -211,15 +212,15 @@ export default function AccountPage() {
             <p style={{ color: '#68716b', fontSize: 13 }}>Signed in as <b>{user.email}</b></p>
             <form onSubmit={saveProfile}>
               <label style={labelStyle}>Full name{input(name, e => setName(e.target.value), 'Full name', { autoComplete: 'name', required: true })}</label>
-              <label style={labelStyle}>Mobile number{input(phone, e => setPhone(e.target.value.replace(/\\D/g, '').slice(0, 10)), '10-digit mobile number', { type: 'tel', inputMode: 'numeric', maxLength: 10, pattern: '[0-9]{10}', required: true })}</label>
+              <label style={labelStyle}>Mobile number{input(phone, e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10)), '10-digit mobile number', { type: 'tel', inputMode: 'numeric', maxLength: 10, pattern: '[6-9][0-9]{9}', required: true })}</label>
               <h2 style={{ margin: '18px 0 15px', fontSize: 17 }}>Default delivery address</h2>
               <label style={labelStyle}>House / Street / Area{input(address.address, e => setAddress({ ...address, address: e.target.value }), 'Door number, street, area', { required: true })}</label>
               <label style={labelStyle}>City{input(address.city, e => setAddress({ ...address, city: e.target.value }), 'City', { required: true })}</label>
               <label style={labelStyle}>State{input(address.state, e => setAddress({ ...address, state: e.target.value }), 'State', { required: true })}</label>
-              <label style={labelStyle}>PIN code{input(address.pincode, e => setAddress({ ...address, pincode: e.target.value.replace(/\\D/g, '').slice(0, 6) }), '6-digit PIN code', { inputMode: 'numeric', maxLength: 6, pattern: '[0-9]{6}', required: true })}</label>
+              <label style={labelStyle}>PIN code{input(address.pincode, e => setAddress({ ...address, pincode: e.target.value.replace(/\D/g, '').slice(0, 6) }), '6-digit PIN code', { inputMode: 'numeric', maxLength: 6, pattern: '[1-9][0-9]{5}', required: true })}</label>
               <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Saving…' : 'Save profile & address'}</button>
             </form>
-            <p style={{ marginTop: 18 }}><Link href="/checkout" style={{ color: '#087fa0', fontWeight: 700 }}>Continue to checkout →</Link></p>
+            <p style={{ marginTop: 18 }}><Link href="/account/orders" style={{ color: '#087fa0', fontWeight: 700 }}>View order history →</Link></p><p style={{ marginTop: 18 }}><Link href="/checkout" style={{ color: '#087fa0', fontWeight: 700 }}>Continue to checkout →</Link></p><p style={{ marginTop: 12 }}><Link href="/account/returns" style={{ color: '#087fa0', fontWeight: 700 }}>Request a return →</Link></p>
             <button type="button" onClick={logout} style={{ ...submitStyle, marginTop: 10, background: '#fff', borderColor: '#deded9' }}>Sign out</button>
           </>
         ) : (
@@ -274,7 +275,7 @@ export default function AccountPage() {
                 </form>
               ) : (
                 <form onSubmit={verifyOtpAndReset}>
-                  <label style={labelStyle}>Email verification code{input(otp, e => setOtp(e.target.value.replace(/\\D/g, '').slice(0, 8)), 'Enter the code from your email', { inputMode: 'numeric', autoComplete: 'one-time-code', required: true })}</label>
+                  <label style={labelStyle}>Email verification code{input(otp, e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8)), 'Enter the code from your email', { inputMode: 'numeric', autoComplete: 'one-time-code', required: true })}</label>
                   <label style={labelStyle}>New password{input(password, e => setPassword(e.target.value), 'Create a new password', { type: 'password', minLength: 8, autoComplete: 'new-password', required: true })}</label>
                   <label style={labelStyle}>Confirm new password{input(confirmPassword, e => setConfirmPassword(e.target.value), 'Re-enter your new password', { type: 'password', minLength: 8, autoComplete: 'new-password', required: true })}</label>
                   <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Verifying…' : 'Verify code & reset password'}</button>
@@ -286,7 +287,7 @@ export default function AccountPage() {
                 {mode === 'signup' && (
                   <>
                     <label style={labelStyle}>Full name{input(name, e => setName(e.target.value), 'Enter your full name', { autoComplete: 'name', required: true })}</label>
-                    <label style={labelStyle}>Mobile number{input(phone, e => setPhone(e.target.value.replace(/\\D/g, '').slice(0, 10)), '10-digit mobile number', { type: 'tel', inputMode: 'numeric', maxLength: 10, pattern: '[0-9]{10}', required: true })}</label>
+                    <label style={labelStyle}>Mobile number{input(phone, e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10)), '10-digit mobile number', { type: 'tel', inputMode: 'numeric', maxLength: 10, pattern: '[6-9][0-9]{9}', required: true })}</label>
                   </>
                 )}
                 <label style={labelStyle}>Email address{input(email, e => setEmail(e.target.value), 'you@example.com', { type: 'email', autoComplete: 'email', required: true })}</label>

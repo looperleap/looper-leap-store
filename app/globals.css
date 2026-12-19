@@ -1260,10 +1260,8 @@ footer,
 @media(max-width:640px){.ll-account-page{padding:0 14px 38px}.ll-account-page .ll-account-panel{margin-top:24px;padding:24px 18px}}
 
 
-/* Global storefront phase 1: premium LOOPER LEAP home and country selector */
-.ll-country-switch{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#777;font:700 8px Arial,sans-serif;letter-spacing:.13em}
-.ll-country-switch select{max-width:145px;border:0;border-bottom:1px solid #d8d6cf;border-radius:0;background:transparent;padding:7px 18px 7px 3px;color:#202522;font:600 10px Arial,sans-serif;outline:none}
-.ll-country-price-mrp{margin-left:6px;color:#999;font:12px Arial,sans-serif}
+/* India-only storefront: premium LOOPER LEAP home */
+.ll-india-price-mrp{margin-left:6px;color:#999;font:12px Arial,sans-serif}
 .ll-global-home{background:#fffefa!important}
 .ll-global-hero{min-height:570px;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:5vw;padding:clamp(48px,8vw,110px) clamp(22px,8vw,120px);background:#f2f0e9}
 .ll-global-hero-copy{max-width:650px}
@@ -1300,8 +1298,95 @@ footer,
 .ll-product-spec{margin:20px 0;padding-top:15px;border-top:1px solid #e6e3dc}
 .ll-product-spec h2{margin:0 0 8px;color:#202522;font:700 10px Arial,sans-serif;letter-spacing:.13em;text-transform:uppercase}
 .ll-product-spec p{margin:0;color:#6e716c;font:13px/1.8 Arial,sans-serif}
-@media(max-width:900px){.ll-global-hero{min-height:0;grid-template-columns:1fr 1fr;padding:55px 28px}.ll-global-hero-art{min-height:330px}.ll-global-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ll-country-switch{order:4}}
-@media(max-width:640px){.ll-country-switch{margin-left:auto;margin-right:8px}.ll-country-switch span{display:none}.ll-country-switch select{max-width:118px;font-size:9px}.ll-global-hero{grid-template-columns:1fr;padding:44px 18px;gap:28px}.ll-global-hero-copy h1{font-size:52px}.ll-global-hero-art{min-height:280px}.ll-global-hero-frame{min-height:235px}.ll-global-hero-note{margin-top:30px}.ll-global-categories,.ll-global-featured{padding:48px 15px}.ll-global-section-heading{align-items:start}.ll-global-section-heading h2{font-size:31px}.ll-global-category-grid{gap:12px}.ll-global-category-image{height:clamp(190px,62vw,300px)}.ll-global-category-meta strong{font-size:18px}.ll-global-category-meta span{font-size:7px}.ll-global-promise{padding:60px 18px}}
+@media(max-width:900px){.ll-global-hero{min-height:0;grid-template-columns:1fr 1fr;padding:55px 28px}.ll-global-hero-art{min-height:330px}.ll-global-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ll-global-hero{grid-template-columns:1fr;padding:44px 18px;gap:28px}.ll-global-hero-copy h1{font-size:52px}.ll-global-hero-art{min-height:280px}.ll-global-hero-frame{min-height:235px}.ll-global-hero-note{margin-top:30px}.ll-global-categories,.ll-global-featured{padding:48px 15px}.ll-global-section-heading{align-items:start}.ll-global-section-heading h2{font-size:31px}.ll-global-category-grid{gap:12px}.ll-global-category-image{height:clamp(190px,62vw,300px)}.ll-global-category-meta strong{font-size:18px}.ll-global-category-meta span{font-size:7px}.ll-global-promise{padding:60px 18px}}
 
 .ll-global-hero-frame>img{width:100%;height:100%;min-height:330px;object-fit:cover;display:block}
 @media(max-width:640px){.ll-global-hero-frame>img{min-height:235px}}
+
+
+/* Header alignment fix — keep all primary departments visible on desktop/tablet. */
+.ll-retail-header{
+  display:grid!important;
+  grid-template-columns:max-content minmax(0,1fr) max-content;
+  align-items:center;
+  column-gap:clamp(14px,1.8vw,26px);
+  min-width:0;
+  padding-left:clamp(18px,3.2vw,48px)!important;
+  padding-right:clamp(18px,3.2vw,48px)!important;
+}
+.ll-retail-header>.ll-wordmark{min-width:0;flex-shrink:0}
+.ll-retail-header>nav{
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:nowrap!important;
+  white-space:nowrap;
+  min-width:0;
+  gap:clamp(10px,1.25vw,18px)!important;
+  font-size:clamp(10px,.82vw,12px)!important;
+}
+.ll-retail-header>nav button,
+.ll-retail-header>nav>a{
+  flex:0 0 auto;
+  white-space:nowrap;
+  font-size:inherit!important;
+  line-height:1.2!important;
+}
+.ll-retail-header>.ll-header-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:nowrap;
+  gap:clamp(9px,1.1vw,15px)!important;
+  min-width:0;
+  font-size:clamp(9px,.75vw,11px)!important;
+}
+.ll-retail-header>.ll-header-actions>a{flex:0 0 auto;white-space:nowrap}
+.ll-retail-header .ll-action-label{white-space:nowrap}
+.ll-retail-header .ll-bag{padding:10px 13px!important}
+
+/* Switch to a compact, usable category drawer before desktop navigation gets crowded. */
+@media(max-width:1180px){
+  .ll-retail-header{
+    display:flex!important;
+    min-height:74px;
+    height:auto;
+    flex-wrap:nowrap!important;
+    justify-content:space-between;
+    gap:16px!important;
+    padding:12px 22px!important;
+  }
+  .ll-retail-header>.ll-mobile-menu{display:block!important;order:0;flex:0 0 auto}
+  .ll-retail-header>.ll-wordmark{order:1;margin-right:auto;font-size:clamp(23px,2.5vw,29px)!important}
+  .ll-retail-header>nav{display:none!important}
+  .ll-retail-header>.ll-header-actions{order:2;gap:13px!important;font-size:16px!important}
+  .ll-retail-header .ll-action-label{display:none!important}
+  .ll-retail-header .ll-mobile-drawer{
+    display:grid!important;
+    position:absolute;
+    z-index:60;
+    top:100%;
+    left:0;
+    right:0;
+    max-height:calc(100vh - 90px);
+    overflow-y:auto;
+    background:#fff;
+    padding:18px 22px 24px;
+    box-shadow:0 14px 28px #00000018;
+    gap:16px;
+  }
+  .ll-retail-header .ll-mobile-drawer>div{border-bottom:1px solid #eee;padding-bottom:12px}
+  .ll-retail-header .ll-mobile-drawer>div>a,
+  .ll-retail-header .ll-mobile-drawer>a{font:700 13px Arial,Helvetica,sans-serif;color:#171717}
+  .ll-retail-header .ll-mobile-drawer>div>div{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+  .ll-retail-header .ll-mobile-drawer>div>div>a{font:400 11px Arial,Helvetica,sans-serif;color:#666}
+  .ll-retail-header .ll-menu-backdrop{inset:90px 0 0}
+}
+@media(max-width:700px){
+  .ll-retail-header{min-height:68px;padding:11px 14px!important;gap:10px!important}
+  .ll-retail-header>.ll-wordmark{font-size:clamp(21px,6vw,27px)!important}
+  .ll-retail-header>.ll-header-actions{gap:10px!important;font-size:16px!important}
+  .ll-retail-header .ll-bag{padding:9px 10px!important}
+  .ll-retail-header .ll-menu-backdrop{inset:80px 0 0}
+}

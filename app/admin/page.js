@@ -5,16 +5,18 @@ import Link from 'next/link';
 import ProductImageManager from '@/components/admin/ProductImageManager';
 import BrandWordmark from '@/components/BrandWordmark';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
+import { isValidHsnCode, isValidGstRate } from '@/lib/india-only.mjs';
 
 const CATEGORIES = ['Baby', 'Boys', 'Girls', 'Maternity'];
 const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
+const RETURN_STATUSES = ['Requested', 'Approved', 'Rejected', 'Received', 'Refunded'];
 const NAV = [
-  ['Overview', '▦'], ['Orders', '▤'], ['Products', '◇'], ['Inventory', '▥'],
+  ['Overview', '▦'], ['Orders', '▤'], ['Returns', '↩'], ['Products', '◇'], ['Inventory', '▥'],
   ['Categories', '▧'], ['Customers', '♙'], ['Payments', '₹'], ['Shipping', '➜'], ['Reports', '▥']
 ];
 const EMPTY_PRODUCT = {
   name: '', slug: '', category: 'Baby', description: '', fabric_details: '', care_instructions: '', mrp: '',
-  sale_price: '', price_ae_mrp: '', price_ae_sale: '', price_sa_mrp: '', price_sa_sale: '', available_ae: false, available_sa: false, stock_qty: '', sizes: '', size_stock: '', image_url: '', is_featured: false
+  sale_price: '', stock_qty: '', sizes: '', size_stock: '', image_url: '', hsn_code: '', gst_rate: '', is_featured: false
 };
 const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 18, padding: 20, boxShadow: '0 8px 28px #12233b08' };
 const field = { width: '100%', padding: '11px 12px', border: '1px solid #d9e2ec', borderRadius: 10, marginTop: 6, boxSizing: 'border-box', fontSize: 14, background: '#fff' };
@@ -34,13 +36,28 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [returns, setReturns] = useState([]);
+  const [returnLoading, setReturnLoading] = useState(false);
+  const [returnDrafts, setReturnDrafts] = useState({});
+  const [refundDrafts, setRefundDrafts] = useState({});
   const [registeredCustomers, setRegisteredCustomers] = useState([]);
   const [customerLoading, setCustomerLoading] = useState(false);
+  const [customerPage, setCustomerPage] = useState(1);
+  const [customerPageSize, setCustomerPageSize] = useState(25);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerSearchInput, setCustomerSearchInput] = useState('');
+  const [customerSortBy, setCustomerSortBy] = useState('created_at');
+  const [customerSortDirection, setCustomerSortDirection] = useState('desc');
+  const [customerEmailStatus, setCustomerEmailStatus] = useState('all');
+  const [customerTotal, setCustomerTotal] = useState(0);
+  const [customerTotalPages, setCustomerTotalPages] = useState(0);
   const [productLoading, setProductLoading] = useState(false);
   const [orderLoading, setOrderLoading] = useState(false);
   const [stockDrafts, setStockDrafts] = useState({});
   const [sizeStockDrafts, setSizeStockDrafts] = useState({});
   const [categoryDrafts, setCategoryDrafts] = useState({});
+  const [hsnDrafts, setHsnDrafts] = useState({});
+  const [gstDrafts, setGstDrafts] = useState({});
   const [orderDrafts, setOrderDrafts] = useState({});
   const [trackingDrafts, setTrackingDrafts] = useState({});
   const [newProduct, setNewProduct] = useState(EMPTY_PRODUCT);
@@ -58,14 +75,24 @@ export default function Admin() {
   const loadProducts = useCallback(async () => {
     setProductLoading(true);
     try {
-      const response = await fetch('/api/admin/products', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not load products.');
-      const rows = result.products || [];
+      const session = (await getSupabaseBrowserClient().auth.getSession()).data.session;
+      if (!session?.access_token) throw new Error('Admin session expired. Please sign in again.');
+      const firstResponse = await fetch('/api/admin/products?page=1&page_size=100', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+      const firstResult = await firstResponse.json();
+      if (!firstResponse.ok) throw new Error(firstResult.error || 'Could not load products.');
+      const rows = [...(firstResult.products || [])];
+      for (let page = 2; page <= Number(firstResult.total_pages || 1); page += 1) {
+        const pageResponse = await fetch(`/api/admin/products?page=${page}&page_size=100`, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+        const pageResult = await pageResponse.json();
+        if (!pageResponse.ok) throw new Error(pageResult.error || 'Could not load all product pages.');
+        rows.push(...(pageResult.products || []));
+      }
       setProducts(rows);
       setStockDrafts(Object.fromEntries(rows.map(p => [p.slug, String(p.stock_qty ?? 0)])));
       setSizeStockDrafts(Object.fromEntries(rows.map(p => [p.slug, p.stock_by_size && typeof p.stock_by_size === 'object' ? { ...p.stock_by_size } : Object.fromEntries((Array.isArray(p.sizes) ? p.sizes : []).map(size => [size, '']))])));
       setCategoryDrafts(Object.fromEntries(rows.map(p => [p.slug, CATEGORIES.includes(p.category) ? p.category : 'Baby'])));
+      setHsnDrafts(Object.fromEntries(rows.map(p => [p.slug, p.hsn_code || ''])));
+      setGstDrafts(Object.fromEntries(rows.map(p => [p.slug, p.gst_rate == null ? '' : String(p.gst_rate)])));
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setProductLoading(false); }
   }, []);
@@ -73,10 +100,18 @@ export default function Admin() {
   const loadOrders = useCallback(async () => {
     setOrderLoading(true);
     try {
-      const response = await fetch('/api/admin/orders', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not load orders.');
-      const rows = result.orders || [];
+      const session = (await getSupabaseBrowserClient().auth.getSession()).data.session;
+      if (!session?.access_token) throw new Error('Admin session expired. Please sign in again.');
+      const firstResponse = await fetch('/api/admin/orders?page=1&page_size=100', { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+      const firstResult = await firstResponse.json();
+      if (!firstResponse.ok) throw new Error(firstResult.error || 'Could not load orders.');
+      const rows = [...(firstResult.orders || [])];
+      for (let page = 2; page <= Number(firstResult.total_pages || 1); page += 1) {
+        const pageResponse = await fetch(`/api/admin/orders?page=${page}&page_size=100`, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+        const pageResult = await pageResponse.json();
+        if (!pageResponse.ok) throw new Error(pageResult.error || 'Could not load all order pages.');
+        rows.push(...(pageResult.orders || []));
+      }
       setOrders(rows);
       setOrderDrafts(Object.fromEntries(rows.map(o => [o.id, o.status || 'Placed'])));
       setTrackingDrafts(Object.fromEntries(rows.map(o => [o.id, o.tracking_number || ''])));
@@ -84,24 +119,46 @@ export default function Admin() {
     finally { setOrderLoading(false); }
   }, []);
 
+  const loadReturns = useCallback(async () => {
+    setReturnLoading(true);
+    try {
+      const response = await fetch('/api/admin/returns', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not load return requests.');
+      const rows = result.returns || [];
+      setReturns(rows);
+      setReturnDrafts(Object.fromEntries(rows.map(item => [item.id, item.status || 'Requested'])));
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setReturnLoading(false); }
+  }, []);
+
   const loadCustomers = useCallback(async () => {
     setCustomerLoading(true);
     try {
-      const response = await fetch('/api/admin/customers', { headers: { Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, cache: 'no-store' });
+      const query = new URLSearchParams({ page: String(customerPage), page_size: String(customerPageSize), search: customerSearch, sort_by: customerSortBy, sort_direction: customerSortDirection, email_status: customerEmailStatus });
+      const session = (await getSupabaseBrowserClient().auth.getSession()).data.session;
+      if (!session?.access_token) throw new Error('Admin session expired. Please sign in again.');
+      const response = await fetch('/api/admin/customers?' + query.toString(), { headers: { Authorization: 'Bearer ' + session.access_token }, cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not load customers.');
       setRegisteredCustomers(result.customers || []);
+      setCustomerTotal(Number(result.total) || 0);
+      setCustomerTotalPages(Number(result.total_pages) || 0);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setCustomerLoading(false); }
-  }, []);
+  }, [customerPage, customerPageSize, customerSearch, customerSortBy, customerSortDirection, customerEmailStatus]);
 
   useEffect(() => {
     if (loggedIn) {
       loadProducts();
       loadOrders();
-      loadCustomers();
+      loadReturns();
     }
-  }, [loggedIn, loadProducts, loadOrders, loadCustomers]);
+  }, [loggedIn, loadProducts, loadOrders, loadReturns]);
+
+  useEffect(() => {
+    if (loggedIn) loadCustomers();
+  }, [loggedIn, loadCustomers]);
 
   const totalSales = orders.filter(o => o.status !== 'Cancelled').reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
   const lowStock = products.filter(p => Number(p.stock_qty || 0) <= 5);
@@ -158,14 +215,30 @@ export default function Admin() {
   }
 
   async function deleteProduct(product) {
-    if (!window.confirm('Delete ' + product.name + '? This cannot be undone.')) return;
+    if (!window.confirm('Archive ' + product.name + '? It will be hidden from the store. Existing order history and product images will be kept.')) return;
     setBusy(true);
     try {
       const response = await fetch('/api/admin/products', { method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` }, body: JSON.stringify({ slug: product.slug }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Delete failed.');
-      setMessage('🗑️ Product deleted.');
+      setMessage('✅ Product archived. Existing order history and images were preserved.');
       await loadProducts();
+    } catch (error) { setMessage('❌ ' + error.message); }
+    finally { setBusy(false); }
+  }
+
+  async function saveReturn(item) {
+    setBusy(true); setMessage('');
+    try {
+      const response = await fetch('/api/admin/returns', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
+        body: JSON.stringify({ id: item.id, status: returnDrafts[item.id] || item.status || 'Requested', ...(returnDrafts[item.id] === 'Refunded' ? (refundDrafts[item.id] || {}) : {}) })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Return update failed.');
+      setMessage('✅ Return request updated.');
+      await loadReturns();
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
@@ -176,7 +249,7 @@ export default function Admin() {
     try {
       const response = await fetch('/api/admin/products', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${(await getSupabaseBrowserClient().auth.getSession()).data.session.access_token}` },
-        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), country_pricing: { IN: { mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), enabled: true }, AE: { mrp: Number(newProduct.price_ae_mrp || 0), sale_price: Number(newProduct.price_ae_sale || 0), enabled: newProduct.available_ae }, SA: { mrp: Number(newProduct.price_sa_mrp || 0), sale_price: Number(newProduct.price_sa_sale || 0), enabled: newProduct.available_sa } }, stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean), ...(newProduct.size_stock.trim() ? { stock_by_size: Object.fromEntries(newProduct.size_stock.split(',').map(pair => pair.trim()).filter(Boolean).map(pair => { const [size, qty] = pair.split(':'); return [size.trim(), Number(qty)]; })) } : {}) })
+        body: JSON.stringify({ ...newProduct, slug, mrp: Number(newProduct.mrp), sale_price: Number(newProduct.sale_price), stock_qty: Number(newProduct.stock_qty), sizes: newProduct.sizes.split(',').map(s => s.trim()).filter(Boolean), ...(newProduct.size_stock.trim() ? { stock_by_size: Object.fromEntries(newProduct.size_stock.split(',').map(pair => pair.trim()).filter(Boolean).map(pair => { const [size, qty] = pair.split(':'); return [size.trim(), Number(qty)]; })) } : {}) })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Product save failed.');
@@ -228,6 +301,7 @@ export default function Admin() {
   const heading = {
     Overview: ['Overview', 'Your store performance at a glance.'],
     Orders: ['Orders', 'Review customer purchases and update order progress.'],
+    Returns: ['Returns', 'Review return requests and record the decision or receipt.'],
     Products: ['Products', 'Create products and manage product images.'],
     Inventory: ['Inventory', 'Monitor stock levels and update quantities.'],
     Categories: ['Categories', 'View product counts by your store categories.'],
@@ -243,7 +317,7 @@ export default function Admin() {
     <main className="kids-store" style={{ minHeight: '100vh', background: '#f4f7fb', color: '#172536' }}>
       <header style={{ background: '#fff', borderBottom: '1px solid #e5ebf2', padding: '13px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
         <div className="ll-admin-brand ll-admin-brand-header"><BrandWordmark /><span className="ll-admin-brand-caption">STORE MANAGEMENT</span></div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={signOutAdmin} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Link href="/admin/invoices" style={{ ...muted, textDecoration: 'none', fontWeight: 800 }}>GST Invoices ↗</Link><Link href="/admin/coupons" style={{ ...muted, textDecoration: 'none', fontWeight: 800 }}>Coupons & Marketing ↗</Link><Link href="/" style={{ ...muted, textDecoration: 'none' }}>View Store ↗</Link><button onClick={signOutAdmin} style={{ ...primary, background: '#172536', color: '#fff' }}>Logout</button></div>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,220px) minmax(0,1fr)', minHeight: 'calc(100vh - 68px)' }}>
         <aside style={{ background: '#fff', borderRight: '1px solid #e5ebf2', padding: 14 }}>
@@ -279,9 +353,32 @@ export default function Admin() {
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}><div><b>Order #{String(order.id).slice(0, 8).toUpperCase()}</b><div style={muted}>{order.created_at ? new Date(order.created_at).toLocaleString('en-IN') : ''}</div></div><strong style={{ fontSize: 19 }}>{money(order.total_amount)}</strong></div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12, marginTop: 13 }}><div><b>{order.customer_name}</b><div style={muted}>{order.phone} · {order.email || 'No email'}</div></div><div style={muted}>{[order.address, order.city, order.state, order.pincode].filter(Boolean).join(', ')}</div><div><b>{order.payment_method || 'COD'}</b><div style={muted}>{Array.isArray(order.items) ? order.items.length : 0} item line(s)</div></div></div>
               <div style={{ background: '#f7f9fc', padding: 10, borderRadius: 10, marginTop: 12 }}>{Array.isArray(order.items) ? order.items.map((item, i) => <div key={item.id || item.key || i} style={muted}>{item.name || item.title || 'Product'} · {item.size || '—'} · Qty {item.quantity || item.qty || 1} · {money(item.sale_price || item.price)}</div>) : <span style={muted}>Items not available</span>}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9, marginTop: 12 }}><label style={muted}>Status<select value={orderDrafts[order.id] || order.status || 'Placed'} onChange={e => setOrderDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label><label style={muted}>Tracking number<input value={trackingDrafts[order.id] || ''} onChange={e => setTrackingDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} placeholder="Enter tracking number" /></label><button onClick={() => saveOrder(order)} disabled={busy} style={{ ...primary, alignSelf: 'end' }}>Save order</button></div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(155px,1fr))', gap: 9, marginTop: 12 }}><label style={muted}>Status<select value={orderDrafts[order.id] || order.status || 'Placed'} onChange={e => setOrderDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field}>{STATUSES.filter(s => s !== 'Cancelled').map(s => <option key={s}>{s}</option>)}</select></label><label style={muted}>Tracking number<input value={trackingDrafts[order.id] || ''} onChange={e => setTrackingDrafts(c => ({ ...c, [order.id]: e.target.value }))} style={field} placeholder="Enter tracking number" /></label><button onClick={() => saveOrder(order)} disabled={busy} style={{ ...primary, alignSelf: 'end' }}>Save order</button></div>
             </article>)}
             {!orderLoading && !orders.length && <div style={panel}>No orders found yet.</div>}
+          </div>}
+
+          {active === 'Returns' && <div style={{ display: 'grid', gap: 12 }}>
+            {returnLoading ? <p>Loading return requests…</p> : returns.map(item => <article key={item.id} style={panel}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                <div><b>Return #{String(item.id).slice(0, 8).toUpperCase()}</b><div style={muted}>Order #{String(item.order_id).slice(0, 8).toUpperCase()} · {item.customer_phone}</div></div>
+                <span style={muted}>{item.created_at ? new Date(item.created_at).toLocaleString('en-IN') : ''}</span>
+              </div>
+              <p style={{ whiteSpace: 'pre-wrap' }}>{item.reason}</p>
+              {item.refund_processed_at && <p style={muted}>Refund recorded: {money(item.refund_amount)} · {item.refund_method} · Ref: {item.refund_reference} · {new Date(item.refund_processed_at).toLocaleString('en-IN')}</p>}
+              <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
+                <label style={{ ...muted, minWidth: 180 }}>Return status<select value={returnDrafts[item.id] || item.status || 'Requested'} onChange={e => setReturnDrafts(current => ({ ...current, [item.id]: e.target.value }))} style={field}>{RETURN_STATUSES.map(status => <option key={status}>{status}</option>)}</select></label>
+                {(returnDrafts[item.id] || item.status) === 'Refunded' && item.status !== 'Refunded' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, width: '100%' }}>
+                  <label style={muted}>Refund amount (₹)<input type="number" min="0.01" step="0.01" value={refundDrafts[item.id]?.refund_amount || ''} onChange={e => setRefundDrafts(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), refund_amount: e.target.value } }))} style={field} /></label>
+                  <label style={muted}>Settlement method<select value={refundDrafts[item.id]?.refund_method || 'RAZORPAY'} onChange={e => setRefundDrafts(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), refund_method: e.target.value } }))} style={field}><option value="RAZORPAY">Razorpay (manual record)</option><option value="BANK_TRANSFER">Bank transfer</option><option value="UPI">UPI</option><option value="COD_MANUAL">COD manual settlement</option></select></label>
+                  <label style={muted}>Transaction / settlement reference<input value={refundDrafts[item.id]?.refund_reference || ''} onChange={e => setRefundDrafts(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), refund_reference: e.target.value } }))} style={field} maxLength={100} /></label>
+                  <label style={muted}>Internal note<input value={refundDrafts[item.id]?.refund_note || ''} onChange={e => setRefundDrafts(current => ({ ...current, [item.id]: { ...(current[item.id] || {}), refund_note: e.target.value } }))} style={field} maxLength={500} /></label>
+                </div>}
+                <button onClick={() => saveReturn(item)} disabled={busy} style={primary}>Save status</button>
+              </div>
+              <p style={muted}>Refunded status records an externally completed settlement after entering its transaction reference. This does not initiate a Razorpay, bank or UPI payment.</p>
+            </article>)}
+            {!returnLoading && !returns.length && <div style={panel}>No return requests received.</div>}
           </div>}
 
           {active === 'Products' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 14, alignItems: 'start' }}>
@@ -293,17 +390,8 @@ export default function Admin() {
               <label style={muted}>Fabric & feel<textarea name="fabric_details" value={newProduct.fabric_details} onChange={updateNewProduct} rows={2} style={field} placeholder="Example: Premium combed cotton, soft and breathable." /></label>
               <label style={muted}>Care instructions<textarea name="care_instructions" value={newProduct.care_instructions} onChange={updateNewProduct} rows={2} style={field} placeholder="Example: Machine wash cold with similar colours." /></label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>MRP<input name="mrp" type="number" min="0" step="0.01" value={newProduct.mrp} onChange={updateNewProduct} style={field} required /></label><label style={muted}>Sale price<input name="sale_price" type="number" min="0" step="0.01" value={newProduct.sale_price} onChange={updateNewProduct} style={field} required /></label></div>
-              <div style={{ borderTop: '1px solid #edf1f5', paddingTop: 14, marginTop: 8 }}>
-                <h4 style={{ margin: '0 0 8px' }}>Country-wise selling prices</h4>
-                <p style={muted}>Set UAE and Saudi prices separately. Leave the country disabled until shipping, tax and payment are ready.</p>
-                <b style={{ fontSize: 13 }}>UAE · AED</b>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}><input type="checkbox" name="available_ae" checked={newProduct.available_ae} onChange={updateNewProduct} /> Enable catalogue price for UAE</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>AED MRP<input name="price_ae_mrp" type="number" min="0" step="0.01" value={newProduct.price_ae_mrp} onChange={updateNewProduct} style={field} /></label><label style={muted}>AED sale price<input name="price_ae_sale" type="number" min="0" step="0.01" value={newProduct.price_ae_sale} onChange={updateNewProduct} style={field} /></label></div>
-                <b style={{ fontSize: 13, display: 'block', marginTop: 14 }}>Saudi Arabia · SAR</b>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}><input type="checkbox" name="available_sa" checked={newProduct.available_sa} onChange={updateNewProduct} /> Enable catalogue price for Saudi Arabia</label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>SAR MRP<input name="price_sa_mrp" type="number" min="0" step="0.01" value={newProduct.price_sa_mrp} onChange={updateNewProduct} style={field} /></label><label style={muted}>SAR sale price<input name="price_sa_sale" type="number" min="0" step="0.01" value={newProduct.price_sa_sale} onChange={updateNewProduct} style={field} /></label></div>
-              </div>
-              <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>HSN code<input name="hsn_code" inputMode="numeric" pattern="([0-9]{4}|[0-9]{6}|[0-9]{8})" value={newProduct.hsn_code} onChange={updateNewProduct} style={field} placeholder="4, 6 or 8 digit HSN" /></label><label style={muted}>GST rate (%)<input name="gst_rate" type="number" min="0" max="28" step="0.01" value={newProduct.gst_rate} onChange={updateNewProduct} style={field} placeholder="As per HSN classification" /></label></div>
+               <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
               <label style={muted}>Sizes (comma separated)<input name="sizes" value={newProduct.sizes} onChange={updateNewProduct} style={field} placeholder="0-3M, 3-6M, 6-9M" /></label>
               <label style={muted}>Opening stock by size (size:qty)<input name="size_stock" value={newProduct.size_stock} onChange={updateNewProduct} style={field} placeholder="0-3M:10, 3-6M:15, 6-9M:20" /></label>
               <label style={muted}>Images (up to 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 8) { setMessage('❌ Maximum 8 images.'); e.target.value = ''; return; } setNewImages(files); }} style={field} /></label>
@@ -313,20 +401,33 @@ export default function Admin() {
             <div style={panel}><h3 style={{ marginTop: 0 }}>Product catalogue ({products.length})</h3>{products.map(p => <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, borderTop: '1px solid #edf1f5', padding: '11px 0' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Stock {p.stock_qty}</div></div><button onClick={() => setActive('Inventory')} style={{ ...primary, padding: '7px 10px' }}>Manage</button></div>)}</div>
           </div>}
 
-          {active === 'Inventory' && <div style={{ display: 'grid', gap: 14 }}><div style={panel}><h3 style={{ marginTop: 0 }}>Size-wise stock levels</h3><p style={muted}>Enter the available quantity separately for every size. Saving updates the total stock automatically.</p>{productLoading ? <p>Loading products…</p> : products.map(p => <div key={p.id} style={{ padding: '15px 0', borderTop: '1px solid #edf1f5' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Total stock: {p.stock_qty}</div></div><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label></div>{(Array.isArray(p.sizes) ? p.sizes : []).length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(105px,1fr))', gap: 9, marginTop: 12 }}>{p.sizes.map(size => <label key={size} style={muted}>{size} Qty<input type="number" min="0" step="1" value={sizeStockDrafts[p.slug]?.[size] ?? ''} placeholder={p.stock_by_size ? '0' : 'Set qty'} onChange={e => setSizeStockDrafts(current => ({ ...current, [p.slug]: { ...(current[p.slug] || {}), [size]: e.target.value } }))} style={field} /></label>)}</div> : <p style={muted}>Add sizes to this product before setting size-wise stock.</p>}<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button onClick={() => { const values = sizeStockDrafts[p.slug] || {}; if ((p.sizes || []).some(size => values[size] === '' || values[size] === undefined || !Number.isInteger(Number(values[size])) || Number(values[size]) < 0)) { setMessage('❌ Enter a whole-number stock quantity for every size.'); return; } saveStock({ ...p, stock_by_size: values, stock_qty: Object.values(values).reduce((sum, qty) => sum + Number(qty), 0) }); }} disabled={busy || !(p.sizes || []).length} style={primary}>Save size stock</button>{p.is_featured ? <span style={{ ...muted, alignSelf: 'center', color: '#087a48', fontWeight: 800 }}>✓ Category cover</span> : <button onClick={() => setCategoryCover(p)} disabled={busy} style={{ ...primary, background: '#ffc900', color: '#172536' }}>Set as Category Cover</button>}</div><div style={{ marginTop: 12 }}><ProductImageManager slug={p.slug}  initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={loadProducts} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', marginTop: 9 }}>Delete product</button></div></div>)}</div></div>}
+          {active === 'Inventory' && <div style={{ display: 'grid', gap: 14 }}><div style={panel}><h3 style={{ marginTop: 0 }}>Size-wise stock levels</h3><p style={muted}>Enter the available quantity separately for every size. Saving updates the total stock automatically.</p><label style={{ ...muted, display: "block", maxWidth: 260, marginBottom: 12 }}>Filter category<select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} style={field}><option value="All">All categories</option>{CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label>{productLoading ? <p>Loading products…</p> : products.filter(product => categoryFilter === "All" || product.category === categoryFilter).map(p => <div key={p.id} style={{ padding: '15px 0', borderTop: '1px solid #edf1f5' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Total stock: {p.stock_qty}</div></div><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label></div>{(Array.isArray(p.sizes) ? p.sizes : []).length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(105px,1fr))', gap: 9, marginTop: 12 }}>{p.sizes.map(size => <label key={size} style={muted}>{size} Qty<input type="number" min="0" step="1" value={sizeStockDrafts[p.slug]?.[size] ?? ''} placeholder={p.stock_by_size ? '0' : 'Set qty'} onChange={e => setSizeStockDrafts(current => ({ ...current, [p.slug]: { ...(current[p.slug] || {}), [size]: e.target.value } }))} style={field} /></label>)}</div> : <p style={muted}>Add sizes to this product before setting size-wise stock.</p>}<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button onClick={() => { const values = sizeStockDrafts[p.slug] || {}; if ((p.sizes || []).some(size => values[size] === '' || values[size] === undefined || !Number.isInteger(Number(values[size])) || Number(values[size]) < 0)) { setMessage('❌ Enter a whole-number stock quantity for every size.'); return; } saveStock({ ...p, stock_by_size: values, stock_qty: Object.values(values).reduce((sum, qty) => sum + Number(qty), 0) }); }} disabled={busy || !(p.sizes || []).length} style={primary}>Save size stock</button>{p.is_featured ? <span style={{ ...muted, alignSelf: 'center', color: '#087a48', fontWeight: 800 }}>✓ Category cover</span> : <button onClick={() => setCategoryCover(p)} disabled={busy} style={{ ...primary, background: '#ffc900', color: '#172536' }}>Set as Category Cover</button>}</div><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}><label style={muted}>HSN code<input value={hsnDrafts[p.slug] ?? p.hsn_code ?? ''} onChange={e => setHsnDrafts(current => ({ ...current, [p.slug]: e.target.value.replace(/\D/g, '').slice(0, 8) }))} style={field} placeholder="4, 6 or 8 digits" /></label><label style={muted}>GST rate (%)<input type="number" min="0" max="28" step="0.01" value={gstDrafts[p.slug] ?? p.gst_rate ?? ''} onChange={e => setGstDrafts(current => ({ ...current, [p.slug]: e.target.value }))} style={field} placeholder="As per HSN" /></label></div><button onClick={() => { const hsn = hsnDrafts[p.slug] ?? p.hsn_code ?? ''; const rate = gstDrafts[p.slug] ?? p.gst_rate ?? ''; if (!isValidHsnCode(hsn) || !isValidGstRate(rate)) { setMessage('❌ Enter a 4, 6 or 8 digit HSN code and an applicable Indian GST rate.'); return; } saveStock({ ...p, hsn_code: hsn, gst_rate: Number(rate) }); }} disabled={busy} style={{ ...primary, marginTop: 8 }}>Save HSN & GST</button>
+            <div style={{ marginTop: 12 }}><ProductImageManager slug={p.slug}  initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={loadProducts} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', marginTop: 9 }}>Archive product</button></div></div>)}</div></div>}
 
           {active === 'Categories' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{CATEGORIES.map(c => <div key={c} style={panel}><div style={muted}>CATEGORY</div><h2>{c}</h2><div style={{ fontSize: 28, fontWeight: 900 }}>{products.filter(p => p.category === c).length}</div><div style={muted}>Products</div><button style={{ ...primary, marginTop: 12 }} onClick={() => { setCategoryFilter(c); setActive('Inventory'); }}>View stock</button></div>)}</div>}
 
           {active === 'Customers' && <div style={panel}>
-            <h3 style={{ marginTop: 0 }}>Registered customers · {registeredCustomers.length}</h3>
+            <h3 style={{ marginTop: 0 }}>Registered customers · {customerTotal}</h3>
             <p style={muted}>Customer accounts created on the LOOPER LEAP website.</p>
+            <form onSubmit={(event) => { event.preventDefault(); setCustomerPage(1); setCustomerSearch(customerSearchInput.trim()); }} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, alignItems: 'end', marginBottom: 14 }}>
+              <label style={muted}>Search name, email or mobile<input value={customerSearchInput} maxLength={100} onChange={event => setCustomerSearchInput(event.target.value)} placeholder="Search customers" style={field} /></label>
+              <label style={muted}>Sort by<select value={customerSortBy} onChange={event => { setCustomerPage(1); setCustomerSortBy(event.target.value); }} style={field}><option value="created_at">Date joined</option><option value="name">Name</option><option value="email">Email</option></select></label>
+              <label style={muted}>Direction<select value={customerSortDirection} onChange={event => { setCustomerPage(1); setCustomerSortDirection(event.target.value); }} style={field}><option value="desc">Newest / Z–A</option><option value="asc">Oldest / A–Z</option></select></label>
+              <label style={muted}>Email status<select value={customerEmailStatus} onChange={event => { setCustomerPage(1); setCustomerEmailStatus(event.target.value); }} style={field}><option value="all">All</option><option value="verified">Verified</option><option value="pending">Pending</option></select></label>
+              <label style={muted}>Rows<select value={customerPageSize} onChange={event => { setCustomerPage(1); setCustomerPageSize(Number(event.target.value)); }} style={field}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option><option value={100}>100</option></select></label>
+              <button type="submit" style={primary} disabled={customerLoading}>Search</button>
+            </form>
             {customerLoading ? <p>Loading customer accounts…</p> : registeredCustomers.map((c) => <div key={c.id} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, padding: 12, borderTop: '1px solid #edf1f5' }}>
               <b>{c.name || 'Name not provided'}</b><span style={muted}>{c.email || 'No email'}</span><span style={muted}>{c.phone || 'Mobile not provided'}</span><span style={muted}>Joined: {c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : '—'}</span><span style={{ ...muted, color: c.email_confirmed_at ? '#087a48' : '#a16207' }}>{c.email_confirmed_at ? 'Email verified' : 'Email pending verification'}</span>
             </div>)}
-            {!customerLoading && !registeredCustomers.length && <p style={muted}>No registered customer accounts yet.</p>}
+            {!customerLoading && !registeredCustomers.length && <p style={muted}>No registered customer accounts match this search.</p>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 14, paddingTop: 12, borderTop: '1px solid #edf1f5' }}>
+              <span style={muted}>Page {customerPage} of {Math.max(1, customerTotalPages)} · {customerTotal} customer(s)</span>
+              <div style={{ display: 'flex', gap: 8 }}><button type="button" style={primary} disabled={customerLoading || customerPage <= 1} onClick={() => setCustomerPage(page => Math.max(1, page - 1))}>Previous</button><button type="button" style={primary} disabled={customerLoading || customerPage >= customerTotalPages} onClick={() => setCustomerPage(page => Math.min(customerTotalPages, page + 1))}>Next</button></div>
+            </div>
           </div>}
 
-          {active === 'Payments' && <div style={panel}><h3 style={{ marginTop: 0 }}>Payment overview</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Recorded order value', money(totalSales), 'Excluding cancelled orders')}{card('COD orders', orders.filter(o => (o.payment_method || 'COD') === 'COD').length, 'Cash on Delivery')}{card('Online payment orders', orders.filter(o => o.payment_method === 'ONLINE').length, 'Online gateway is not yet enabled')}</div><p style={muted}>COD orders are saved in the store database only. No payment gateway, courier COD collection, merchant bank account, or automatic settlement is connected yet. Online payments are disabled.</p></div>}
+          {active === 'Payments' && <div style={panel}><h3 style={{ marginTop: 0 }}>Payment overview</h3><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 12 }}>{card('Recorded order value', money(totalSales), 'Excluding cancelled orders')}{card('COD orders', orders.filter(o => (o.payment_method || 'COD') === 'COD').length, 'Cash on Delivery')}{card('Online payment orders', orders.filter(o => o.payment_method === 'ONLINE').length, 'Razorpay source added; sandbox and migration pending')}</div><p style={muted}>COD order creation is available. Razorpay checkout, signature verification, webhook and stock-reservation code are present, but online payments remain unavailable until the reviewed database migration and merchant sandbox tests are completed. No live payment settings have been enabled.</p></div>}
 
           {active === 'Shipping' && <div style={{ display: 'grid', gap: 10 }}>{orders.filter(o => ['Shipped', 'Delivered'].includes(o.status)).map(o => <div key={o.id} style={panel}><b>#{String(o.id).slice(0, 8).toUpperCase()} · {o.customer_name}</b><div style={muted}>{o.phone} · {o.status}</div><div style={{ marginTop: 8 }}>Tracking: {o.tracking_number || 'Not added'}</div></div>)}{!orders.some(o => ['Shipped', 'Delivered'].includes(o.status)) && <div style={panel}>No shipped orders yet. Update an order status and tracking number in Orders.</div>}<p style={muted}>Carrier booking and live courier tracking are not connected yet.</p></div>}
 

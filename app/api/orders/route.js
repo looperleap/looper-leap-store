@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
+import { readJsonBodyLimited } from '@/lib/request-body.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,22 +14,18 @@ export async function POST(request) {
     if (!token) return NextResponse.json({ error: 'Please sign in before placing an order.' }, { status: 401 });
     if (!supabaseAdmin) return NextResponse.json({ error: 'Database not connected. Complete Supabase setup first.' }, { status: 503 });
 
-    // Enforce the storefront's international-checkout hold on the server as well as in the UI.
-    // The selected country is stored in the ll-country cookie by the country selector.
-    const selectedCountry = request.cookies?.get('ll-country')?.value || 'IN';
-    if (selectedCountry === 'AE' || selectedCountry === 'SA') {
-      return NextResponse.json({
-        error: 'International checkout is not open yet. Please switch your country to India for domestic ordering.'
-      }, { status: 403 });
-    }
-    if (!['IN', 'AE', 'SA'].includes(selectedCountry)) {
-      return NextResponse.json({ error: 'Please select a supported shopping country.' }, { status: 400 });
-    }
+    // India-only Phase 1: this order endpoint accepts domestic Indian delivery details only.
 
     const { data: authData, error: authError } = await supabaseAdmin.auth.getUser(token);
     if (authError || !authData.user) return NextResponse.json({ error: 'Your session expired. Please sign in again.' }, { status: 401 });
 
-    const body = await request.json();
+    const parsedBody = await readJsonBodyLimited(request, 16 * 1024);
+    if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Order request is too large.' : 'Invalid order request.' }, { status: parsedBody.status });
+    const body = parsedBody.data;
+
+    // Release expired payment holds only after the request has passed body parsing.
+    // This cleanup is best-effort; checkout validation and atomic stock reservation follow.
+    await supabaseAdmin.rpc('release_expired_payment_intents');
     const address = text(body.address);
     const city = text(body.city);
     const state = text(body.state);
@@ -35,7 +33,7 @@ export async function POST(request) {
     const user = authData.user;
     const customerName = text(user.user_metadata?.full_name || body.customer_name);
     const phone = text(user.user_metadata?.phone || body.phone);
-    if (!customerName || !/^[0-9]{10}$/.test(phone) || !address || !city || !state || !/^[0-9]{6}$/.test(pincode)) {
+    if (!customerName || customerName.length > 100 || !isValidIndianMobile(phone) || !address || address.length > 250 || !city || city.length > 80 || !state || state.length > 80 || !isValidIndianPincode(pincode)) {
       return NextResponse.json({ error: 'Complete your name, 10-digit mobile number and valid delivery address.' }, { status: 400 });
     }
     if (body.payment_method === 'ONLINE') {
@@ -63,12 +61,16 @@ export async function POST(request) {
     }
 
     const productIds = [...new Set(requested.map(item => item.id))];
-    const { data: products, error: productError } = await supabaseAdmin
+    let { data: products, error: productError } = await supabaseAdmin
       .from('products')
-      .select('id,name,slug,sale_price,mrp,stock_qty,stock_by_size,sizes,image_url,is_active')
+      .select('id,name,slug,category,sale_price,mrp,stock_qty,stock_by_size,sizes,image_url,is_active,hsn_code,gst_rate')
       .in('id', productIds)
       .eq('is_active', true);
-    if (productError) throw productError;
+    if (productError && /hsn_code|gst_rate|schema cache/i.test(productError.message || '')) {
+      const fallback = await supabaseAdmin.from('products').select('id,name,slug,category,sale_price,mrp,stock_qty,stock_by_size,sizes,image_url,is_active').in('id', productIds).eq('is_active', true);
+      if (fallback.error) throw fallback.error;
+      products = fallback.data;
+    } else if (productError) throw productError;
     if (!products || products.length !== productIds.length) {
       return NextResponse.json({ error: 'A product in your bag is no longer available.' }, { status: 400 });
     }
@@ -89,10 +91,12 @@ export async function POST(request) {
         id: product.id,
         slug: product.slug,
         name: product.name,
+        category: product.category,
         size: item.size,
         quantity: item.qty,
         sale_price: price,
-        image_url: product.image_url || null
+        image_url: product.image_url || null,
+        ...(product.hsn_code && product.gst_rate !== null && product.gst_rate !== undefined ? { hsn_code: product.hsn_code, gst_rate: Number(product.gst_rate) } : {})
       });
     }
     const totalAmount = normalizedItems.reduce((sum, item) => sum + item.sale_price * item.quantity, 0);
@@ -108,25 +112,40 @@ export async function POST(request) {
       items: normalizedItems,
       total_amount: Number(totalAmount.toFixed(2)),
       payment_method: 'COD',
-      status: 'Placed'
+      status: 'Placed',
+      coupon_code: text(body.coupon_code).toUpperCase() || null
     };
+    if (orderPayload.coupon_code && !/^[A-Z0-9_-]{3,32}$/.test(orderPayload.coupon_code)) {
+      return NextResponse.json({ error: 'Invalid coupon code.' }, { status: 400 });
+    }
 
     // The database function locks product rows, checks the selected size stock,
     // decrements stock and inserts the order in one transaction.
-    const { data, error } = await supabaseAdmin.rpc('place_order_with_stock', {
-      p_order: orderPayload
-    });
+    const rpcResult = orderPayload.coupon_code
+      ? await supabaseAdmin.rpc('place_order_with_stock_and_coupon', {
+          p_order: orderPayload,
+          p_coupon_code: orderPayload.coupon_code
+        })
+      : await supabaseAdmin.rpc('place_order_with_stock', { p_order: orderPayload });
+    const { data, error } = rpcResult;
     if (error) {
-      const conflict = /only .* left|only .* items left|unavailable|no longer available|invalid item quantity or size/i.test(error.message || '');
-      // Never expose internal stock quantities or database messages to customers.
+      const conflict = /only .* left|insufficient stock|unavailable|no longer available|invalid item quantity or size/i.test(error.message || '');
+      const couponFailure = /COUPON:/i.test(error.message || '');
+      const couponSchemaMissing = Boolean(orderPayload.coupon_code) && /function .*place_order_with_stock_and_coupon.*(not found|schema cache)|could not find the function/i.test(error.message || '');
+      // Never expose internal stock quantities or raw database messages to customers.
       return NextResponse.json({
-        error: conflict
-          ? 'Sorry, this size is currently unavailable or the requested quantity cannot be fulfilled. Please update your bag.'
-          : 'We could not place your order right now. Please try again.'
-      }, { status: conflict ? 409 : 500 });
+        error: couponSchemaMissing
+          ? 'Coupon checkout is not enabled yet. The Stage 12 database migration must be applied after backup and approval.'
+          : couponFailure
+          ? (error.message.split('COUPON:')[1] || 'Coupon is no longer valid. Please reapply it.').trim()
+          : conflict
+            ? 'Sorry, this size is currently unavailable or the requested quantity cannot be fulfilled. Please update your bag.'
+            : 'We could not place your order right now. Please try again.'
+      }, { status: couponSchemaMissing ? 503 : couponFailure ? 422 : conflict ? 409 : 500 });
     }
     return NextResponse.json({ order: data }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Order failed' }, { status: 500 });
+    console.error('Order creation failed:', error);
+    return NextResponse.json({ error: 'Order failed. Please try again.' }, { status: 500 });
   }
 }
