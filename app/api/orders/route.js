@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
 import { readJsonBodyLimited } from '@/lib/request-body.mjs';
+import { isSupportedCodPaymentMethod } from '@/lib/order-payment-method.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,7 +39,7 @@ export async function POST(request) {
     }
     // This endpoint creates COD orders only. Online orders must go through
     // the Razorpay create-order + captured-payment verification flow.
-    if (body.payment_method !== 'COD') {
+    if (!isSupportedCodPaymentMethod(body.payment_method)) {
       return NextResponse.json({ error: 'Select Cash on Delivery or complete secure online payment before placing your order.' }, { status: 400 });
     }
     if (!Array.isArray(body.items) || body.items.length < 1 || body.items.length > 50) {
