@@ -66,8 +66,15 @@ export default function Admin() {
 
   useEffect(() => {
     let active = true;
-    getSupabaseBrowserClient().auth.getSession().then(({ data, error }) => {
-      if (active && !error && data?.session) setLoggedIn(true);
+    getSupabaseBrowserClient().auth.getSession().then(async ({ data, error }) => {
+      if (!active || error || !data?.session) return;
+      const signedInEmail = String(data.session.user?.email || '').trim().toLowerCase();
+      if (signedInEmail !== 'looperleap@gmail.com') {
+        await getSupabaseBrowserClient().auth.signOut();
+        if (active) setMessage('❌ This Google account is not authorized for LOOPER LEAP Admin.');
+        return;
+      }
+      if (active) setLoggedIn(true);
     }).catch(() => {});
     return () => { active = false; };
   }, []);
@@ -265,12 +272,14 @@ export default function Admin() {
     finally { setBusy(false); }
   }
 
-  async function signInAdmin(event) {
-    event.preventDefault(); setMessage('');
+  async function signInAdmin() {
+    setMessage('');
     try {
-      const { data, error } = await getSupabaseBrowserClient().auth.signInWithPassword({ email: email.trim(), password: loginPassword });
-      if (error || !data.session) throw new Error(error?.message || 'Admin sign-in failed.');
-      setLoggedIn(true); setLoginPassword('');
+      const { error } = await getSupabaseBrowserClient().auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/admin' }
+      });
+      if (error) throw error;
     } catch (error) { setMessage('❌ ' + error.message); }
   }
 
@@ -287,14 +296,13 @@ export default function Admin() {
 
   if (!loggedIn) return (
     <main className="kids-store" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20, background: '#f4f8fc' }}>
-      <form onSubmit={signInAdmin} style={{ ...panel, width: 'min(100%,390px)', textAlign: 'center', padding: 30 }}>
+      <section style={{ ...panel, width: 'min(100%,390px)', textAlign: 'center', padding: 30 }}>
         <div className="ll-admin-brand"><BrandWordmark /></div>
-        <h2 style={{ marginBottom: 6 }}>Admin Sign In</h2><p style={muted}>Store management portal</p>
-        <input type="email" placeholder="Admin email" value={email} onChange={e => setEmail(e.target.value)} style={field} autoComplete="username" required />
-        <input type="password" placeholder="Admin password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} style={field} autoComplete="current-password" required />
-        <button type="submit" style={{ ...primary, width: '100%', marginTop: 14 }}>Sign in</button>
-        {message && <p>{message}</p>}<p style={{ marginTop: 18 }}><Link href="/">← Back to store</Link></p>
-      </form>
+        <h2 style={{ marginBottom: 6 }}>Admin Sign In</h2><p style={muted}>Sign in with the authorized Google account</p>
+        <p style={{ ...muted, fontWeight: 800, margin: '18px 0 8px' }}>looperleap@gmail.com</p>
+        <button type="button" onClick={signInAdmin} style={{ ...primary, width: '100%', marginTop: 14 }}>Continue with Google</button>
+        {message && <p role="alert">{message}</p>}<p style={{ marginTop: 18 }}><Link href="/">← Back to store</Link></p>
+      </section>
     </main>
   );
 
