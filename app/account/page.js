@@ -125,8 +125,8 @@ export default function AccountPage() {
     try {
       const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: `${window.location.origin}/reset-password` });
       if (error) throw error;
-      setResetStep('otp');
-      setMessage('A password reset code has been sent to your email address.');
+      setResetStep('link-sent');
+      setMessage('A password reset link has been sent. Open the email and click Reset password to choose a new password.');
     } catch (error) { setMessage(error.message || 'Could not send reset code.'); }
     finally { setBusy(false); }
   }
@@ -274,13 +274,10 @@ export default function AccountPage() {
                   <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Sending code…' : 'Send reset code'}</button>
                 </form>
               ) : (
-                <form onSubmit={verifyOtpAndReset}>
-                  <label style={labelStyle}>Email verification code{input(otp, e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8)), 'Enter the code from your email', { inputMode: 'numeric', autoComplete: 'one-time-code', required: true })}</label>
-                  <label style={labelStyle}>New password{input(password, e => setPassword(e.target.value), 'Create a new password', { type: 'password', minLength: 8, autoComplete: 'new-password', required: true })}</label>
-                  <label style={labelStyle}>Confirm new password{input(confirmPassword, e => setConfirmPassword(e.target.value), 'Re-enter your new password', { type: 'password', minLength: 8, autoComplete: 'new-password', required: true })}</label>
-                  <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Verifying…' : 'Verify code & reset password'}</button>
-                  <button type="button" onClick={() => { setResetStep('email'); setOtp(''); setMessage(''); }} style={{ ...submitStyle, marginTop: 10, background: '#fff', borderColor: '#deded9' }}>Send a new code</button>
-                </form>
+                <div>
+                  <p style={{ color: '#68716b', fontSize: 13, lineHeight: 1.7 }}>Check your inbox and spam folder. Open the message from Supabase and click <b>Reset password</b>. The link will open a secure page where you can create your new password.</p>
+                  <button type="button" onClick={() => { setResetStep('email'); setMessage(''); }} style={{ ...submitStyle, marginTop: 10, background: '#fff', borderColor: '#deded9' }}>Send another reset link</button>
+                </div>
               )
             ) : (
               <form onSubmit={submit}>
