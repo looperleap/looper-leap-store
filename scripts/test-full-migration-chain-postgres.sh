@@ -73,6 +73,7 @@ MIGRATIONS=(
   "20261218230000_stage01_api_protections.sql"
   "20261218240000_stage12_online_coupon_reservations.sql"
   "20261218250000_stage01_product_gallery_cas.sql"
+  "20261219070000_public_storefront_products_view.sql"
 )
 
 apply_chain() {
@@ -168,6 +169,20 @@ begin
   end if;
   if not exists (select 1 from pg_proc where oid='public.update_product_image_gallery(uuid,text,text[],text[])'::regprocedure) then
     raise exception 'update_product_image_gallery function missing';
+  end if;
+  if not exists (select 1 from pg_class where oid='public.storefront_products'::regclass and relkind='v') then
+    raise exception 'India-only public storefront projection view is missing';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='storefront_products'
+      and column_name in ('country_pricing','stock_qty','stock_by_size')
+  ) then
+    raise exception 'Public storefront projection exposes restricted market or inventory columns';
+  end if;
+  if not has_table_privilege('anon','public.storefront_products','SELECT')
+     or not has_table_privilege('authenticated','public.storefront_products','SELECT') then
+    raise exception 'Browser roles cannot read the India storefront projection';
   end if;
   if has_function_privilege('anon','public.update_product_image_gallery(uuid,text,text[],text[])','EXECUTE')
      or has_function_privilege('authenticated','public.update_product_image_gallery(uuid,text,text[],text[])','EXECUTE')
