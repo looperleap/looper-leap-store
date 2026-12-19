@@ -1303,3 +1303,90 @@ footer,
 
 .ll-global-hero-frame>img{width:100%;height:100%;min-height:330px;object-fit:cover;display:block}
 @media(max-width:640px){.ll-global-hero-frame>img{min-height:235px}}
+
+
+/* Header alignment fix — keep all primary departments visible on desktop/tablet. */
+.ll-retail-header{
+  display:grid!important;
+  grid-template-columns:max-content minmax(0,1fr) max-content;
+  align-items:center;
+  column-gap:clamp(14px,1.8vw,26px);
+  min-width:0;
+  padding-left:clamp(18px,3.2vw,48px)!important;
+  padding-right:clamp(18px,3.2vw,48px)!important;
+}
+.ll-retail-header>.ll-wordmark{min-width:0;flex-shrink:0}
+.ll-retail-header>nav{
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:nowrap!important;
+  white-space:nowrap;
+  min-width:0;
+  gap:clamp(10px,1.25vw,18px)!important;
+  font-size:clamp(10px,.82vw,12px)!important;
+}
+.ll-retail-header>nav button,
+.ll-retail-header>nav>a{
+  flex:0 0 auto;
+  white-space:nowrap;
+  font-size:inherit!important;
+  line-height:1.2!important;
+}
+.ll-retail-header>.ll-header-actions{
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex-wrap:nowrap;
+  gap:clamp(9px,1.1vw,15px)!important;
+  min-width:0;
+  font-size:clamp(9px,.75vw,11px)!important;
+}
+.ll-retail-header>.ll-header-actions>a{flex:0 0 auto;white-space:nowrap}
+.ll-retail-header .ll-action-label{white-space:nowrap}
+.ll-retail-header .ll-bag{padding:10px 13px!important}
+
+/* Switch to a compact, usable category drawer before desktop navigation gets crowded. */
+@media(max-width:1180px){
+  .ll-retail-header{
+    display:flex!important;
+    min-height:74px;
+    height:auto;
+    flex-wrap:nowrap!important;
+    justify-content:space-between;
+    gap:16px!important;
+    padding:12px 22px!important;
+  }
+  .ll-retail-header>.ll-mobile-menu{display:block!important;order:0;flex:0 0 auto}
+  .ll-retail-header>.ll-wordmark{order:1;margin-right:auto;font-size:clamp(23px,2.5vw,29px)!important}
+  .ll-retail-header>nav{display:none!important}
+  .ll-retail-header>.ll-header-actions{order:2;gap:13px!important;font-size:16px!important}
+  .ll-retail-header .ll-action-label{display:none!important}
+  .ll-retail-header .ll-mobile-drawer{
+    display:grid!important;
+    position:absolute;
+    z-index:60;
+    top:100%;
+    left:0;
+    right:0;
+    max-height:calc(100vh - 90px);
+    overflow-y:auto;
+    background:#fff;
+    padding:18px 22px 24px;
+    box-shadow:0 14px 28px #00000018;
+    gap:16px;
+  }
+  .ll-retail-header .ll-mobile-drawer>div{border-bottom:1px solid #eee;padding-bottom:12px}
+  .ll-retail-header .ll-mobile-drawer>div>a,
+  .ll-retail-header .ll-mobile-drawer>a{font:700 13px Arial,Helvetica,sans-serif;color:#171717}
+  .ll-retail-header .ll-mobile-drawer>div>div{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+  .ll-retail-header .ll-mobile-drawer>div>div>a{font:400 11px Arial,Helvetica,sans-serif;color:#666}
+  .ll-retail-header .ll-menu-backdrop{inset:90px 0 0}
+}
+@media(max-width:700px){
+  .ll-retail-header{min-height:68px;padding:11px 14px!important;gap:10px!important}
+  .ll-retail-header>.ll-wordmark{font-size:clamp(21px,6vw,27px)!important}
+  .ll-retail-header>.ll-header-actions{gap:10px!important;font-size:16px!important}
+  .ll-retail-header .ll-bag{padding:9px 10px!important}
+  .ll-retail-header .ll-menu-backdrop{inset:80px 0 0}
+}
