@@ -410,3 +410,16 @@ Continue static route, migration, automated-test and security review on the Deve
 - Exact commit Push run `50336729477` and PR run `50336720419` are IN PROGRESS. Do not mark the CAS change passed until both complete successfully.
 - Commit `39feddcf8bff8c3a6904746eae5b16db80a76af1`: Push `50336250444` SUCCESS and PR `50336259401` SUCCESS. It includes bounded request bodies and the Admin image upload declared Content-Length ceiling.
 - Audit remains IN PROGRESS. Chunked/no-length multipart request size remains dependent on hosting platform limits; this is documented, not represented as a streaming cap. Continue final per-route input bounds and SQL privilege/RLS matrix.
+
+
+## Staging verification update — 2026-12-19
+- Development branch checkpoint confirmed by PR #29: `7900efe14efb252bd78d6eff4725c8d3d93c5c6e`; PR remains draft/open/unmerged.
+- GitHub Actions run #810 for this commit completed successfully.
+- Vercel Preview deployment `dpl_3xvei9Q5iEQvHJQEcB1qGPuduNcC` is READY and built from the same Development commit. This is Preview only, not Production.
+- The six unauthenticated page paths `/`, `/shop`, `/cart`, `/checkout`, `/account`, and `/admin` returned HTTP 200 from the Preview fetch. This is route availability only; it does not prove authenticated workflows or payment/order writes.
+- Preview branch-specific `NEXT_PUBLIC_SUPABASE_URL` points to the isolated staging project `rkdtxjsqaeztujjhtjvc`; branch-specific public anon key is configured. The branch-specific service-role entry is intentionally empty/disabled. Razorpay Test Key ID, Secret and Webhook Secret are also empty. Therefore payment, admin, order, inventory, image upload and webhook write tests remain blocked until credentials are configured privately and verified against staging.
+- Applied the reviewed `public_storefront_products_view` migration to Staging only. Staging migration ledger now records 18 migrations, including version `20261219065117`. Read-only metadata confirms the view exists. The view has SELECT grants only for anon/authenticated; the view is updatable by PostgreSQL semantics but has no write grants.
+- Staging Security Advisor reports 10 RLS-enabled tables without policies. Read-only ACL inspection confirms anon/authenticated have no SELECT/INSERT/UPDATE privileges on these tables. This is an intentional server-only access boundary, not a reason to add permissive policies. Do not weaken RLS or grant direct client access.
+- Staging Health Advisor returned no findings. Performance Advisor reports three unindexed foreign keys and unused indexes; review separately, without removing indexes based only on low-traffic staging observations.
+- Production database was not modified. No Main merge or Production deployment was performed.
+- Release remains blocked on private staging service-role credential, Razorpay test credentials/webhook secret, authenticated E2E tests, backup/restore proof, carrier integration confirmation, GST seller-detail verification and explicit Production launch approval.
