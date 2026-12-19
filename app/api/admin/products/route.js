@@ -115,22 +115,34 @@ export async function POST(request) {
       product.stock_qty = normalizedStock.total;
     }
 
+    // Product creation must never upsert on slug: a duplicate slug could silently
+    // overwrite an existing catalogue item. Existing admin edits include the
+    // product UUID and update only that row; new products use INSERT.
+    const selection = hsnCode
+      ? 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate'
+      : 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at';
+    const mutation = typeof body.id === 'string' && body.id.trim()
+      ? supabaseAdmin.from('products').update(product).eq('id', body.id.trim())
+      : supabaseAdmin.from('products').insert(product);
+    const { data, error } = await mutation.select(selection).single();
+
+    if (error?.code === '23505') {
+      return NextResponse.json({ error: 'A product with this slug already exists. Choose a different product slug.' }, { status: 409 });
+    }
+    if (error) return databaseErrorResponse(error);
+
     if (product.is_featured) {
       const { error: clearCoverError } = await supabaseAdmin
         .from('products')
         .update({ is_featured: false })
         .eq('category', product.category)
-        .neq('slug', product.slug);
-      if (clearCoverError) return databaseErrorResponse(clearCoverError);
+        .neq('id', data.id);
+      if (clearCoverError) {
+        console.error('Admin category cover cleanup failed:', { code: clearCoverError.code || null });
+        return NextResponse.json({ success: true, product: data, warning: 'Product saved, but the previous category cover could not be cleared.' });
+      }
     }
 
-    const { data, error } = await supabaseAdmin
-      .from('products')
-      .upsert(product, { onConflict: 'slug' })
-      .select(hsnCode ? 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate' : 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at')
-      .single();
-
-    if (error) return databaseErrorResponse(error);
     return NextResponse.json({ success: true, product: data });
   } catch (error) {
     console.error('Admin product save error:', error);
