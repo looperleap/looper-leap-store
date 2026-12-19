@@ -29,7 +29,7 @@ export default async function ProductPage({ params }) {
           {Array.isArray(product.sizes) && product.sizes.length > 0 && <section className="ll-product-spec"><h2>Available sizes</h2><p>{product.sizes.join(' · ')}</p></section>}
           <div className="ll-product-detail-price"><strong><IndiaPrice product={product} /></strong></div>
           <WishlistButton product={product} />
-          {!product.in_stock && <p className="ll-stock-unavailable">CURRENTLY UNAVAILABLE</p>}
+          {product.in_stock === false && <p className="ll-stock-unavailable">CURRENTLY UNAVAILABLE</p>}
           <ProductPurchase product={product} />
           <div className="ll-product-secondary-actions"><Link href="/cart">VIEW SHOPPING BAG ↗</Link><Link href="/shop">CONTINUE SHOPPING</Link></div>
           <p className="ll-product-note">Choose your size and quantity before adding this item to your shopping bag.</p>
