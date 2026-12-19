@@ -123,7 +123,7 @@ export default function AccountPage() {
     setBusy(true);
     setMessage('');
     try {
-      const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim().toLowerCase());
+      const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: `${window.location.origin}/reset-password` });
       if (error) throw error;
       setResetStep('otp');
       setMessage('A password reset code has been sent to your email address.');
