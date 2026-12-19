@@ -30,6 +30,7 @@ function money(value) {
 export default function Admin() {
   const [email, setEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [resetSent, setResetSent] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [active, setActive] = useState('Overview');
   const [message, setMessage] = useState('');
@@ -274,6 +275,24 @@ export default function Admin() {
     } catch (error) { setMessage('❌ ' + error.message); }
   }
 
+  async function sendAdminPasswordReset() {
+    setMessage('');
+    setBusy(true);
+    try {
+      if (!email.trim()) throw new Error('Enter your admin email address first.');
+      const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: `${window.location.origin}/admin/reset-password`,
+      });
+      if (error) throw error;
+      setResetSent(true);
+      setMessage('If this email belongs to an admin account, a password reset link has been sent. Check your inbox and spam folder.');
+    } catch (error) {
+      setMessage('❌ ' + (error.message || 'Could not send reset email.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function signOutAdmin() {
     await getSupabaseBrowserClient().auth.signOut();
     setLoggedIn(false); setEmail(''); setLoginPassword(''); setProducts([]); setOrders([]); setRegisteredCustomers([]);
@@ -293,6 +312,7 @@ export default function Admin() {
         <input type="email" placeholder="Admin email" value={email} onChange={e => setEmail(e.target.value)} style={field} autoComplete="username" required />
         <input type="password" placeholder="Admin password" value={loginPassword} onChange={e => setLoginPassword(e.target.value)} style={field} autoComplete="current-password" required />
         <button type="submit" style={{ ...primary, width: '100%', marginTop: 14 }}>Sign in</button>
+        <button type="button" onClick={sendAdminPasswordReset} disabled={busy} style={{ display: 'block', width: '100%', marginTop: 14, border: 0, background: 'transparent', color: '#087fa0', fontWeight: 700, cursor: 'pointer' }}>{busy ? 'Please wait…' : 'Forgot admin password?'}</button>
         {message && <p>{message}</p>}<p style={{ marginTop: 18 }}><Link href="/">← Back to store</Link></p>
       </form>
     </main>
