@@ -12,8 +12,13 @@ const orderB = '10000000-0000-4000-8000-000000000002';
 const largeCustomerId = '00000000-0000-4000-8000-000000000003';
 const largeOrderIds = Array.from({ length: 1205 }, (_, index) => `30000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`);
 const rateCounts = new Map();
+const mockLargeRequests = [];
+const mockClientErrors = [];
 const mockSupabase = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:54321');
+  if (url.pathname === '/rest/v1/orders' || url.pathname === '/rest/v1/order_returns') {
+    if (url.searchParams.toString().includes('30000000-0000-4000-8000-')) mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), range: req.headers.range || null });
+  }
   const send = (status, value) => {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(value));
@@ -84,6 +89,10 @@ const mockSupabase = createServer(async (req, res) => {
   if (url.pathname === '/rest/v1/products') return send(200, []);
   if (url.pathname.startsWith('/rest/v1/')) return send(200, []);
   return send(404, { message: 'Mock route not found' });
+});
+mockSupabase.on('clientError', (error, socket) => {
+  mockClientErrors.push({ code: error.code || 'UNKNOWN', message: error.message });
+  socket.end('HTTP/1.1 400 Bad Request\\r\\nConnection: close\\r\\n\\r\\n');
 });
 await new Promise((resolve, reject) => {
   mockSupabase.once('error', reject);
@@ -217,8 +226,10 @@ try {
   const largeHistory = await request('/api/returns', {
     headers: { authorization: 'Bearer large-customer-token' },
   });
+  const largeHistoryText = await largeHistory.text();
+  if (largeHistory.status !== 200) console.log('Large-history runtime diagnostics:', JSON.stringify({ status: largeHistory.status, response: largeHistoryText, mockLargeRequests, mockClientErrors }));
   assert.equal(largeHistory.status, 200, 'Large-history customer can read their returns');
-  const largeHistoryBody = await largeHistory.json();
+  const largeHistoryBody = JSON.parse(largeHistoryText);
   assert.equal(largeHistoryBody.returns.length, 1205, 'Returns GET must paginate customer order and return records beyond the 1,000-row cap');
 
   // Runtime enforcement of both tracking limits: ten per trusted IP and five
