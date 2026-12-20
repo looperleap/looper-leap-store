@@ -14,6 +14,9 @@ const largeOrderIds = Array.from({ length: 1205 }, (_, index) => `30000000-0000-
 const rateCounts = new Map();
 const mockLargeRequests = [];
 const mockClientErrors = [];
+const mockRpcCalls = [];
+let nextServerOutput = '';
+let nextServerExit = null;
 const mockSupabase = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:54321');
   if (url.pathname === '/rest/v1/orders' && url.searchParams.get('user_id') === `eq.${largeCustomerId}`) {
@@ -40,6 +43,7 @@ const mockSupabase = createServer(async (req, res) => {
     let raw = '';
     for await (const chunk of req) raw += chunk;
     const input = JSON.parse(raw || '{}');
+    mockRpcCalls.push({ keyPresent: Boolean(input.p_key_hash), limit: input.p_limit });
     const count = (rateCounts.get(input.p_key_hash) || 0) + 1;
     rateCounts.set(input.p_key_hash, count);
     return send(200, { allowed: count <= Number(input.p_limit), remaining: Math.max(0, Number(input.p_limit) - count), retry_after: 900 });
@@ -100,7 +104,7 @@ await new Promise((resolve, reject) => {
   mockSupabase.listen(54321, '127.0.0.1', resolve);
 });
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], {
-  stdio: 'ignore',
+  stdio: ['ignore', 'pipe', 'pipe'],
   env: {
     ...process.env,
     PORT: String(port),
@@ -113,6 +117,9 @@ const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'star
     RAZORPAY_WEBHOOK_SECRET: 'ci-placeholder-webhook-secret',
   },
 });
+server.stdout.on('data', chunk => { nextServerOutput = (nextServerOutput + chunk.toString()).slice(-6000); });
+server.stderr.on('data', chunk => { nextServerOutput = (nextServerOutput + chunk.toString()).slice(-6000); });
+server.on('exit', (code, signal) => { nextServerExit = { code, signal }; });
 
 async function request(path, options = {}) {
   return fetch(origin + path, { ...options, redirect: 'manual' });
@@ -244,11 +251,17 @@ try {
   // per target order. A 404 lookup still consumes the attempt, as intended.
   for (let index = 1; index <= 11; index += 1) {
     const id = `20000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
-    const response = await request('/api/track-order', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-real-ip': '198.51.100.77' },
-      body: JSON.stringify({ order_id: id, phone: '9876543210' }),
-    });
+    let response;
+    try {
+      response = await request('/api/track-order', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-real-ip': '198.51.100.77' },
+        body: JSON.stringify({ order_id: id, phone: '9876543210' }),
+      });
+    } catch (error) {
+      console.log('Tracking runtime diagnostics:', JSON.stringify({ index, nextServerExit, nextServerOutput, mockRpcCalls, mockClientErrors }));
+      throw error;
+    }
     assert.equal(response.status, index === 11 ? 429 : 404, `IP rate limit attempt ${index}`);
   }
   for (let index = 1; index <= 6; index += 1) {
