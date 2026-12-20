@@ -16,8 +16,11 @@ const mockLargeRequests = [];
 const mockClientErrors = [];
 const mockSupabase = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:54321');
-  if (url.pathname === '/rest/v1/orders' || url.pathname === '/rest/v1/order_returns') {
-    if (url.searchParams.toString().includes('30000000-0000-4000-8000-')) mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), range: req.headers.range || null });
+  if (url.pathname === '/rest/v1/orders' && url.searchParams.get('user_id') === `eq.${largeCustomerId}`) {
+    mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), range: req.headers.range || null });
+  }
+  if (url.pathname === '/rest/v1/order_returns' && url.searchParams.toString().includes('30000000-0000-4000-8000-')) {
+    mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), range: req.headers.range || null });
   }
   const send = (status, value) => {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -223,9 +226,16 @@ try {
   // A customer with 1,205 orders must receive all matching return records.
   // The mock PostgREST endpoint applies a 1,000-row cap unless the route
   // explicitly paginates with Range headers, reproducing the common default.
-  const largeHistory = await request('/api/returns', {
-    headers: { authorization: 'Bearer large-customer-token' },
-  });
+  let largeHistory;
+  try {
+    largeHistory = await request('/api/returns', {
+      headers: { authorization: 'Bearer large-customer-token' },
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch (error) {
+    console.log('Large-history runtime diagnostics:', JSON.stringify({ error: error.message, mockLargeRequests, mockClientErrors }));
+    throw error;
+  }
   const largeHistoryText = await largeHistory.text();
   if (largeHistory.status !== 200) console.log('Large-history runtime diagnostics:', JSON.stringify({ status: largeHistory.status, response: largeHistoryText, mockLargeRequests, mockClientErrors }));
   assert.equal(largeHistory.status, 200, 'Large-history customer can read their returns');
