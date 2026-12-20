@@ -84,7 +84,7 @@ export async function PATCH(request) {
     if (!data) return NextResponse.json({ error: 'Return request changed concurrently. Refresh and try again.' }, { status: 409 });
     return NextResponse.json({ success: true, return_request: data });
   } catch (error) {
-    console.error('Admin return update failed:', error);
+    console.error('Admin return update failed:', { code: error?.code || null });
     return NextResponse.json({ error: 'Could not update the return request.' }, { status: 500 });
   }
 }
