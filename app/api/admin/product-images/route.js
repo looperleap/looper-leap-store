@@ -151,7 +151,7 @@ export async function PUT(request) {
     // are not broken by an admin gallery edit.
     return NextResponse.json({ success: true, product: updated, detachedImageCount: previous.filter((url) => !images.includes(url)).length });
   } catch (error) {
-    console.error('Admin product gallery update error:', error);
+    console.error('Admin product gallery update failed:', { code: error?.code || null });
     return NextResponse.json({ error: 'Could not update product gallery.' }, { status: 500 });
   }
 }
