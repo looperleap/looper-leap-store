@@ -100,6 +100,7 @@ export default async function Shop({ searchParams }) {
             {search && <input type="hidden" name="search" value={search} />}
             {style && <input type="hidden" name="style" value={style} />}
             {collection && <input type="hidden" name="collection" value={collection} />}
+            {saleOnly && <input type="hidden" name="sale" value="true" />}
             <span>SORT BY</span>
             <select name="sort" defaultValue={sort} aria-label="Sort products">
               <option value="newest">Newest</option>
