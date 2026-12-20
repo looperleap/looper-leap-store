@@ -17,7 +17,7 @@ const mockClientErrors = [];
 const mockSupabase = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:54321');
   if (url.pathname === '/rest/v1/orders' && url.searchParams.get('user_id') === `eq.${largeCustomerId}`) {
-    mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), range: req.headers.range || null });
+    mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), offset: url.searchParams.get('offset'), limit: url.searchParams.get('limit') });
   }
   if (url.pathname === '/rest/v1/order_returns' && url.searchParams.toString().includes('30000000-0000-4000-8000-')) {
     mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), range: req.headers.range || null });
@@ -50,10 +50,9 @@ const mockSupabase = createServer(async (req, res) => {
     if (userFilter === `eq.${largeCustomerId}` && !idFilter) {
       // Emulate PostgREST's configured 1,000-row response cap unless the
       // client explicitly requests a Range window.
-      const range = req.headers.range || '';
-      const match = /^(?:items=)?(\d+)-(\d+)$/.exec(range);
-      const start = match ? Number(match[1]) : 0;
-      const end = match ? Number(match[2]) : 999;
+      const start = Number(url.searchParams.get('offset') || 0);
+      const limit = Number(url.searchParams.get('limit') || 1000);
+      const end = start + limit - 1;
       const rows = largeOrderIds.slice(start, end + 1).map((id) => ({ id, user_id: largeCustomerId }));
       res.writeHead(200, { 'content-type': 'application/json', 'content-range': `${start}-${start + rows.length - 1}/1205` });
       return res.end(JSON.stringify(rows));
@@ -77,10 +76,9 @@ const mockSupabase = createServer(async (req, res) => {
   if (url.pathname === '/rest/v1/order_returns') {
     const ids = url.searchParams.get('order_id') || '';
     if (ids.includes('30000000-0000-4000-8000-')) {
-      const range = req.headers.range || '';
-      const match = /^(?:items=)?(\d+)-(\d+)$/.exec(range);
-      const start = match ? Number(match[1]) : 0;
-      const end = match ? Number(match[2]) : 999;
+      const start = Number(url.searchParams.get('offset') || 0);
+      const limit = Number(url.searchParams.get('limit') || 1000);
+      const end = start + limit - 1;
       const rows = largeOrderIds.filter((id) => ids.includes(id)).slice(start, end + 1)
         .map((id) => ({ id: `return-${id.slice(-12)}`, order_id: id, status: 'Requested' }));
       res.writeHead(200, { 'content-type': 'application/json', 'content-range': `${start}-${start + rows.length - 1}/1205` });
