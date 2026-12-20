@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
 import { supabaseAdmin } from '@/lib/supabase';
-import { readJsonBodyLimited } from '@/lib/request-body.mjs';
+import { readJsonBodyLimited, readBodyBytesLimited } from '@/lib/request-body.mjs';
 import { isAdminRequest } from '@/lib/admin-auth';
 
 export const runtime = 'nodejs';
@@ -20,10 +20,16 @@ export async function POST(request) {
   if (!(await isAdminRequest(request))) return NextResponse.json({ error: 'Unauthorized access' }, { status: 401 });
   if (!supabaseAdmin) return NextResponse.json({ error: 'Database is not configured' }, { status: 503 });
 
+  const boundedBody = await readBodyBytesLimited(request, maximumRequestBytes);
+  if (boundedBody.error) {
+    return NextResponse.json({ error: boundedBody.status === 413 ? 'Image upload request exceeds the 64 MiB total limit.' : 'Invalid image upload request.' }, { status: boundedBody.status });
+  }
+
   try {
     let form;
     try {
-      form = await request.formData();
+      const boundedRequest = new Request(request.url, { method: 'POST', headers: request.headers, body: boundedBody.bytes });
+      form = await boundedRequest.formData();
     } catch {
       return NextResponse.json({ error: 'Invalid image upload form.' }, { status: 400 });
     }
