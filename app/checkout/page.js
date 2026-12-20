@@ -324,10 +324,7 @@ export default function Checkout() {
                   <input type="radio" name="payment_method" value="COD" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} />
                   <span><strong>Cash on Delivery</strong><small style={{ display: 'block', color: '#667085' }}>Pay when your order is delivered.</small></span>
                 </label>
-                <label style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 14, border: paymentMethod === 'ONLINE' ? '2px solid #08b8e8' : '1px solid #dfe5e8', borderRadius: 10, background: '#fff' }}>
-                  <input type="radio" name="payment_method" value="ONLINE" checked={paymentMethod === 'ONLINE'} onChange={() => setPaymentMethod('ONLINE')} />
-                  <span><strong>Secure Online Payment</strong><small style={{ display: 'block', color: '#667085' }}>{razorpayReady ? 'UPI, cards and supported payment methods via Razorpay.' : 'Loading secure payment checkout…'}</small></span>
-                </label>
+                <p role="status" style={{ color: '#667085', padding: 12, border: '1px solid #dfe5e8', borderRadius: 10 }}>Online payment is temporarily unavailable. We will enable it after Razorpay verification is complete.</p>
               </div>
 
               <button
