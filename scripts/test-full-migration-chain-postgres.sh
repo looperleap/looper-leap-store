@@ -74,6 +74,7 @@ MIGRATIONS=(
   "20261218240000_stage12_online_coupon_reservations.sql"
   "20261218250000_stage01_product_gallery_cas.sql"
   "20261219070000_public_storefront_products_view.sql"
+  "20261220190000_storefront_is_on_sale.sql"
 )
 
 apply_chain() {
@@ -172,6 +173,9 @@ begin
   end if;
   if not exists (select 1 from pg_class where oid='public.storefront_products'::regclass and relkind='v') then
     raise exception 'India-only public storefront projection view is missing';
+  end if;
+  if not exists (select 1 from pg_attribute where attrelid='public.storefront_products'::regclass and attname='is_on_sale' and not attisdropped) then
+    raise exception 'Computed is_on_sale storefront column is missing';
   end if;
   if exists (
     select 1 from information_schema.columns
