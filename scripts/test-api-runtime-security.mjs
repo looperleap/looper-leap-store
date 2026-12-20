@@ -282,5 +282,12 @@ try {
 } finally {
   server.kill('SIGTERM');
   await Promise.race([new Promise(resolve => server.once('exit', resolve)), delay(5000)]);
-  await new Promise(resolve => mockSupabase.close(resolve));
+  await new Promise(resolve => {
+    const timeout = setTimeout(resolve, 3000);
+    mockSupabase.close(() => {
+      clearTimeout(timeout);
+      resolve();
+    });
+    mockSupabase.closeAllConnections?.();
+  });
 }
