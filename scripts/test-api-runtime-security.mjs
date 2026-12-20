@@ -111,6 +111,7 @@ const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'star
     NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
     NEXT_PUBLIC_SUPABASE_ANON_KEY: 'ci-placeholder-anon-key',
     SUPABASE_SERVICE_ROLE_KEY: 'ci-placeholder-service-role-key',
+    ORDER_TRACKING_RATE_LIMIT_SECRET: 'ci-order-tracking-secret-placeholder-32chars',
     ADMIN_EMAILS: 'admin@example.com',
     RAZORPAY_KEY_ID: 'rzp_test_ci_placeholder',
     RAZORPAY_KEY_SECRET: 'ci-placeholder-razorpay-secret',
