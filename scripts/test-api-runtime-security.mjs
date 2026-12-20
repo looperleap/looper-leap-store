@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 
 const port = Number(process.env.SECURITY_TEST_PORT || 3217);
 const origin = `http://127.0.0.1:${port}`;
@@ -123,7 +123,30 @@ server.stderr.on('data', chunk => { nextServerOutput = (nextServerOutput + chunk
 server.on('exit', (code, signal) => { nextServerExit = { code, signal }; });
 
 async function request(path, options = {}) {
-  return fetch(origin + path, { ...options, redirect: 'manual' });
+  return new Promise((resolve, reject) => {
+    const headers = Object.fromEntries(new Headers(options.headers || {}).entries());
+    const req = httpRequest(new URL(origin + path), {
+      method: options.method || 'GET',
+      headers,
+      agent: false,
+      signal: options.signal,
+    }, (res) => {
+      const chunks = [];
+      res.on('data', chunk => chunks.push(chunk));
+      res.on('end', () => {
+        const body = Buffer.concat(chunks);
+        resolve({
+          status: res.statusCode || 0,
+          headers: new Headers(res.headers),
+          json: async () => JSON.parse(body.toString('utf8')),
+          text: async () => body.toString('utf8'),
+        });
+      });
+    });
+    req.on('error', reject);
+    if (options.body !== undefined && options.body !== null) req.write(options.body);
+    req.end();
+  });
 }
 
 async function waitUntilReady() {
