@@ -223,7 +223,7 @@ export default function Checkout() {
             </Link>
           </div>
         ) : (
-          <div style={{
+          <div className="ll-checkout-layout" style={{
             display: 'grid',
             gridTemplateColumns: 'minmax(0, 1fr) minmax(250px, 320px)',
             gap: 25,
