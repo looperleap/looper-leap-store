@@ -51,7 +51,7 @@ const mockSupabase = createServer(async (req, res) => {
       // Emulate PostgREST's configured 1,000-row response cap unless the
       // client explicitly requests a Range window.
       const range = req.headers.range || '';
-      const match = /^(\d+)-(\d+)$/.exec(range);
+      const match = /^(?:items=)?(\d+)-(\d+)$/.exec(range);
       const start = match ? Number(match[1]) : 0;
       const end = match ? Number(match[2]) : 999;
       const rows = largeOrderIds.slice(start, end + 1).map((id) => ({ id, user_id: largeCustomerId }));
@@ -78,7 +78,7 @@ const mockSupabase = createServer(async (req, res) => {
     const ids = url.searchParams.get('order_id') || '';
     if (ids.includes('30000000-0000-4000-8000-')) {
       const range = req.headers.range || '';
-      const match = /^(\d+)-(\d+)$/.exec(range);
+      const match = /^(?:items=)?(\d+)-(\d+)$/.exec(range);
       const start = match ? Number(match[1]) : 0;
       const end = match ? Number(match[2]) : 999;
       const rows = largeOrderIds.filter((id) => ids.includes(id)).slice(start, end + 1)
