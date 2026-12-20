@@ -87,7 +87,7 @@ export async function PATCH(request) {
     if (!data) return NextResponse.json({ error: 'Order status changed concurrently. Refresh and try again.' }, { status: 409 });
     return NextResponse.json({ success: true, order: data });
   } catch (error) {
-    console.error('Admin order update error:', error);
+    console.error('Admin order update failed:', { code: error?.code || null });
     return NextResponse.json({ error: 'Order update failed.' }, { status: 500 });
   }
 }
