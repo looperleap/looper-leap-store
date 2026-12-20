@@ -5,11 +5,13 @@ on:
     branches:
       - main
       - security/zero-cost-hardening
+      - feature/india-only-storefront-phase1
   push:
     branches:
       - security/zero-cost-hardening
       - feature/global-storefront-phase1
       - feature/india-only-storefront-phase1
+      - feature/mobile-image-performance-audit
 
 jobs:
   production-build:
