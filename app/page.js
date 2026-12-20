@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 
 const departments = [
   { name: 'Baby', href: '/shop?category=Baby', note: 'SOFTNESS FOR LITTLE ONES', image: 'baby' },
+  { name: 'Kids', href: '/shop?category=Kids', note: 'COMFORT FOR EVERY ADVENTURE', image: 'kids' },
   { name: 'Boys', href: '/shop?category=Boys', note: 'EVERYDAY STYLE, MADE TO MOVE', image: 'boys' },
   { name: 'Girls', href: '/shop?category=Girls', note: 'PLAYFUL EVERYDAY FAVOURITES', image: 'girls' },
   { name: 'Maternity', href: '/shop?category=Maternity', note: 'COMFORT THROUGH EVERY LITTLE CHANGE', image: 'maternity' }
@@ -21,8 +22,11 @@ function productText(product) {
 }
 
 export default async function Home() {
-  const products = await getProducts();
-  const featured = products.filter((item) => item.is_featured);
+  const [products, featured, departmentProducts] = await Promise.all([
+    getProducts({ pageSize: 24 }),
+    getProducts({ featured: true, pageSize: 4 }),
+    Promise.all(departments.map((department) => getProducts({ category: department.name, pageSize: 1 })))
+  ]);
   const highlights = (featured.length ? featured : products).slice(0, 4);
   const heroProduct = highlights[0];
   const heroImage = heroProduct?.image_urls?.[0] || heroProduct?.image_url;
@@ -53,12 +57,7 @@ export default async function Home() {
         </div>
         <div className="ll-global-category-grid">
           {departments.map((department, index) => {
-            const product = products.find((item) => {
-              const matchesDepartment = department.name === 'Nightwear'
-                ? department.terms.some(term => productText(item).includes(term))
-                : item.category === department.name;
-              return matchesDepartment && (item.image_urls?.length || item.image_url);
-            });
+            const product = departmentProducts[index]?.find((item) => item.image_urls?.length || item.image_url);
             const image = product?.image_urls?.[0] || product?.image_url;
             return <Link href={department.href} className="ll-global-category-card" key={department.name}>
               <div className={'ll-global-category-image ll-global-' + department.image}>
