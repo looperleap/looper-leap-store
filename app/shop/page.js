@@ -46,7 +46,7 @@ export default async function Shop({ searchParams }) {
   const sort = ['price-low-high', 'price-high-low'].includes(searchParams?.sort) ? searchParams.sort : 'newest';
   const collection = searchParams?.collection === 'trending' ? 'trending' : '';
   const pageValue = safeParam(String(searchParams?.page || '1'), 8);
-  const page = /^\\d+$/.test(pageValue) ? Math.max(1, Math.min(Number(pageValue), 4167)) : 1;
+  const page = /^\d+$/.test(pageValue) ? Math.max(1, Math.min(Number(pageValue), 4167)) : 1;
   const selectedCategory = departments.includes(category) ? category : 'All';
   const terms = styleTerms[style] || [];
   const { products, hasMore, page: currentPage } = await getCatalogPage({
