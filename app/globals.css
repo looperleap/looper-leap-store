@@ -1438,3 +1438,13 @@ footer,
   .ll-retail-header>.ll-header-actions{gap:7px!important}
   .ll-retail-header .ll-bag{font-size:12px!important}
 }
+
+
+/* Checkout responsive layout: override inline desktop grid on small screens. */
+.ll-checkout-layout{min-width:0}
+.ll-checkout-layout>form{min-width:0}
+@media(max-width:800px){
+  .ll-checkout-layout{grid-template-columns:minmax(0,1fr)!important;gap:18px!important}
+  .ll-checkout-layout>form{padding:18px!important}
+  .ll-checkout-layout input,.ll-checkout-layout textarea,.ll-checkout-layout select{min-width:0;max-width:100%}
+}
