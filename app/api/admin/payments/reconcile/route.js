@@ -29,7 +29,7 @@ export async function POST(request) {
     if (error) return NextResponse.json({ error: 'Captured payment could not be reconciled automatically. Escalate to support.', payment_id: captured.id }, { status: 409 });
     return NextResponse.json({ success: true, reconciled: true, order });
   } catch (error) {
-    console.error('Razorpay reconciliation failed:', error);
+    console.error('Razorpay reconciliation failed:', { code: error?.code || null });
     return NextResponse.json({ error: 'Payment reconciliation failed.' }, { status: 500 });
   }
 }
