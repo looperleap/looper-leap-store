@@ -292,7 +292,7 @@ try {
     const response = await request('/api/track-order', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-real-ip': `198.51.100.${100 + index}` },
-      body: JSON.stringify({ order_id: orderB, phone: '9876543211' }),
+      body: JSON.stringify({ order_id: '20000000-0000-4000-8000-000000000999', phone: '9876543211' }),
     });
     assert.equal(response.status, index === 6 ? 429 : 404, `per-order rate limit attempt ${index}`);
   }
