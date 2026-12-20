@@ -1390,3 +1390,10 @@ footer,
   .ll-retail-header .ll-bag{padding:9px 10px!important}
   .ll-retail-header .ll-menu-backdrop{inset:80px 0 0}
 }
+
+
+/* Responsive image sizing: Next Image fills these stable aspect-ratio containers. */
+.ll-product-card-image{aspect-ratio:4/5;height:auto;}
+.ll-global-hero-frame{min-height:330px;}
+.ll-global-category-image{aspect-ratio:4/5;height:auto;}
+@media(max-width:640px){.ll-global-hero-frame{min-height:260px;width:88%;}.ll-product-card-image{aspect-ratio:3/4;}}
