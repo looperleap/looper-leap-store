@@ -44,8 +44,7 @@ export default async function Shop({ searchParams }) {
   const search = safeParam(searchParams?.search);
   const style = safeParam(searchParams?.style, 40);
   const sort = ['price-low-high', 'price-high-low'].includes(searchParams?.sort) ? searchParams.sort : 'newest';
-  const collection = searchParams?.collection === 'trending' ? 'trending' : 'offers';
-  const offersOnly = searchParams?.collection === 'offers' || searchParams?.sale === 'true';
+  const collection = searchParams?.collection === 'trending' ? 'trending' : '';
   const pageValue = safeParam(String(searchParams?.page || '1'), 8);
   const page = /^\d+$/.test(pageValue) ? Math.max(1, Math.min(Number(pageValue), 4167)) : 1;
   const selectedCategory = departments.includes(category) ? category : 'All';
@@ -56,7 +55,6 @@ export default async function Shop({ searchParams }) {
     styleTerms: terms,
     sort,
     featured: collection === 'trending',
-    offers: offersOnly,
     page,
     pageSize: 24
   });
@@ -66,11 +64,11 @@ export default async function Shop({ searchParams }) {
     search,
     style,
     sort: sort === 'newest' ? '' : sort,
-    collection: offersOnly ? 'offers' : collection === 'trending' ? 'trending' : ''
+    collection
   };
   const filterLink = (item) => buildPageUrl({ ...filterValues, category: item === 'All' ? '' : item }, 1);
   const title = selectedCategory === 'All' ? 'The Collection' : selectedCategory + ' Collection';
-  const activeFilters = [style, collection === 'trending' ? 'Featured' : '', offersOnly ? 'Offers' : ''].filter(Boolean);
+  const activeFilters = [style, collection === 'trending' ? 'Featured' : ''].filter(Boolean);
 
   return (
     <main className="ll-storefront ll-collection-page">
