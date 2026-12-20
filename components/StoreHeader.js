@@ -31,6 +31,11 @@ export default function StoreHeader() {
           <Link href="/account">♙ <span className="ll-action-label">ACCOUNT / LOGIN</span></Link>
           <Link className="ll-bag" href="/cart">BAG ↗</Link>
         </div>
+        <form className="ll-mobile-search" action="/shop" method="get" role="search">
+          <label className="ll-sr-only" htmlFor="ll-mobile-search-input">Search products</label>
+          <input id="ll-mobile-search-input" type="search" name="search" placeholder="Search LOOPER LEAP products" enterKeyHint="search" />
+          <button type="submit" aria-label="Submit product search">⌕</button>
+        </form>
         {openMenu && openMenu !== 'mobile' && <div className="ll-mega-menu">
           <div className="ll-mega-intro"><small>EXPLORE LOOPER LEAP</small><h2>{openMenu}<br/><em>COLLECTION</em></h2><Link href={departments.find(x => x.name === openMenu)?.href || '/shop'} onClick={() => setOpenMenu('')}>SHOP ALL {openMenu.toUpperCase()} ↗</Link></div>
           <div className="ll-mega-links"><small>SHOP BY STYLE</small>{departments.find(x => x.name === openMenu)?.links.map((label) => <Link key={label} href={'/shop?category='+openMenu+'&style='+encodeURIComponent(label)} onClick={() => setOpenMenu('')}>{label} <span>↗</span></Link>)}</div>
