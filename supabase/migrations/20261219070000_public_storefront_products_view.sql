@@ -7,7 +7,8 @@ as
 select
   id, name, slug, category, description, mrp, sale_price, sizes,
   image_url, image_urls, is_featured, is_active, created_at,
-  fabric_details, care_instructions
+  fabric_details, care_instructions,
+  (sale_price > 0 and sale_price < mrp) as is_on_sale
 from public.products;
 
 revoke all on public.storefront_products from public, anon, authenticated;
