@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { getProducts } from '@/lib/data';
 import StoreHeader from '@/components/StoreHeader';
 import NewsletterSignup from '@/components/NewsletterSignup';
@@ -39,7 +40,7 @@ export default async function Home() {
         </div>
         <div className="ll-global-hero-art">
           <div className="ll-global-hero-frame">
-            {heroImage ? <img src={heroImage} alt={heroProduct.name + ' by LOOPER LEAP'} /> : <span className="ll-global-hero-mark">LL</span>}
+            {heroImage ? <Image src={heroImage} alt={heroProduct.name + ' by LOOPER LEAP'} fill priority sizes="(max-width: 700px) 100vw, 50vw" /> : <span className="ll-global-hero-mark">LL</span>}
             <span className="ll-global-hero-caption">MADE FOR<br />LITTLE LEAPS</span>
           </div>
         </div>
@@ -61,7 +62,7 @@ export default async function Home() {
             const image = product?.image_urls?.[0] || product?.image_url;
             return <Link href={department.href} className="ll-global-category-card" key={department.name}>
               <div className={'ll-global-category-image ll-global-' + department.image}>
-                {image ? <img src={image} alt={department.name + ' clothing collection'} loading="lazy" /> : <span>0{index + 1}</span>}
+                {image ? <Image src={image} alt={department.name + ' clothing collection'} fill sizes="(max-width: 640px) 50vw, 25vw" loading="lazy" /> : <span>0{index + 1}</span>}
                 <b>↗</b>
               </div>
               <div className="ll-global-category-meta"><strong>{department.name}</strong><span>{department.note}</span></div>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import IndiaPrice from '@/components/IndiaPrice';
 import WishlistButton from '@/components/WishlistButton';
 
@@ -10,7 +11,7 @@ export default function ProductCard({ product }) {
       <WishlistButton product={product} compact />
       <Link href={'/product/' + product.slug}>
       <div className="ll-product-card-image">
-        {image ? <img src={image} alt={product.name} loading="lazy" /> : <div className="ll-product-placeholder">LOOPER LEAP</div>}
+        {image ? <Image src={image} alt={product.name} fill sizes="(max-width: 640px) 50vw, (max-width: 950px) 33vw, 25vw" loading="lazy" /> : <div className="ll-product-placeholder">LOOPER LEAP</div>}
         <span className="ll-product-quick-view">VIEW PRODUCT ↗</span>
       </div>
       <div className="ll-product-card-info">
