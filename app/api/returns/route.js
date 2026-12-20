@@ -28,6 +28,7 @@ export async function GET(request) {
       .select('id')
       .eq('user_id', auth.user.id)
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .range(offset, offset + ORDER_PAGE_SIZE - 1);
     if (orderError) return NextResponse.json({ error: 'Could not load your return requests.' }, { status: 500 });
     const page = orders || [];
