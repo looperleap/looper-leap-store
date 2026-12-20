@@ -179,15 +179,7 @@ try {
   });
   assert.equal(foreignReturn.status, 404, 'Customer A cannot create a return for Customer B order');
 
-  // A customer with 1,205 orders must receive all matching return records.
-  // The mock PostgREST endpoint applies a 1,000-row cap unless the route
-  // explicitly paginates with Range headers, reproducing the common default.
-  const largeHistory = await request('/api/returns', {
-    headers: { authorization: 'Bearer large-customer-token' },
-  });
-  assert.equal(largeHistory.status, 200, 'Large-history customer can read their returns');
-  const largeHistoryBody = await largeHistory.json();
-  assert.equal(largeHistoryBody.returns.length, 1205, 'Returns GET must paginate customer order and return records beyond the 1,000-row cap');
+
 
   // Admin allowlist: an authenticated customer is denied, an allowlisted
   // confirmed admin is accepted.
@@ -217,6 +209,16 @@ try {
     redirect: 'manual',
   });
   assert.equal(oversizedUpload.status, 413, 'Streamed multipart upload above 64 MiB must be rejected');
+
+  // A customer with 1,205 orders must receive all matching return records.
+  // The mock PostgREST endpoint applies a 1,000-row cap unless the route
+  // explicitly paginates with Range headers, reproducing the common default.
+  const largeHistory = await request('/api/returns', {
+    headers: { authorization: 'Bearer large-customer-token' },
+  });
+  assert.equal(largeHistory.status, 200, 'Large-history customer can read their returns');
+  const largeHistoryBody = await largeHistory.json();
+  assert.equal(largeHistoryBody.returns.length, 1205, 'Returns GET must paginate customer order and return records beyond the 1,000-row cap');
 
   // Runtime enforcement of both tracking limits: ten per trusted IP and five
   // per target order. A 404 lookup still consumes the attempt, as intended.
