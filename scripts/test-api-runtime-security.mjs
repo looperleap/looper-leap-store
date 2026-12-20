@@ -20,7 +20,7 @@ const mockSupabase = createServer(async (req, res) => {
     mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), offset: url.searchParams.get('offset'), limit: url.searchParams.get('limit') });
   }
   if (url.pathname === '/rest/v1/order_returns' && url.searchParams.toString().includes('30000000-0000-4000-8000-')) {
-    mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), range: req.headers.range || null });
+    mockLargeRequests.push({ path: url.pathname, requestTargetBytes: Buffer.byteLength(req.url), offset: url.searchParams.get('offset'), limit: url.searchParams.get('limit') });
   }
   const send = (status, value) => {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
