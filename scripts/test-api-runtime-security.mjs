@@ -201,13 +201,14 @@ try {
       sent += 1024 * 1024;
     },
   });
-  const oversizedUpload = await fetch(origin + '/api/admin/product-images', {
+  const oversizedRequest = new Request(origin + '/api/admin/product-images', {
     method: 'POST',
     headers: { authorization: 'Bearer admin-token', 'content-type': 'multipart/form-data; boundary=ci-boundary' },
     body: oversizedStream,
     duplex: 'half',
-    redirect: 'manual',
   });
+  assert.equal(oversizedRequest.headers.get('content-length'), null, 'Oversized upload test must omit Content-Length');
+  const oversizedUpload = await fetch(oversizedRequest, { redirect: 'manual' });
   assert.equal(oversizedUpload.status, 413, 'Streamed multipart upload above 64 MiB must be rejected');
 
   // A customer with 1,205 orders must receive all matching return records.
