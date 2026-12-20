@@ -29,7 +29,7 @@ export async function GET(request) {
   });
 
   if (error || !data || !Array.isArray(data.customers)) {
-    console.error('Admin customers GET error:', error || 'Invalid pagination RPC response');
+    console.error('Admin customers GET failed:', { code: error?.code || null });
     return NextResponse.json({ error: 'Could not load customers.' }, { status: 500 });
   }
 
