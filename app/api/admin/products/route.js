@@ -145,7 +145,7 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, product: data });
   } catch (error) {
-    console.error('Admin product save error:', error);
+    console.error('Admin product save failed:', { code: error?.code || null });
     return NextResponse.json({ error: 'Product save failed.' }, { status: 500 });
   }
 }
