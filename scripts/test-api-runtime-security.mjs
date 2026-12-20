@@ -9,6 +9,8 @@ const customerA = '00000000-0000-4000-8000-000000000001';
 const customerB = '00000000-0000-4000-8000-000000000002';
 const orderA = '10000000-0000-4000-8000-000000000001';
 const orderB = '10000000-0000-4000-8000-000000000002';
+const largeCustomerId = '00000000-0000-4000-8000-000000000003';
+const largeOrderIds = Array.from({ length: 1205 }, (_, index) => `30000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`);
 const rateCounts = new Map();
 const mockSupabase = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:54321');
@@ -22,6 +24,7 @@ const mockSupabase = createServer(async (req, res) => {
       'admin-token': { id: customerA, email: 'admin@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
       'customer-a-token': { id: customerA, email: 'customer-a@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
       'customer-b-token': { id: customerB, email: 'customer-b@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
+      'large-customer-token': { id: largeCustomerId, email: 'large-customer@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' },
     };
     return users[token] ? send(200, users[token]) : send(401, { message: 'Invalid token' });
   }
@@ -36,6 +39,17 @@ const mockSupabase = createServer(async (req, res) => {
   if (url.pathname === '/rest/v1/orders') {
     const userFilter = url.searchParams.get('user_id');
     const idFilter = url.searchParams.get('id');
+    if (userFilter === `eq.${largeCustomerId}` && !idFilter) {
+      // Emulate PostgREST's configured 1,000-row response cap unless the
+      // client explicitly requests a Range window.
+      const range = req.headers.range || '';
+      const match = /^(\\d+)-(\\d+)$/.exec(range);
+      const start = match ? Number(match[1]) : 0;
+      const end = match ? Number(match[2]) : 999;
+      const rows = largeOrderIds.slice(start, end + 1).map((id) => ({ id, user_id: largeCustomerId }));
+      res.writeHead(200, { 'content-type': 'application/json', 'content-range': `${start}-${start + rows.length - 1}/1205` });
+      return res.end(JSON.stringify(rows));
+    }
     if (url.searchParams.has('select') && userFilter === `eq.${customerA}` && !idFilter) {
       return send(200, [{ id: orderA, user_id: customerA, status: 'Delivered', phone: '9876543210' }]);
     }
@@ -54,6 +68,16 @@ const mockSupabase = createServer(async (req, res) => {
   }
   if (url.pathname === '/rest/v1/order_returns') {
     const ids = url.searchParams.get('order_id') || '';
+    if (ids.includes('30000000-0000-4000-8000-')) {
+      const range = req.headers.range || '';
+      const match = /^(\\d+)-(\\d+)$/.exec(range);
+      const start = match ? Number(match[1]) : 0;
+      const end = match ? Number(match[2]) : 999;
+      const rows = largeOrderIds.filter((id) => ids.includes(id)).slice(start, end + 1)
+        .map((id) => ({ id: `return-${id.slice(-12)}`, order_id: id, status: 'Requested' }));
+      res.writeHead(200, { 'content-type': 'application/json', 'content-range': `${start}-${start + rows.length - 1}/1205` });
+      return res.end(JSON.stringify(rows));
+    }
     return send(200, ids.includes(orderB) ? [{ id: 'return-b', order_id: orderB, status: 'Requested' }] :
       ids.includes(orderA) ? [{ id: 'return-a', order_id: orderA, status: 'Requested' }] : []);
   }
@@ -154,6 +178,16 @@ try {
     body: JSON.stringify({ order_id: orderB, reason: 'The item is not the expected size.' }),
   });
   assert.equal(foreignReturn.status, 404, 'Customer A cannot create a return for Customer B order');
+
+  // A customer with 1,205 orders must receive all matching return records.
+  // The mock PostgREST endpoint applies a 1,000-row cap unless the route
+  // explicitly paginates with Range headers, reproducing the common default.
+  const largeHistory = await request('/api/returns', {
+    headers: { authorization: 'Bearer large-customer-token' },
+  });
+  assert.equal(largeHistory.status, 200, 'Large-history customer can read their returns');
+  const largeHistoryBody = await largeHistory.json();
+  assert.equal(largeHistoryBody.returns.length, 1205, 'Returns GET must paginate customer order and return records beyond the 1,000-row cap');
 
   // Admin allowlist: an authenticated customer is denied, an allowlisted
   // confirmed admin is accepted.
