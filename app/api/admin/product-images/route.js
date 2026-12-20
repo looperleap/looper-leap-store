@@ -101,7 +101,7 @@ export async function POST(request) {
 
     return NextResponse.json({ success: true, product: updated, uploadedCount: uploaded.length });
   } catch (error) {
-    console.error('Admin product image upload error:', error);
+    console.error('Admin product image upload failed:', { code: error?.code || null });
     // Preserve any uploaded objects after an ambiguous database failure:
     // deleting them could break a product update that committed before a
     // network error was returned. Unreferenced objects can be reconciled later.
