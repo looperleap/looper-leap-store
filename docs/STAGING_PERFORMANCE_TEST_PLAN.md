@@ -19,7 +19,7 @@ The current CI includes:
 - Public Playwright browser E2E.
 - Production build and browser bundle service-role secret check.
 
-No dedicated repeatable load-test suite or 10K/100K product benchmark harness was identified in the repository tree. Existing tests establish correctness, not capacity or latency at catalogue scale.
+A dedicated local-only synthetic benchmark harness is now available at `scripts/local-catalogue-perf.mjs`, with run instructions in `docs/LOCAL_CATALOGUE_PERFORMANCE_HARNESS.md`. CI runs only its syntax and percentile self-tests; it does not run large datasets. Existing tests establish correctness, not capacity or latency at catalogue scale.
 
 ## Synthetic dataset profiles
 
@@ -79,7 +79,7 @@ The trigram migration uses ordinary transactional CREATE INDEX statements, which
 
 ## Evidence status
 
-- 10K benchmark: NOT RUN.
-- 100K benchmark: NOT RUN.
+- 1K / 10K / 100K harness: IMPLEMENTED; full local benchmark NOT RUN.
+- Harness percentile self-test: scheduled in Development CI; not yet confirmed passing.
 - Shared Staging load test: NOT AUTHORIZED / NOT RUN.
 - Production load test: PROHIBITED.
