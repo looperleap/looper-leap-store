@@ -104,6 +104,7 @@ declare
   coupon_k uuid := '22222222-2222-4222-8222-222222222203';
   p jsonb;
   changed jsonb;
+  changed_price jsonb;
   result_one jsonb;
   result_two jsonb;
   result_other_user jsonb;
@@ -141,6 +142,16 @@ begin
      or (select stock_qty from public.products where id=product_id) <> 4
      or (select stock_by_size->>'M' from public.products where id=product_id) <> '4' then
     raise exception 'Same-key retry created duplicate order or deducted stock more than once';
+  end if;
+
+  -- A server-refreshed catalogue price must not break lost-response replay.
+  changed_price := jsonb_set(jsonb_set(p,'{total_amount}',to_jsonb(125)),
+    '{items,0,sale_price}',to_jsonb(125));
+  result_two := public.place_cod_order_idempotent(changed_price,k);
+  if (result_two->>'replayed')::boolean is not true
+     or (result_two->'order'->>'id')::uuid is distinct from order_id
+     or (result_two->'order'->>'total_amount')::numeric <> 100 then
+    raise exception 'Lost-response retry failed to replay original order after catalogue price change';
   end if;
 
   changed := jsonb_set(p,'{address}',to_jsonb('2 Changed Street'::text));
