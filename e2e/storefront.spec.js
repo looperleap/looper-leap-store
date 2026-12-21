@@ -82,3 +82,26 @@ test.describe('Category SEO metadata', () => {
     expect(robots || '').toContain('noindex');
   });
 });
+
+test.describe('Password recovery entry points', () => {
+  test('customer can reach the secure reset-link request form', async ({ page }) => {
+    await page.goto('/account');
+    await page.getByRole('button', { name: 'Login', exact: true }).click();
+    await page.getByRole('button', { name: 'Forgot password?' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reset your password');
+    await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible();
+  });
+
+  test('customer and admin reset pages render without exposing recovery tokens', async ({ page }) => {
+    await page.goto('/reset-password');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create a new password');
+    await page.goto('/admin/reset-password');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create a new password');
+    await expect(page).not.toHaveURL(/token_hash=|access_token=/i);
+  });
+
+  test('admin login exposes a password recovery action', async ({ page }) => {
+    await page.goto('/admin');
+    await expect(page.getByRole('button', { name: 'Forgot admin password?' })).toBeVisible();
+  });
+});
