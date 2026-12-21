@@ -23,6 +23,8 @@ EXPECTED=(
   "20261220190000_storefront_is_on_sale.sql"
   "20261221100000_storefront_product_availability.sql"
   "20261221110000_product_search_trigram_indexes.sql"
+  "20261221130000_merchant_apparel_attributes.sql"
+  "20261221131000_storefront_merchant_apparel_projection.sql"
 )
 for file in "${EXPECTED[@]}"; do
   test -f "$DIR/$file" || { echo "Missing migration: $file" >&2; exit 1; }
