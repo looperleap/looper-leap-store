@@ -66,9 +66,15 @@ export default function Admin() {
 
   useEffect(() => {
     let active = true;
-    getSupabaseBrowserClient().auth.getSession().then(({ data, error }) => {
-      if (active && !error && data?.session) setLoggedIn(true);
-    }).catch(() => {});
+    try {
+      getSupabaseBrowserClient().auth.getSession().then(({ data, error }) => {
+        if (active && !error && data?.session) setLoggedIn(true);
+      }).catch(() => {
+        if (active) setMessage('Could not verify the admin session. Please sign in again.');
+      });
+    } catch (error) {
+      if (active) setMessage(error.message || 'Customer account service is not configured yet.');
+    }
     return () => { active = false; };
   }, []);
 

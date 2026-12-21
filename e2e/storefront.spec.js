@@ -41,9 +41,10 @@ test.describe('SEO crawl controls', () => {
     const response = await request.get('/robots.txt');
     expect(response.ok()).toBeTruthy();
     const body = await response.text();
-    expect(body).toContain('Disallow: /account');
-    expect(body).toContain('Disallow: /cart');
-    expect(body).toContain('Disallow: /checkout');
+    expect(body).toContain('Disallow: /api/');
+    expect(body).not.toContain('Disallow: /account');
+    expect(body).not.toContain('Disallow: /cart');
+    expect(body).not.toContain('Disallow: /checkout');
     expect(body).toContain('/product-sitemap/1.xml');
     expect(body).toContain('/product-sitemap/2.xml');
   });
