@@ -11,7 +11,7 @@ export function parseArgs(args) {
   const out={profile:null,recoverPrefix:null,confirmRecovery:false,selfTest:false,help:false};
   for(let i=0;i<args.length;i++){
     if(args[i]==='--profile'){const v=args[++i];if(!Object.hasOwn(PROFILES,v))throw Error('--profile must be 1k, 10k, or 100k');out.profile=v;}
-    else if(args[i]==='--recover-prefix'){out.recoverPrefix=args[++i];}
+    else if(args[i]==='--recover-prefix'){const v=args[++i];if(!v||v.startsWith('--'))throw Error('--recover-prefix requires an exact UUID prefix.');out.recoverPrefix=v;}
     else if(args[i]==='--confirm-recovery')out.confirmRecovery=true;
     else if(args[i]==='--self-test')out.selfTest=true;
     else if(args[i]==='--help')out.help=true;

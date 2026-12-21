@@ -13,6 +13,8 @@ test('database validation accepts only loopback looper_perf databases',()=>{
  assert.throws(()=>validateConnection('https://tester:pw@127.0.0.1/looper_perf_local_01'),/PostgreSQL/);
 });
 test('recovery requires exact UUID prefix and explicit confirmation',()=>{
+ assert.throws(()=>parseArgs(['--recover-prefix']));
+ assert.throws(()=>parseArgs(['--recover-prefix','--confirm-recovery']));
  assert.throws(()=>parseArgs(['--recover-prefix',prefix]));
  assert.equal(parseArgs(['--recover-prefix',prefix,'--confirm-recovery']).recoverPrefix,prefix);
  assert.throws(()=>parseArgs(['--recover-prefix','llperf_%_','--confirm-recovery']));
