@@ -14,7 +14,7 @@ export async function GET() {
     for(let page=0;page<2084;page++){
       const from=page*pageSize;
       const {data,error}=await supabase.from('storefront_products')
-        .select('id,name,slug,category,description,mrp,sale_price,sizes,image_url,is_active')
+        .select('id,name,slug,category,description,mrp,sale_price,sizes,image_url,is_active,color,gender,age_group,item_group_id,product_type,google_product_category')
         .eq('is_active',true).in('category',['Baby','Kids','Boys','Girls','Maternity'])
         .order('id',{ascending:true}).range(from,from+pageSize-1);
       if(error) throw error;
