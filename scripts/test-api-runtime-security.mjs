@@ -230,6 +230,28 @@ try {
     ['GET', '/api/account/orders/00000000-0000-4000-8000-000000000001/invoice'],
   ];
 
+  const adminProtectedMethods = [
+    ['GET', '/api/admin/products'], ['POST', '/api/admin/products'], ['DELETE', '/api/admin/products'],
+    ['GET', '/api/admin/orders'], ['PATCH', '/api/admin/orders'],
+    ['GET', '/api/admin/customers'],
+    ['GET', '/api/admin/coupons'], ['POST', '/api/admin/coupons'], ['PATCH', '/api/admin/coupons'], ['DELETE', '/api/admin/coupons'],
+    ['GET', '/api/admin/invoices'], ['POST', '/api/admin/invoices'],
+    ['GET', '/api/admin/marketing'],
+    ['POST', '/api/admin/payments/reconcile'],
+    ['POST', '/api/admin/product-images'], ['PUT', '/api/admin/product-images'],
+    ['GET', '/api/admin/returns'], ['PATCH', '/api/admin/returns'],
+  ];
+  for (const [method, path] of adminProtectedMethods) {
+    const anonymous = await request(path, { method });
+    assert.equal(anonymous.status, 401, 'Anonymous access must be rejected by ' + method + ' ' + path);
+    const nonAdmin = await request(path, { method, headers: { authorization: 'Bearer customer-a-token' } });
+    assert.equal(nonAdmin.status, 401, 'Non-admin Customer A must be rejected by ' + method + ' ' + path);
+    for (const token of ['expired-token', 'malformed-token']) {
+      const invalidSession = await request(path, { method, headers: { authorization: 'Bearer ' + token } });
+      assert.equal(invalidSession.status, 401, token + ' must be rejected by ' + method + ' ' + path);
+    }
+  }
+
   for (const [method, path] of unauthorized) {
     const response = await request(path, { method });
     assert.equal(response.status, 401, `${method} ${path} must reject unauthenticated access`);
