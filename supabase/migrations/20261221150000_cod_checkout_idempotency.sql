@@ -45,8 +45,34 @@ begin
     raise exception 'Only COD orders are accepted by this function';
   end if;
 
-  -- Hash the server-normalized order payload, not browser-supplied prices or totals.
-  v_fingerprint := md5(p_order::text);
+  -- Fingerprint stable customer intent, not catalogue-derived names/prices/totals.
+  -- A lost-response retry must still replay the original order if a product price
+  -- changes between the first request and the retry. The API re-reads prices
+  -- server-side before reaching this function; these fields are never trusted
+  -- from the browser as financial values.
+  v_fingerprint := encode(digest(
+    jsonb_build_object(
+      'user_id', v_user_id,
+      'customer_name', p_order->'customer_name',
+      'email', p_order->'email',
+      'phone', p_order->'phone',
+      'address', p_order->'address',
+      'city', p_order->'city',
+      'state', p_order->'state',
+      'pincode', p_order->'pincode',
+      'payment_method', p_order->'payment_method',
+      'coupon_code', p_order->'coupon_code',
+      'items', coalesce((
+        select jsonb_agg(
+          jsonb_build_object('id', item->'id', 'size', item->'size', 'quantity', item->'quantity')
+          order by item_position
+        )
+        from jsonb_array_elements(coalesce(p_order->'items','[]'::jsonb))
+          with ordinality as requested(item,item_position)
+      ), '[]'::jsonb)
+    )::text,
+    'sha256'
+  ), 'hex');
 
   insert into public.cod_checkout_requests(user_id,idempotency_key,request_fingerprint)
   values (v_user_id,p_idempotency_key,v_fingerprint)
