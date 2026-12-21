@@ -53,6 +53,18 @@ export default function Checkout() {
     } catch {
       setItems([]);
     }
+    // Remove legacy PII-bearing retry signatures immediately on checkout load,
+    // while retaining the opaque key so an in-flight lost-response retry remains safe.
+    try {
+      const savedAttempt = JSON.parse(localStorage.getItem('looper-cod-checkout-attempt') || 'null');
+      if (savedAttempt?.key) {
+        localStorage.setItem('looper-cod-checkout-attempt', JSON.stringify({ key: savedAttempt.key }));
+      } else if (savedAttempt) {
+        localStorage.removeItem('looper-cod-checkout-attempt');
+      }
+    } catch {
+      localStorage.removeItem('looper-cod-checkout-attempt');
+    }
     return () => { active = false; };
   }, []);
 
