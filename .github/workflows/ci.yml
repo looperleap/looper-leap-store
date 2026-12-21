@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main, security/zero-cost-hardening, feature/india-only-storefront-phase1]
   push:
-    branches: [security/zero-cost-hardening, feature/global-storefront-phase1, feature/india-only-storefront-phase1, feature/mobile-image-performance-audit]
+    branches: [security/zero-cost-hardening, feature/global-storefront-phase1, feature/india-only-storefront-phase1, feature/mobile-image-performance-audit, feature/local-performance-harness-ci]
 jobs:
   production-build:
     runs-on: ubuntu-latest
@@ -26,6 +26,8 @@ jobs:
       - run: npm test
       - run: bash -n scripts/test-local-storage-backup-restore.sh
       - run: bash scripts/check-migration-order.sh
+      - run: node --check scripts/local-catalogue-perf.mjs
+      - run: node scripts/local-catalogue-perf.mjs --self-test
       - run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - run: bash scripts/test-full-migration-chain-postgres.sh
         env: { PGHOST: 127.0.0.1, PGPORT: 5432, PGUSER: postgres, PGDATABASE: postgres, POSTGRES_PASSWORD: postgres }
