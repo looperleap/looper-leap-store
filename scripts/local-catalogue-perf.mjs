@@ -69,11 +69,11 @@ const prefix='llperf_'+randomUUID().replaceAll('-','')+'_';
 // Refuse a generated prefix collision before inserting any synthetic rows.
 if (psql("select count(*) from public.products where left(slug,"+prefix.length+")='"+prefix+"'") !== '0') fail('Generated benchmark slug prefix already exists; refusing to modify existing rows.');
 const scenarios={
- listing:p=>"select id,name,slug,category,mrp,sale_price,sizes,image_url,image_urls from public.storefront_products where left(slug,length('"+p+"')='"+p+"' and is_active order by created_at desc limit 24",
- category:p=>"select id,name,slug,category from public.storefront_products where left(slug,length('"+p+"')='"+p+"' and category='Baby' and is_active order by created_at desc limit 24",
- search:p=>"select id,name,slug from public.storefront_products where left(slug,length('"+p+"')='"+p+"' and name ilike '%infant cotton%' and is_active limit 24",
+ listing:p=>"select id,name,slug,category,mrp,sale_price,sizes,image_url,image_urls from public.storefront_products where left(slug,length('" + p + "'))='"+p+"' and is_active order by created_at desc limit 24",
+ category:p=>"select id,name,slug,category from public.storefront_products where left(slug,length('" + p + "'))='"+p+"' and category='Baby' and is_active order by created_at desc limit 24",
+ search:p=>"select id,name,slug from public.storefront_products where left(slug,length('" + p + "'))='"+p+"' and name ilike '%infant cotton%' and is_active limit 24",
  detail:p=>"select id,name,slug,description,mrp,sale_price,sizes,image_url,image_urls,color,gender,age_group from public.storefront_products where slug='"+p+"000001' and is_active limit 1",
- inventory:p=>"select id,stock_qty,stock_by_size from public.products where left(slug,length('"+p+"')='"+p+"' and is_active order by stock_qty asc limit 24",
+ inventory:p=>"select id,stock_qty,stock_by_size from public.products where left(slug,length('" + p + "'))='"+p+"' and is_active order by stock_qty asc limit 24",
  mock_checkout_read:p=>"select id,slug,stock_qty,stock_by_size from public.products where slug='"+p+"000001' and is_active limit 1"
 };
 const report={database:env.PGDATABASE,host:env.PGHOST,generated_at:new Date().toISOString(),seed_prefix:prefix,
@@ -110,6 +110,6 @@ try {
  }
 } finally {
  // Scoped cleanup only: no TRUNCATE and no deletion of non-harness records.
- psql("delete from public.products where left(slug,length('"+prefix+"')='"+prefix+"'");
+ psql("delete from public.products where left(slug,length('" + prefix + "'))='"+prefix+"'");
 }
 console.log(JSON.stringify(report,null,2));
