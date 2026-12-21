@@ -11,7 +11,7 @@ import JsonLd from '@/components/JsonLd';
 
 export const dynamic = 'force-dynamic';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://looperleap.com';
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.looperleap.com';
 
 function productPath(slug) {
   return '/product/' + encodeURIComponent(slug);

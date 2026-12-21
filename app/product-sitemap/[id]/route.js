@@ -3,7 +3,7 @@ import { getSitemapProducts } from '@/lib/data';
 export const dynamic = 'force-dynamic';
 export const revalidate = 3600;
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://looperleap.com';
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.looperleap.com';
 const SEGMENT_SIZE = 50000;
 
 function xmlEscape(value) {
