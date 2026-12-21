@@ -76,6 +76,7 @@ MIGRATIONS=(
   "20261219070000_public_storefront_products_view.sql"
   "20261220190000_storefront_is_on_sale.sql"
   "20261221100000_storefront_product_availability.sql"
+  "20261221110000_product_search_trigram_indexes.sql"
 )
 
 apply_chain() {
