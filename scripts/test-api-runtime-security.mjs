@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createServer, request as httpRequest } from 'node:http';
@@ -47,6 +48,29 @@ const mockSupabase = createServer(async (req, res) => {
     const count = (rateCounts.get(input.p_key_hash) || 0) + 1;
     rateCounts.set(input.p_key_hash, count);
     return send(200, { allowed: count <= Number(input.p_limit), remaining: Math.max(0, Number(input.p_limit) - count), retry_after: 900 });
+  }
+  if (url.pathname === '/rest/v1/rpc/begin_payment_checkout_attempt') {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const input = JSON.parse(raw || '{}');
+    mockRpcCalls.push({ rpc: 'begin_payment_checkout_attempt', user_id: input.p_order?.user_id, order_id: input.p_order?.order_id || null });
+    return send(400, { message: 'CI intentionally stops before any gateway call' });
+  }
+  if (url.pathname === '/rest/v1/rpc/process_razorpay_webhook') {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const input = JSON.parse(raw || '{}');
+    mockRpcCalls.push({ rpc: 'process_razorpay_webhook', event_id: input.p_event_id });
+    return send(200, { duplicate: true, result: 'already_processed' });
+  }
+  if (url.pathname === '/rest/v1/payment_intents') {
+    const userFilter = url.searchParams.get('user_id');
+    const orderFilter = url.searchParams.get('gateway_order_id');
+    mockRpcCalls.push({ lookup: 'payment_intents', user_id: userFilter, gateway_order_id: orderFilter });
+    if (userFilter === 'eq.' + customerB && orderFilter === 'eq.order_customer_b') {
+      return send(200, [{ id: 'intent-b', user_id: customerB, total_amount: 499, status: 'Reserved' }]);
+    }
+    return send(200, []);
   }
   if (url.pathname === '/rest/v1/rpc/cancel_order_and_restore_stock') {
     let raw = '';
@@ -101,7 +125,12 @@ const mockSupabase = createServer(async (req, res) => {
     return send(200, ids.includes(orderB) ? [{ id: 'return-b', order_id: orderB, status: 'Requested' }] :
       ids.includes(orderA) ? [{ id: 'return-a', order_id: orderA, status: 'Requested' }] : []);
   }
-  if (url.pathname === '/rest/v1/products') return send(200, []);
+  if (url.pathname === '/rest/v1/products') {
+    if (url.searchParams.get('id')?.includes('in.(')) {
+      return send(200, [{ id: '40000000-0000-4000-8000-000000000001', name: 'CI Baby Set', slug: 'ci-baby-set', category: 'Baby', mrp: 599, sale_price: 499 }]);
+    }
+    return send(200, []);
+  }
   if (url.pathname.startsWith('/rest/v1/')) return send(200, []);
   return send(404, { message: 'Mock route not found' });
 });
@@ -281,6 +310,73 @@ try {
       assert.equal(response.status, 401, token + ' must be rejected by ' + method + ' ' + path);
     }
   }
+  // Customer A cannot verify a payment intent owned by Customer B. The
+  // request body deliberately spoofs B's user ID; the route must query A's
+  // verified session identity and stop before any gateway request.
+  const foreignPaymentOrder = 'order_customer_b';
+  const foreignPaymentId = 'pay_customer_b';
+  const paymentSignature = createHmac('sha256', 'ci-placeholder-razorpay-secret')
+    .update(foreignPaymentOrder + '|' + foreignPaymentId).digest('hex');
+  const foreignPayment = await request('/api/payments/verify', {
+    method: 'POST',
+    headers: { ...customerHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      razorpay_order_id: foreignPaymentOrder,
+      razorpay_payment_id: foreignPaymentId,
+      razorpay_signature: paymentSignature,
+      user_id: customerB,
+    }),
+  });
+  assert.equal(foreignPayment.status, 404, 'Customer A cannot verify Customer B payment intent');
+  assert.ok(mockRpcCalls.some(call => call.lookup === 'payment_intents' && call.user_id === 'eq.' + customerA),
+    'Payment intent lookup must be scoped to Customer A verified session');
+  assert.equal(mockRpcCalls.some(call => call.lookup === 'payment_intents' && call.user_id === 'eq.' + customerB), false,
+    'Forged Customer B body identity must never become payment lookup identity');
+
+  // Checkout must bind the order to Customer A's verified session even when
+  // the client supplies Customer B's user_id/order_id. The mock deliberately
+  // rejects the reservation before any Razorpay network request.
+  const checkoutResponse = await request('/api/payments/create-order', {
+    method: 'POST',
+    headers: { ...customerHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      user_id: customerB,
+      order_id: orderB,
+      customer_name: 'Customer A',
+      phone: '9876543210',
+      address: '1 Test Street',
+      city: 'Coimbatore',
+      state: 'Tamil Nadu',
+      pincode: '641001',
+      idempotency_key: '50000000-0000-4000-8000-000000000001',
+      items: [{ id: '40000000-0000-4000-8000-000000000001', size: '6-9M', quantity: 1 }],
+    }),
+  });
+  assert.equal(checkoutResponse.status, 409, 'Mock checkout must stop at reservation boundary before gateway access');
+  assert.equal(mockRpcCalls.at(-1)?.rpc, 'begin_payment_checkout_attempt');
+  assert.equal(mockRpcCalls.at(-1)?.user_id, customerA, 'Checkout RPC must receive Customer A verified session identity');
+  assert.equal(mockRpcCalls.at(-1)?.order_id, null, 'Client-supplied order identity must not be forwarded as checkout authority');
+
+  // A valid signed webhook with a repeated provider event ID is routed to the
+  // idempotent RPC; invalid HMAC must be rejected before the RPC is invoked.
+  const webhookBody = JSON.stringify({ event: 'order.paid', payload: {} });
+  const invalidSignatureWebhook = await request('/api/payments/webhook', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-razorpay-signature': '0'.repeat(64), 'x-razorpay-event-id': 'evt-ci-replay' },
+    body: webhookBody,
+  });
+  assert.equal(invalidSignatureWebhook.status, 400, 'Webhook must reject invalid HMAC');
+  const validWebhookSignature = createHmac('sha256', 'ci-placeholder-webhook-secret').update(webhookBody).digest('hex');
+  const replayedWebhook = await request('/api/payments/webhook', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-razorpay-signature': validWebhookSignature, 'x-razorpay-event-id': 'evt-ci-replay' },
+    body: webhookBody,
+  });
+  assert.equal(replayedWebhook.status, 200, 'Signed replay event should be acknowledged');
+  assert.equal((await replayedWebhook.json()).duplicate, true, 'Duplicate provider event should be reported as duplicate');
+  assert.ok(mockRpcCalls.some(call => call.rpc === 'process_razorpay_webhook' && call.event_id === 'evt-ci-replay'),
+    'Verified webhook event ID must be passed to idempotent RPC');
+
   const admin = await request('/api/admin/products', { headers: { authorization: 'Bearer admin-token' } });
   assert.equal(admin.status, 200, 'Confirmed allowlisted admin must access admin route');
 
@@ -370,7 +466,7 @@ try {
   });
   assert.equal(oversizedWebhook.status, 413, 'webhook must reject oversized payloads before signature processing');
 
-  console.log(`API runtime security checks passed: ${unauthorized.length} unauthenticated cases, customer isolation (orders/invoices/returns), admin allowlist positive/negative, streamed multipart limit without Content-Length, tracking IP/target rate limits, tracking fail-closed, oversized webhook rejection.`);
+  console.log(`API runtime security checks passed: ${unauthorized.length} unauthenticated cases, customer isolation (orders/invoices/returns/payment intents/checkout identity), admin allowlist positive/negative, webhook HMAC and replay RPC, streamed multipart limit without Content-Length, tracking IP/target rate limits, tracking fail-closed, oversized webhook rejection.`);
 } finally {
   server.kill('SIGTERM');
   await Promise.race([new Promise(resolve => server.once('exit', resolve)), delay(5000)]);
