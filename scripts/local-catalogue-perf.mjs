@@ -6,6 +6,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
+import { randomUUID } from 'node:crypto';
 
 const PROFILES = [1000, 10000, 100000];
 function fail(message) { console.error('ERROR: ' + message); process.exit(2); }
@@ -64,13 +65,15 @@ env = connection();
 const required=psql("select (case when to_regclass('public.products') is not null then '1' else '0' end)||(case when to_regclass('public.storefront_products') is not null then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='stock_by_size') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='image_urls') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='color') then '1' else '0' end)");
 if (required!=='11111') fail('Required schema is incomplete. Prepare a separate disposable database first; this harness does not run migrations.');
 
-const prefix='llperf_'+Date.now().toString(36)+'_';
+const prefix='llperf_'+randomUUID().replaceAll('-','')+'_';
+// Refuse a generated prefix collision before inserting any synthetic rows.
+if (psql("select count(*) from public.products where left(slug,"+prefix.length+")='"+prefix+"'") !== '0') fail('Generated benchmark slug prefix already exists; refusing to modify existing rows.');
 const scenarios={
- listing:p=>"select id,name,slug,category,mrp,sale_price,sizes,image_url,image_urls from public.storefront_products where slug like '"+p+"%' and is_active order by created_at desc limit 24",
- category:p=>"select id,name,slug,category from public.storefront_products where slug like '"+p+"%' and category='Baby' and is_active order by created_at desc limit 24",
- search:p=>"select id,name,slug from public.storefront_products where slug like '"+p+"%' and name ilike '%infant cotton%' and is_active limit 24",
+ listing:p=>"select id,name,slug,category,mrp,sale_price,sizes,image_url,image_urls from public.storefront_products where left(slug,length('"+p+"'))='"+p+"') and is_active order by created_at desc limit 24",
+ category:p=>"select id,name,slug,category from public.storefront_products where left(slug,length('"+p+"'))='"+p+"') and category='Baby' and is_active order by created_at desc limit 24",
+ search:p=>"select id,name,slug from public.storefront_products where left(slug,length('"+p+"'))='"+p+"') and name ilike '%infant cotton%' and is_active limit 24",
  detail:p=>"select id,name,slug,description,mrp,sale_price,sizes,image_url,image_urls,color,gender,age_group from public.storefront_products where slug='"+p+"000001' and is_active limit 1",
- inventory:p=>"select id,stock_qty,stock_by_size from public.products where slug like '"+p+"%' and is_active order by stock_qty asc limit 24",
+ inventory:p=>"select id,stock_qty,stock_by_size from public.products where left(slug,length('"+p+"'))='"+p+"') and is_active order by stock_qty asc limit 24",
  mock_checkout_read:p=>"select id,slug,stock_qty,stock_by_size from public.products where slug='"+p+"000001' and is_active limit 1"
 };
 const report={database:env.PGDATABASE,host:env.PGHOST,generated_at:new Date().toISOString(),seed_prefix:prefix,
@@ -107,6 +110,6 @@ try {
  }
 } finally {
  // Scoped cleanup only: no TRUNCATE and no deletion of non-harness records.
- psql("delete from public.products where slug like '"+prefix+"%'");
+ psql("delete from public.products where left(slug,length('"+prefix+"'))='"+prefix+"')");
 }
 console.log(JSON.stringify(report,null,2));
