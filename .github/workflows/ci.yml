@@ -10,6 +10,7 @@ on:
       - security/zero-cost-hardening
       - feature/global-storefront-phase1
       - feature/india-only-storefront-phase1
+      - feature/india-cod-launch-release
 
 jobs:
   production-build:
