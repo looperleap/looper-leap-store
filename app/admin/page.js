@@ -239,7 +239,7 @@ export default function Admin() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Delete failed.');
       setMessage('✅ Product archived. Existing order history and images were preserved.');
-      await loadProducts(productPage);
+      await loadProducts(productPage, categoryFilter === 'All' ? null : categoryFilter);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
