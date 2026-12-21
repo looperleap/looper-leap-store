@@ -31,6 +31,9 @@ begin
 end
 $roles$;
 
+create schema extensions;
+create extension if not exists pgcrypto with schema extensions;
+
 create schema auth;
 create table auth.users (
   id uuid primary key,
