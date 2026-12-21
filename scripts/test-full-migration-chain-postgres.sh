@@ -139,7 +139,7 @@ create table auth.users (
 );
 create or replace function auth.uid()
 returns uuid language sql stable
-as $ select null::uuid $;
+as $$ select null::uuid $$;
 create schema storage;
 create table storage.buckets (
   id text primary key,
