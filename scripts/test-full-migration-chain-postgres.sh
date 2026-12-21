@@ -75,6 +75,7 @@ MIGRATIONS=(
   "20261218250000_stage01_product_gallery_cas.sql"
   "20261219070000_public_storefront_products_view.sql"
   "20261220190000_storefront_is_on_sale.sql"
+  "20261221100000_storefront_product_availability.sql"
 )
 
 apply_chain() {
@@ -174,6 +175,23 @@ begin
   if not exists (select 1 from pg_class where oid='public.storefront_products'::regclass and relkind='v') then
     raise exception 'India-only public storefront projection view is missing';
   end if;
+  if not has_function_privilege('anon','public.get_storefront_product_availability(uuid[])','EXECUTE')
+     or not has_function_privilege('authenticated','public.get_storefront_product_availability(uuid[])','EXECUTE')
+     or not has_function_privilege('service_role','public.get_storefront_product_availability(uuid[])','EXECUTE') then
+    raise exception 'Public availability RPC grants are not explicitly configured';
+  end if;
+  if exists (
+    select 1 from aclexplode((select proacl from pg_proc where oid='public.get_storefront_product_availability(uuid[])'::regprocedure))
+    where grantee = 0 and privilege_type = 'EXECUTE'
+  ) then
+    raise exception 'Public availability RPC is executable by PUBLIC';
+  end if;
+  if has_column_privilege('anon','public.products','stock_qty','SELECT')
+     or has_column_privilege('anon','public.products','stock_by_size','SELECT')
+     or has_column_privilege('authenticated','public.products','stock_qty','SELECT')
+     or has_column_privilege('authenticated','public.products','stock_by_size','SELECT') then
+    raise exception 'Browser roles received direct access to raw stock quantities';
+  end if;
   if not exists (select 1 from pg_attribute where attrelid='public.storefront_products'::regclass and attname='is_on_sale' and not attisdropped) then
     raise exception 'Computed is_on_sale storefront column is missing';
   end if;
@@ -268,6 +286,7 @@ begin
   if exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.prosecdef
+      and p.oid <> 'public.get_storefront_product_availability(uuid[])'::regprocedure
       and (has_function_privilege('anon',p.oid,'EXECUTE')
         or has_function_privilege('authenticated',p.oid,'EXECUTE')
         or not has_function_privilege('service_role',p.oid,'EXECUTE'))
@@ -425,3 +444,34 @@ psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.update_product_image_
 test "$(psql -X -At -d "$DB_NAME" -c "select cardinality(image_urls) from public.products where id='$GALLERY_PRODUCT';")" = "2"
 
 echo "PASS: required tables, columns, RPCs, RLS and product-images bucket verified"
+
+# Public availability returns only booleans, never raw inventory quantities.
+AVAILABILITY_PRODUCT="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1"
+AVAILABILITY_ZERO_PRODUCT="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
+AVAILABILITY_INACTIVE_PRODUCT="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3"
+psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" <<SQL
+insert into public.products(id,name,slug,category,mrp,sale_price,stock_qty,sizes,stock_by_size,is_active)
+values
+('$AVAILABILITY_PRODUCT','Availability Test','availability-test','Baby',100,100,5,array['6-9M','9-12M'],'{"6-9M":3,"9-12M":0}'::jsonb,true),
+('$AVAILABILITY_ZERO_PRODUCT','Zero Stock Test','zero-stock-test','Boys',100,100,0,array['2-3Y','3-4Y'],'{"2-3Y":0,"3-4Y":0}'::jsonb,true),
+('$AVAILABILITY_INACTIVE_PRODUCT','Inactive Test','inactive-test','Girls',100,100,5,array['2-3Y'],'{"2-3Y":5}'::jsonb,false);
+SQL
+AVAILABILITY_RESULT="$(psql -X -At -d "$DB_NAME" -c "select row_to_json(a)::text from public.get_storefront_product_availability(array['$AVAILABILITY_PRODUCT'::uuid]) a;")"
+AVAILABILITY_ZERO_RESULT="$(psql -X -At -d "$DB_NAME" -c "select row_to_json(a)::text from public.get_storefront_product_availability(array['$AVAILABILITY_ZERO_PRODUCT'::uuid]) a;")"
+python3 - "$AVAILABILITY_RESULT" "$AVAILABILITY_ZERO_RESULT" <<'PY'
+import json,sys
+available=json.loads(sys.argv[1])
+zero=json.loads(sys.argv[2])
+assert available['in_stock'] is True
+assert available['size_availability']=={'6-9M':True,'9-12M':False}
+assert 'stock_qty' not in available and 'stock_by_size' not in available
+assert zero['in_stock'] is False
+assert zero['size_availability']=={'2-3Y':False,'3-4Y':False}
+PY
+if [[ -n "$(psql -X -At -d "$DB_NAME" -c "select 1 from public.get_storefront_product_availability(array['$AVAILABILITY_INACTIVE_PRODUCT'::uuid])")" ]]; then
+  echo "Inactive product availability was exposed" >&2; exit 1
+fi
+if psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select * from public.get_storefront_product_availability(array(select gen_random_uuid() from generate_series(1,49)));" >/tmp/availability-too-many.out 2>&1; then
+  echo "Availability RPC unexpectedly accepted more than 48 IDs" >&2; exit 1
+fi
+echo "PASS: public product availability exposes only stock booleans and size availability"
