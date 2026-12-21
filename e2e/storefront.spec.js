@@ -1,13 +1,9 @@
 import { test, expect } from '@playwright/test';
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  if (testInfo.title.includes('GA4 stays disabled')) return;
   await page.addInitScript(() => {
-    try {
-      if (!sessionStorage.getItem('__ll-ga4-test-initialized')) {
-        localStorage.setItem('ll-analytics-consent', 'denied');
-        sessionStorage.setItem('__ll-ga4-test-initialized', '1');
-      }
-    } catch {}
+    try { localStorage.setItem('ll-analytics-consent', 'denied'); } catch {}
   });
 });
 
@@ -138,11 +134,10 @@ test('private customer and admin routes carry noindex metadata', async ({ page }
 
 test('GA4 stays disabled until consent and privacy settings can be reopened', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('script[src*="googletagmanager.com/gtag/js"]')).toHaveCount(0);
-  await page.evaluate(() => localStorage.removeItem('ll-analytics-consent'));
-  await page.reload();
   await expect(page.getByRole('dialog', { name: 'Analytics privacy preferences' })).toBeVisible();
+  await expect(page.locator('script[src*="googletagmanager.com/gtag/js"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Reject analytics' }).click();
+  await expect(page.getByRole('dialog', { name: 'Analytics privacy preferences' })).toHaveCount(0);
   await expect(page.locator('script[src*="googletagmanager.com/gtag/js"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Privacy settings' }).click();
   await expect(page.getByRole('dialog', { name: 'Analytics privacy preferences' })).toBeVisible();
