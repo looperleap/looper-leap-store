@@ -173,17 +173,28 @@ export default function Checkout() {
         return;
       }
 
+      const codPayload = {
+        customer_name: form.name, phone: form.phone, email: form.email,
+        address: form.address, city: form.city, state: form.state, pincode: form.pincode,
+        items, payment_method: 'COD', coupon_code: couponQuote?.code || null,
+      };
+      // Persist the key with its exact payload signature so a lost response/reload
+      // retries the same database request instead of creating a second order.
+      const payloadSignature = JSON.stringify(codPayload);
+      let savedAttempt = null;
+      try { savedAttempt = JSON.parse(localStorage.getItem('looper-cod-checkout-attempt') || 'null'); } catch {}
+      const idempotencyKey = savedAttempt?.signature === payloadSignature
+        ? savedAttempt.key
+        : (window.crypto?.randomUUID ? window.crypto.randomUUID() : '');
+      if (!idempotencyKey) throw new Error('Secure order retry protection is unavailable in this browser. Please use an updated browser.');
+      localStorage.setItem('looper-cod-checkout-attempt', JSON.stringify({ signature: payloadSignature, key: idempotencyKey }));
       const response = await fetch('/api/orders', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
-        body: JSON.stringify({
-          customer_name: form.name, phone: form.phone, email: form.email,
-          address: form.address, city: form.city, state: form.state, pincode: form.pincode,
-          items, payment_method: 'COD', coupon_code: couponQuote?.code || null,
-        }),
+        body: JSON.stringify({ ...codPayload, idempotency_key: idempotencyKey }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Order failed.');
-      localStorage.removeItem('looper-cart'); setItems([]); setCouponQuote(null); setCouponCode(''); setSuccess(true);
+      localStorage.removeItem('looper-cart'); localStorage.removeItem('looper-cod-checkout-attempt'); setItems([]); setCouponQuote(null); setCouponCode(''); setSuccess(true);
       setMessage('Your order has been placed successfully! Order ID: ' + (result.order?.id || 'Confirmed'));
     } catch (error) { setMessage(error.message || 'Something went wrong.'); }
     finally { setLoading(false); submitLock.current = false; }
