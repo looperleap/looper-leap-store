@@ -17,8 +17,8 @@ test('recovery requires an exact UUID prefix and explicit confirmation',()=>{
  assert.throws(()=>parseArgs(['--recover-prefix',prefix,'--confirm-recovery','--profile','1k']));
 });
 test('cleanup and count SQL are constrained to the exact run prefix',()=>{
- assert.match(cleanupSql(prefix),/left\(slug,43\)='llperf_0123456789abcdef0123456789abcdef_'/);
- assert.match(countSql(prefix),/left\(slug,43\)='llperf_0123456789abcdef0123456789abcdef_'/);
+ assert.match(cleanupSql(prefix),/left\(slug,40\)='llperf_0123456789abcdef0123456789abcdef_'/);
+ assert.match(countSql(prefix),/left\(slug,40\)='llperf_0123456789abcdef0123456789abcdef_'/);
  assert.throws(()=>cleanupSql('llperf_%'));
  assert.equal(PREFIX_RE.test(prefix),true);
 });
