@@ -42,7 +42,7 @@ The harness inserts 1K, 10K and 100K deterministic synthetic products, each with
 - import duration and rows/second;
 - p50/p95/p99, query plans with \`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)\`, index sizes and database size/connection snapshot.
 
-Output is JSON. Preserve the output with the commit SHA, host hardware, PostgreSQL version, and date before comparing runs. These numbers include local \`psql\` process and connection startup overhead and are not equivalent to production HTTP endpoint latency. The mock-checkout scenario is a read-only product lookup, not a real payment or order flow.
+Output is JSON. Preserve the output with the commit SHA, host hardware, PostgreSQL version, and date before comparing runs. These numbers include local \`psql\` process and connection startup overhead and are not equivalent to production HTTP endpoint latency. The mock-checkout scenario is a read-only product lookup, not a real payment or order flow. The repository has no dedicated CSV/JSON product-import API in this checkpoint; the import measurement is a synthetic SQL bulk insert, not an application import endpoint benchmark. Database resource counters are captured, but PostgreSQL container CPU/RAM must be recorded separately from a read-only Docker stats snapshot if those host-level metrics are required.
 
 ## CI
 
