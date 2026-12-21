@@ -3,6 +3,12 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pg_trgm with schema extensions;
 
+-- Supports Admin pagination across active and archived catalogue rows.
+create index if not exists products_created_at_desc_idx
+  on public.products (created_at desc);
+create index if not exists products_category_created_at_idx
+  on public.products (category, created_at desc);
+
 do $$
 declare
   trigram_schema text;
