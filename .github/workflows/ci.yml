@@ -59,6 +59,14 @@ jobs:
           PGUSER: postgres
           PGDATABASE: postgres
           POSTGRES_PASSWORD: postgres
+\n      - name: Run COD idempotency tests on two independent disposable PostgreSQL databases
+        run: bash scripts/test-cod-idempotency-postgres.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGDATABASE: postgres
+          POSTGRES_PASSWORD: postgres
 
       - name: Run Stage 01 tracking rate-limit and customer pagination PostgreSQL tests
         run: bash scripts/test-stage01-api-protections-postgres.sh
