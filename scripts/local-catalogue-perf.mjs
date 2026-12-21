@@ -83,21 +83,25 @@ try {
   psql('analyze public.products');
   const measured={};
   for (const [name,makeQuery] of Object.entries(scenarios)) {
-   const statement=makeQuery(profile), samples=[]; let plan=null;
+   const statement=makeQuery(profile), samples=[]; let plan=null, errors=0;
    for(let i=0;i<10;i++){
     if(i===0){const raw=psql('explain (analyze,buffers,format json) '+statement);try{plan=JSON.parse(raw);}catch{plan=raw;}}
-    samples.push(timed(statement));
+    try { samples.push(timed(statement)); } catch { errors += 1; }
    }
-   const mean=samples.reduce((a,b)=>a+b,0)/samples.length;
-   measured[name]={...summarize(samples),throughput_ops_sec:Number((1000/mean).toFixed(2)),query_plan:plan};
+   const mean=samples.length ? samples.reduce((a,b)=>a+b,0)/samples.length : 0;
+   measured[name]={...summarize(samples),successes:samples.length,errors,error_rate_pct:Number((errors/10*100).toFixed(2)),
+    throughput_ops_sec:mean?Number((samples.length/((samples.reduce((a,b)=>a+b,0))/1000)).toFixed(2)):0,query_plan:plan};
   }
-  const concurrent=Array.from({length:20},async()=>{const start=performance.now();await psqlAsync(scenarios.listing(profile));return performance.now()-start;});
-  const concurrentTimes=await Promise.all(concurrent);
+  const concurrentStart=performance.now();
+  const concurrent=await Promise.all(Array.from({length:20},async()=>{const start=performance.now();try{await psqlAsync(scenarios.listing(profile));return {ms:performance.now()-start,error:false};}catch{return {ms:performance.now()-start,error:true};}}));
+  const concurrentDuration=performance.now()-concurrentStart;
+  const concurrentTimes=concurrent.filter(x=>!x.error).map(x=>x.ms);
+  const concurrentErrors=concurrent.filter(x=>x.error).length;
   const indexSizes=psql("select coalesce(json_object_agg(indexrelname,pg_size_pretty(index_size)),'{}'::json) from (select indexrelname,pg_relation_size(indexrelid) index_size from pg_stat_user_indexes where schemaname='public' and relname='products') s");
-  const dbStats=psql("select json_build_object('database_size_bytes',pg_database_size(current_database()),'active_connections',(select count(*) from pg_stat_activity where datname=current_database()),'shared_buffers_setting',(select setting from pg_settings where name='shared_buffers'))");
+  const dbStats=psql("select json_build_object('database_size_bytes',pg_database_size(current_database()),'active_connections',(select count(*) from pg_stat_activity where datname=current_database()),'shared_buffers_setting',(select setting from pg_settings where name='shared_buffers'),'blks_hit',blks_hit,'blks_read',blks_read,'temp_bytes',temp_bytes,'tuples_returned',tup_returned,'tuples_fetched',tup_fetched,'tuples_inserted',tup_inserted) from pg_stat_database where datname=current_database()");
   report.profiles.push({product_count:count,import_duration_ms:Number(importMs.toFixed(2)),
    import_products_per_sec:Number((count/(importMs/1000)).toFixed(2)),scenarios:measured,
-   concurrent_20_read_requests:summarize(concurrentTimes),index_sizes:JSON.parse(indexSizes),database_resources:JSON.parse(dbStats)});
+   concurrent_20_read_requests:{...summarize(concurrentTimes),successes:concurrentTimes.length,errors:concurrentErrors,error_rate_pct:Number((concurrentErrors/20*100).toFixed(2)),burst_throughput_ops_sec:Number((concurrentTimes.length/(concurrentDuration/1000)).toFixed(2))},index_sizes:JSON.parse(indexSizes),database_resources:JSON.parse(dbStats),harness_process_memory_bytes:process.memoryUsage().rss});
   console.log('Completed synthetic '+count.toLocaleString('en-IN')+' product profile.');
  }
 } finally {
