@@ -1,12 +1,13 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import BrandWordmark from '@/components/BrandWordmark';
 import StoreHeader from '@/components/StoreHeader';
 import { getSupabaseBrowserClient } from '@/lib/supabase/browser';
 import { isValidIndianMobile, isValidIndianPincode } from '@/lib/india-only.mjs';
+import { trackEcommerceEvent, trackPurchaseOnce } from '@/lib/analytics.mjs';
 
 export default function Checkout() {
   const [form, setForm] = useState({
@@ -75,6 +76,26 @@ export default function Checkout() {
       sum + Number(p.sale_price || p.mrp || 0) * Number(p.quantity || 1),
     0
   );
+
+  const checkoutStarted = useRef(false);
+  const analyticsItems = items.map(item => ({
+    item_id: item.id || item.slug,
+    item_name: item.name,
+    item_category: item.category,
+    item_variant: item.size,
+    price: Number(item.sale_price || item.mrp || 0),
+    quantity: Number(item.quantity || 1),
+  }));
+
+  useEffect(() => {
+    if (!items.length || checkoutStarted.current) return;
+    checkoutStarted.current = true;
+    trackEcommerceEvent('begin_checkout', {
+      currency: 'INR',
+      value: Number(couponQuote?.final_total ?? total),
+      items: analyticsItems,
+    });
+  }, [items]);
 
   async function applyCoupon() {
     setPaymentAttemptKey('');
@@ -155,6 +176,7 @@ export default function Checkout() {
               });
               const verified = await verifyResponse.json();
               if (!verifyResponse.ok) throw new Error(verified.error || 'Payment verification failed.');
+              trackPurchaseOnce(verified.order?.id, { currency: 'INR', value: Number(couponQuote?.final_total ?? total), items: analyticsItems });
               localStorage.removeItem('looper-cart'); setItems([]); setCouponQuote(null); setCouponCode('');
               setSuccess(true); setPaymentAttemptKey(''); setMessage('Payment confirmed. Your order ID: ' + (verified.order?.id || 'Confirmed'));
             } catch (error) { setMessage(error.message || 'Payment needs support review.'); }
@@ -177,6 +199,7 @@ export default function Checkout() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Order failed.');
+      trackPurchaseOnce(result.order?.id, { currency: 'INR', value: Number(couponQuote?.final_total ?? total), items: analyticsItems });
       localStorage.removeItem('looper-cart'); setItems([]); setCouponQuote(null); setCouponCode(''); setSuccess(true);
       setMessage('Your order has been placed successfully! Order ID: ' + (result.order?.id || 'Confirmed'));
     } catch (error) { setMessage(error.message || 'Something went wrong.'); }

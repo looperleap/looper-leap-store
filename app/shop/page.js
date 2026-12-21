@@ -3,6 +3,7 @@ import { getCatalogPage } from '@/lib/data';
 import ProductCard from '@/components/ProductCard';
 import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
+import ProductListTracker from '@/components/ProductListTracker';
 
 export const dynamic = 'force-dynamic';
 
@@ -131,6 +132,7 @@ export default async function Shop({ searchParams }) {
   return (
     <main className="ll-storefront ll-collection-page">
       <StoreHeader />
+      <ProductListTracker products={products} category={selectedCategory} />
       <section className="ll-collection-hero">
         <div className="ll-collection-hero-inner">
           <p className="ll-eyebrow">THE LOOPER LEAP COLLECTION</p>

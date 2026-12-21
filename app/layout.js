@@ -1,4 +1,5 @@
 import './globals.css';
+import GoogleAnalytics from '@/components/GoogleAnalytics';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.looperleap.com';
 
@@ -23,5 +24,5 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en-IN"><body>{children}</body></html>;
+  return <html lang="en-IN"><body><GoogleAnalytics />{children}</body></html>;
 }

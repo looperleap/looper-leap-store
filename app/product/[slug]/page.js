@@ -8,6 +8,7 @@ import BrandWordmark from '@/components/BrandWordmark';
 import IndiaPrice from '@/components/IndiaPrice';
 import WishlistButton from '@/components/WishlistButton';
 import JsonLd from '@/components/JsonLd';
+import ProductViewTracker from '@/components/ProductViewTracker';
 
 export const dynamic = 'force-dynamic';
 
@@ -107,6 +108,7 @@ export default async function ProductPage({ params }) {
     <main className="ll-storefront ll-product-page">
       <JsonLd data={productSchema} />
       <JsonLd data={breadcrumbSchema} />
+      <ProductViewTracker product={product} />
       <StoreHeader />
       <div className="ll-product-breadcrumb"><Link href="/">HOME</Link><span>/</span><Link href="/shop">SHOP</Link><span>/</span><span>{product.name}</span></div>
       <section className="ll-product-detail">

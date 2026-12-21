@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { trackEcommerceEvent } from '@/lib/analytics.mjs';
 
 export default function ProductPurchase({ product }) {
   const [selectedSize, setSelectedSize] = useState('');
@@ -41,7 +42,7 @@ export default function ProductPurchase({ product }) {
       id: product.id, slug: product.slug, name: product.name,
       sale_price: Number(product.sale_price || product.mrp || 0),
       mrp: Number(product.mrp || 0), image_url: product.image_url || '',
-      size: selectedSize || 'Free Size', quantity
+      size: selectedSize || 'Free Size', category: product.category || '', quantity
     };
     const existingIndex = cart.findIndex(p => p.id === item.id && p.size === item.size);
     if (existingIndex >= 0) {
@@ -51,6 +52,18 @@ export default function ProductPurchase({ product }) {
     } else cart.push(item);
 
     localStorage.setItem('looper-cart', JSON.stringify(cart));
+    trackEcommerceEvent('add_to_cart', {
+      currency: 'INR',
+      value: item.sale_price * quantity,
+      items: [{
+        item_id: product.sku || product.id || product.slug,
+        item_name: product.name,
+        item_category: product.category,
+        item_variant: item.size,
+        price: item.sale_price,
+        quantity,
+      }],
+    });
     setAdded(true);
     setMessage('Product added to your shopping bag.');
   }
