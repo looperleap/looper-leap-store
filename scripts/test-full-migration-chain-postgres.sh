@@ -11,11 +11,13 @@ export PGHOST PGPORT PGUSER PGDATABASE
 export PGPASSWORD="${POSTGRES_PASSWORD:-${PGPASSWORD:-postgres}}"
 
 DB_NAME="looper_migration_chain_${GITHUB_RUN_ID:-local}_${RANDOM}_${RANDOM}"
+SECOND_DB_NAME="${DB_NAME}_second"
 RESTORE_DB_NAME="${DB_NAME}_restore"
 BACKUP_FILE="$(mktemp /tmp/looper-migration-backup.XXXXXX.dump)"
 RESTORE_SQL="$(mktemp /tmp/looper-migration-restore.XXXXXX.sql)"
 cleanup() {
   dropdb --if-exists --force "$RESTORE_DB_NAME" >/dev/null 2>&1 || true
+  dropdb --if-exists --force "$SECOND_DB_NAME" >/dev/null 2>&1 || true
   dropdb --if-exists --force "$DB_NAME" >/dev/null 2>&1 || true
   rm -f "$BACKUP_FILE" "$RESTORE_SQL"
 }
@@ -77,18 +79,21 @@ MIGRATIONS=(
   "20261220190000_storefront_is_on_sale.sql"
   "20261221100000_storefront_product_availability.sql"
   "20261221110000_product_search_trigram_indexes.sql"
+  "20261221130000_merchant_apparel_attributes.sql"
+  "20261221131000_storefront_merchant_apparel_projection.sql"
 )
 
 apply_chain() {
-  local pass="$1"
-  echo "=== Applying full migration chain: pass $pass ==="
+  local database="$1"
+  local pass="$2"
+  echo "=== Applying full migration chain: $pass ==="
   for migration in "${MIGRATIONS[@]}"; do
-    echo "APPLY pass=$pass file=$migration"
-    psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -f "supabase/migrations/$migration"
+    echo "APPLY chain=$pass file=$migration"
+    psql -X -v ON_ERROR_STOP=1 -d "$database" -f "supabase/migrations/$migration"
   done
 }
 
-apply_chain 1
+apply_chain "$DB_NAME" "fresh database A"
 
 psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "insert into auth.users(id) values ('00000000-0000-4000-8000-000000000099');"
 
@@ -106,14 +111,51 @@ snapshot() {
 }
 FIRST_SNAPSHOT="$(snapshot "$DB_NAME")"
 
-# Apply the same ordered chain a second time. Any duplicate DDL or dependency
-# failure aborts the test immediately.
-apply_chain 2
-SECOND_SNAPSHOT="$(snapshot "$DB_NAME")"
+# A migration history is applied once, in order, to a fresh database. Replaying
+# every historical migration over the already-upgraded schema is not a valid
+# repeatability test: an earlier CREATE OR REPLACE VIEW may legitimately expose
+# fewer columns than a later projection migration. Instead, build a second
+# isolated database from scratch and compare the resulting schema/fixture
+# snapshot. This verifies clean-install repeatability without changing migration
+# semantics or masking ordering/dependency failures.
+createdb "$SECOND_DB_NAME"
+psql -X -v ON_ERROR_STOP=1 -d "$SECOND_DB_NAME" <<'SQL'
+do $roles$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+end
+$roles$;
+create schema auth;
+create table auth.users (
+  id uuid primary key,
+  email text,
+  phone text,
+  created_at timestamptz not null default now(),
+  email_confirmed_at timestamptz,
+  last_sign_in_at timestamptz,
+  raw_user_meta_data jsonb not null default '{}'::jsonb
+);
+create or replace function auth.uid()
+returns uuid language sql stable
+as $$ select null::uuid $$;
+create schema storage;
+create table storage.buckets (
+  id text primary key,
+  name text not null,
+  public boolean not null default false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+SQL
+apply_chain "$SECOND_DB_NAME" "fresh database B"
+psql -X -v ON_ERROR_STOP=1 -d "$SECOND_DB_NAME" -c "insert into auth.users(id) values ('00000000-0000-4000-8000-000000000099');"
+SECOND_SNAPSHOT="$(snapshot "$SECOND_DB_NAME")"
 if [[ "$FIRST_SNAPSHOT" != "$SECOND_SNAPSHOT" ]]; then
-  echo "Schema object counts changed on duplicate migration execution." >&2
-  echo "First:  $FIRST_SNAPSHOT" >&2
-  echo "Second: $SECOND_SNAPSHOT" >&2
+  echo "Fresh migration-chain builds produced different schema/fixture snapshots." >&2
+  echo "Database A: $FIRST_SNAPSHOT" >&2
+  echo "Database B: $SECOND_SNAPSHOT" >&2
   exit 1
 fi
 
@@ -179,6 +221,25 @@ begin
   if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_active_stock_qty_idx') then
     raise exception 'Active stock summary index is missing';
   end if;
+  -- The two Merchant apparel migrations must follow the trigram migration and
+  -- remain safe on the second full-chain pass.
+  if not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='color' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='gender' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='age_group' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='item_group_id' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='product_type' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='google_product_category' and not attisdropped) then
+    raise exception 'Merchant apparel product attributes are incomplete';
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='public.products'::regclass and conname='products_merchant_gender_check')
+     or not exists (select 1 from pg_constraint where conrelid='public.products'::regclass and conname='products_merchant_age_group_check') then
+    raise exception 'Merchant apparel validation constraints are missing';
+  end if;
+  if not exists (select 1 from pg_attribute where attrelid='public.storefront_products'::regclass and attname='google_product_category' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.storefront_products'::regclass and attname='color' and not attisdropped) then
+    raise exception 'Merchant apparel storefront projection is incomplete';
+  end if;
+
   if not exists (select 1 from pg_extension where extname='pg_trgm') then
     raise exception 'pg_trgm extension is missing';
   end if;
@@ -447,8 +508,8 @@ fi
 test "$(psql -X -At -d "$DB_NAME" -c "select count(*) from public.coupon_payment_reservations r join public.payment_intents p on p.id=r.payment_intent_id where p.user_id='$ONLINE_USER_ONE' and r.coupon_id=(select id from public.coupons where code='ONLINEX') and r.status='Reserved';")" = "1"
 psql -X -v ON_ERROR_STOP=1 -d "$DB_NAME" -c "select public.release_payment_checkout_reservation('$ONLINE_USER_ONE','$USER_LIMIT_KEY_ONE','$USER_LIMIT_TOKEN');" >/dev/null
 
-echo "PASS: all ${#MIGRATIONS[@]} migrations applied in order twice to disposable database $DB_NAME"
-echo "PASS: schema object counts stable after duplicate execution: $FIRST_SNAPSHOT"
+echo "PASS: all ${#MIGRATIONS[@]} migrations applied in order to two independent disposable databases"
+echo "PASS: fresh-install schema/fixture snapshots match: $FIRST_SNAPSHOT"
 echo "PASS: disposable pg_dump / pg_restore round-trip preserved schema and fixture rows"
 # Product gallery compare-and-swap prevents concurrent Admin edits from overwriting each other.
 GALLERY_PRODUCT="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"

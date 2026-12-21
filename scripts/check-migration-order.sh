@@ -49,5 +49,8 @@ grep -q "update_product_image_gallery" "$DIR/20261218250000_stage01_product_gall
 grep -q "get_storefront_product_availability" "$DIR/20261221100000_storefront_product_availability.sql"
 grep -q "pg_trgm" "$DIR/20261221110000_product_search_trigram_indexes.sql"
 grep -q "products_name_trgm_idx" "$DIR/20261221110000_product_search_trigram_indexes.sql"
+grep -q "add column if not exists color text" "$DIR/20261221130000_merchant_apparel_attributes.sql"
+grep -q "products_merchant_gender_check" "$DIR/20261221130000_merchant_apparel_attributes.sql"
+grep -q "google_product_category" "$DIR/20261221131000_storefront_merchant_apparel_projection.sql"
 echo "Migration manifest and critical dependency-order checks passed."
 echo "Note: this is an inventory/dependency-order check, not a full-chain apply test."
