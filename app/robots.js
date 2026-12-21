@@ -5,16 +5,9 @@ export default function robots() {
     rules: [{
       userAgent: '*',
       allow: '/',
-      disallow: [
-        '/admin',
-        '/api/',
-        '/account',
-        '/cart',
-        '/checkout',
-        '/wishlist',
-        '/track-order',
-        '/order-confirmation',
-      ],
+      // Private application pages carry noindex metadata so crawlers can
+      // observe the directive. Only API endpoints are blocked at robots level.
+      disallow: ['/api/'],
     }],
     sitemap: [
       new URL('/sitemap.xml', siteUrl).toString(),
