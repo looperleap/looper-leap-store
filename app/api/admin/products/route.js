@@ -36,7 +36,7 @@ export async function GET(request) {
   }
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
-  const columns = 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate';
+  const columns = 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate,color,gender,age_group,item_group_id,product_type,google_product_category';
   let productQuery = supabaseAdmin.from('products')
     .select(columns, { count: 'exact' }).order('created_at', { ascending: false });
   if (category) productQuery = productQuery.eq('category', category);
@@ -141,7 +141,11 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Sale price cannot be higher than the MRP.' }, { status: 400 });
     }
 
-    const product = {
+    const apparel = { color: String(body.color || '').trim(), gender: String(body.gender || '').trim().toLowerCase(), age_group: String(body.age_group || '').trim().toLowerCase(), item_group_id: String(body.item_group_id || '').trim(), product_type: String(body.product_type || '').trim(), google_product_category: String(body.google_product_category || '').trim() };
+    if (apparel.gender && !['male','female','unisex'].includes(apparel.gender)) return NextResponse.json({ error: 'Gender must be male, female or unisex.' }, { status: 400 });
+    if (apparel.age_group && !['newborn','infant','toddler','kids','adult'].includes(apparel.age_group)) return NextResponse.json({ error: 'Choose a valid Google age group.' }, { status: 400 });
+    if (Object.values(apparel).some(value => value.length > 250)) return NextResponse.json({ error: 'Merchant Center attributes must be 250 characters or fewer.' }, { status: 400 });
+    const product = { ...apparel,
       name: body.name.trim(),
       slug,
       category,
