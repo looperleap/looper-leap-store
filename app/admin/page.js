@@ -222,7 +222,7 @@ export default function Admin() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not set category cover.');
       setMessage('✅ ' + product.name + ' is now the ' + product.category + ' category cover.');
-      await loadProducts();
+      await loadProducts(productPage);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
