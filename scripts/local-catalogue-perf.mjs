@@ -26,7 +26,13 @@ export function cleanupSql(prefix) {
   if(!PREFIX_RE.test(prefix))throw Error('Unsafe cleanup prefix.');
   return "delete from public.products where left(slug,"+prefix.length+")='"+prefix+"'";
 }
-export async function cleanupAndVerify(prefix, run) {\n await run(cleanupSql(prefix));\n const remaining=Number(await run(countSql(prefix)));\n if(!Number.isSafeInteger(remaining)||remaining!==0)throw Error('Cleanup verification failed: '+remaining+' records remain.');\n return remaining;\n}\nexport function countSql(prefix) {
+export async function cleanupAndVerify(prefix, run) {
+ await run(cleanupSql(prefix));
+ const remaining=Number(await run(countSql(prefix)));
+ if(!Number.isSafeInteger(remaining)||remaining!==0)throw Error('Cleanup verification failed: '+remaining+' records remain.');
+ return remaining;
+}
+export function countSql(prefix) {
   if(!PREFIX_RE.test(prefix))throw Error('Unsafe count prefix.');
   return "select count(*) from public.products where left(slug,"+prefix.length+")='"+prefix+"'";
 }
