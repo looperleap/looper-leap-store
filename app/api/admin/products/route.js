@@ -144,7 +144,10 @@ export async function POST(request) {
     const apparel = { color: String(body.color || '').trim(), gender: String(body.gender || '').trim().toLowerCase(), age_group: String(body.age_group || '').trim().toLowerCase(), item_group_id: String(body.item_group_id || '').trim(), product_type: String(body.product_type || '').trim(), google_product_category: String(body.google_product_category || '').trim() };
     if (apparel.gender && !['male','female','unisex'].includes(apparel.gender)) return NextResponse.json({ error: 'Gender must be male, female or unisex.' }, { status: 400 });
     if (apparel.age_group && !['newborn','infant','toddler','kids','adult'].includes(apparel.age_group)) return NextResponse.json({ error: 'Choose a valid Google age group.' }, { status: 400 });
-    if (Object.values(apparel).some(value => value.length > 250)) return NextResponse.json({ error: 'Merchant Center attributes must be 250 characters or fewer.' }, { status: 400 });
+    const apparelAttributeLimits = { color: 100, gender: 20, age_group: 20, item_group_id: 128, product_type: 250, google_product_category: 250 };
+    if (Object.entries(apparelAttributeLimits).some(([field, maxLength]) => apparel[field].length > maxLength)) {
+      return NextResponse.json({ error: 'One or more Merchant Center attributes exceed their supported field length.' }, { status: 400 });
+    }
     const product = { ...apparel,
       name: body.name.trim(),
       slug,
