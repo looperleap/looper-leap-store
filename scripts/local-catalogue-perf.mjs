@@ -4,7 +4,7 @@
  * Requires a dedicated loopback PostgreSQL database named looper_perf_*.
  * Never creates a database, applies migrations, or contacts hosted Supabase.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 
 const PROFILES = [1000, 10000, 100000];
@@ -31,6 +31,15 @@ function psql(statement) {
   if (result.status !== 0) throw new Error((result.stderr || 'psql exited ' + result.status).trim());
   return result.stdout.trim();
 }
+function psqlAsync(statement) {
+ return new Promise((resolve,reject)=>{
+  const child=spawn('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',statement],{env:{...process.env,...env}});
+  let stdout='',stderr='';
+  child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
+  child.stdout.on('data',chunk=>stdout+=chunk); child.stderr.on('data',chunk=>stderr+=chunk);
+  child.on('error',reject); child.on('close',code=>code===0?resolve(stdout.trim()):reject(new Error((stderr||'psql exited '+code).trim())));
+ });
+}
 const percentile = (values, p) => {
   const sorted = [...values].sort((a,b)=>a-b);
   return Number(sorted[Math.max(0, Math.ceil(p*sorted.length)-1)].toFixed(2));
@@ -50,7 +59,7 @@ if (process.argv.includes('--help')) {
   console.log('Local-only benchmark. Requires PERF_DATABASE_URL for a disposable loopback database named looper_perf_*. The complete schema must already exist; this harness never runs migrations.');
   process.exit(0);
 }
-const required=psql("select (to_regclass('public.products') is not null)::int || (to_regclass('public.storefront_products') is not null)::int || (exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='stock_by_size'))::int || (exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='image_urls'))::int || (exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='color'))::int");
+const required=psql("select (case when to_regclass('public.products') is not null then '1' else '0' end)||(case when to_regclass('public.storefront_products') is not null then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='stock_by_size') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='image_urls') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='color') then '1' else '0' end)");
 if (required!=='11111') fail('Required schema is incomplete. Prepare a separate disposable database first; this harness does not run migrations.');
 
 const prefix='llperf_'+Date.now().toString(36)+'_';
@@ -81,7 +90,7 @@ try {
    const mean=samples.reduce((a,b)=>a+b,0)/samples.length;
    measured[name]={...summarize(samples),throughput_ops_sec:Number((1000/mean).toFixed(2)),query_plan:plan};
   }
-  const concurrent=Array.from({length:20},()=>{const start=performance.now();return Promise.resolve().then(()=>{psql(scenarios.listing(profile));return performance.now()-start;});});
+  const concurrent=Array.from({length:20},async()=>{const start=performance.now();await psqlAsync(scenarios.listing(profile));return performance.now()-start;});
   const concurrentTimes=await Promise.all(concurrent);
   const indexSizes=psql("select coalesce(json_object_agg(indexrelname,pg_size_pretty(index_size)),'{}'::json) from (select indexrelname,pg_relation_size(indexrelid) index_size from pg_stat_user_indexes where schemaname='public' and relname='products') s");
   const dbStats=psql("select json_build_object('database_size_bytes',pg_database_size(current_database()),'active_connections',(select count(*) from pg_stat_activity where datname=current_database()),'shared_buffers_setting',(select setting from pg_settings where name='shared_buffers'))");
