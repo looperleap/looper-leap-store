@@ -230,7 +230,7 @@ export default function Admin() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not set category cover.');
       setMessage('✅ ' + product.name + ' is now the ' + product.category + ' category cover.');
-      await loadProducts(productPage, categoryFilter === 'All' ? null : categoryFilter);
+      await loadProducts(productPage, categoryFilter === 'All' ? null : categoryFilter, productSearch);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
