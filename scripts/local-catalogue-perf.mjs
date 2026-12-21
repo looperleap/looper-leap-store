@@ -19,6 +19,7 @@ export function parseArgs(args) {
   }
   if(out.recoverPrefix && (out.profile||out.selfTest))throw Error('Recovery cannot be combined with benchmark options.');
   if(out.confirmRecovery&&!out.recoverPrefix)throw Error('--confirm-recovery requires --recover-prefix.');
+  if(out.recoverPrefix&&!out.confirmRecovery)throw Error('--recover-prefix requires --confirm-recovery.');
   if(out.recoverPrefix&&!PREFIX_RE.test(out.recoverPrefix))throw Error('Recovery prefix must be an exact llperf_ UUID prefix.');
   return out;
 }
@@ -68,8 +69,8 @@ export function createChildTracker({spawnImpl=spawn,getEnv=()=>process.env,grace
    if(child.exitCode!==null||child.signalCode!==null){active.delete(child);resolve();return;}
    let done=false,finalTimer;
    const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(finalTimer)clearTimeout(finalTimer);active.delete(child);resolve();};
-   const timer=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');finalTimer=setTimeout(finish,graceMs);finalTimer.unref?.();},graceMs);
-   timer.unref?.();child.once('close',finish);child.once('error',finish);
+   const timer=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');finalTimer=setTimeout(finish,graceMs);},graceMs);
+   child.once('close',finish);child.once('error',finish);
    child.kill('SIGTERM');
   })));
  }
