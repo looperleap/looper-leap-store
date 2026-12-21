@@ -15,7 +15,7 @@ const NAV = [
   ['Categories', '▧'], ['Customers', '♙'], ['Payments', '₹'], ['Shipping', '➜'], ['Reports', '▥']
 ];
 const EMPTY_PRODUCT = {
-  name: '', slug: '', category: 'Baby', description: '', fabric_details: '', care_instructions: '', mrp: '',
+  name: '', slug: '', category: 'Baby', description: '', fabric_details: '', care_instructions: '', color: '', gender: '', age_group: '', item_group_id: '', product_type: '', google_product_category: '', mrp: '',
   sale_price: '', stock_qty: '', sizes: '', size_stock: '', image_url: '', hsn_code: '', gst_rate: '', is_featured: false, is_active: true
 };
 const panel = { background: '#fff', border: '1px solid #e8edf3', borderRadius: 18, padding: 20, boxShadow: '0 8px 28px #12233b08' };
@@ -338,6 +338,7 @@ export default function Admin() {
       description: product.description || '',
       fabric_details: product.fabric_details || '',
       care_instructions: product.care_instructions || '',
+      color: product.color || '', gender: product.gender || '', age_group: product.age_group || '', item_group_id: product.item_group_id || '', product_type: product.product_type || '', google_product_category: product.google_product_category || '',
       mrp: String(product.mrp ?? ''),
       sale_price: String(product.sale_price ?? ''),
       stock_qty: String(product.stock_qty ?? ''),
@@ -482,6 +483,12 @@ export default function Admin() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>MRP<input name="mrp" type="number" min="0" step="0.01" value={newProduct.mrp} onChange={updateNewProduct} style={field} required /></label><label style={muted}>Sale price<input name="sale_price" type="number" min="0" step="0.01" value={newProduct.sale_price} onChange={updateNewProduct} style={field} required /></label></div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}><label style={muted}>HSN code<input name="hsn_code" inputMode="numeric" pattern="([0-9]{4}|[0-9]{6}|[0-9]{8})" value={newProduct.hsn_code} onChange={updateNewProduct} style={field} placeholder="4, 6 or 8 digit HSN" /></label><label style={muted}>GST rate (%)<input name="gst_rate" type="number" min="0" max="28" step="0.01" value={newProduct.gst_rate} onChange={updateNewProduct} style={field} placeholder="As per HSN classification" /></label></div>
                <label style={muted}>Opening stock<input name="stock_qty" type="number" min="0" step="1" value={newProduct.stock_qty} onChange={updateNewProduct} style={field} required /></label>
+              <label style={muted}>Verified colour<input name="color" value={newProduct.color} onChange={updateNewProduct} style={field} placeholder="Actual product colour" /></label>
+              <label style={muted}>Gender<select name="gender" value={newProduct.gender} onChange={updateNewProduct} style={field}><option value="">Not set</option><option value="male">Male</option><option value="female">Female</option><option value="unisex">Unisex</option></select></label>
+              <label style={muted}>Age group<select name="age_group" value={newProduct.age_group} onChange={updateNewProduct} style={field}><option value="">Not set</option><option value="newborn">Newborn</option><option value="infant">Infant</option><option value="toddler">Toddler</option><option value="kids">Kids</option><option value="adult">Adult</option></select></label>
+              <label style={muted}>Item group ID<input name="item_group_id" value={newProduct.item_group_id} onChange={updateNewProduct} style={field} placeholder="Same style ID across variants" /></label>
+              <label style={muted}>Product type<input name="product_type" value={newProduct.product_type} onChange={updateNewProduct} style={field} placeholder="Verified category path" /></label>
+              <label style={muted}>Google product category (optional)<input name="google_product_category" value={newProduct.google_product_category} onChange={updateNewProduct} style={field} placeholder="Verified Google category only" /></label>
               <label style={muted}>Sizes (comma separated)<input name="sizes" value={newProduct.sizes} onChange={updateNewProduct} style={field} placeholder="0-3M, 3-6M, 6-9M" required /></label>
               <label style={muted}>Opening stock by size (size:qty)<input name="size_stock" value={newProduct.size_stock} onChange={updateNewProduct} style={field} placeholder="0-3M:10, 3-6M:15, 6-9M:20" /></label>
               <label style={muted}>{editingProductId ? 'Replace product images (optional, up to 8)' : 'Images (up to 8)'}<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => { const files = Array.from(e.target.files || []); if (files.length > 8) { setMessage('❌ Maximum 8 images.'); e.target.value = ''; return; } setNewImages(files); }} style={field} /></label>
