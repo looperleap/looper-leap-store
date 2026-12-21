@@ -26,6 +26,8 @@ export async function GET(request) {
   if (category && !categories.includes(category)) {
     return NextResponse.json({ error: 'Invalid product category filter' }, { status: 400 });
   }
+  const rawSearch = (params.get('search') || '').trim().slice(0, 100);
+  const search = rawSearch.replace(/[%_]/g, '').trim();
   const page = params.has('page') ? Number(params.get('page')) : 1;
   const pageSize = params.has('page_size') ? Number(params.get('page_size')) : 100;
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 ||
@@ -38,6 +40,7 @@ export async function GET(request) {
   let productQuery = supabaseAdmin.from('products')
     .select(columns, { count: 'exact' }).order('created_at', { ascending: false });
   if (category) productQuery = productQuery.eq('category', category);
+  if (search) productQuery = productQuery.ilike('name', `%${search}%`);
   let { data, error, count } = await productQuery.range(from, to);
   let gstFieldsPending = false;
   if (error && /hsn_code|gst_rate|schema cache/i.test(error.message || '')) {
@@ -46,6 +49,7 @@ export async function GET(request) {
       .select('id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at', { count: 'exact' })
       .order('created_at', { ascending: false });
     if (category) fallbackQuery = fallbackQuery.eq('category', category);
+    if (search) fallbackQuery = fallbackQuery.ilike('name', `%${search}%`);
     const fallback = await fallbackQuery.range(from, to);
     data = fallback.data; error = fallback.error; count = fallback.count;
   }
@@ -62,7 +66,7 @@ export async function GET(request) {
       .lte('stock_qty', 5)
       .order('stock_qty', { ascending: true })
       .limit(8),
-    category
+    category || search
       ? supabaseAdmin.from('products').select('id', { count: 'exact', head: true })
       : Promise.resolve({ count: Number(count) || 0, error: null }),
   ]);

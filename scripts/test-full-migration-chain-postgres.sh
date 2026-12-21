@@ -178,6 +178,15 @@ begin
   if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_active_stock_qty_idx') then
     raise exception 'Active stock summary index is missing';
   end if;
+  if not exists (select 1 from pg_extension where extname='pg_trgm') then
+    raise exception 'pg_trgm extension is missing';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_name_trgm_idx') then
+    raise exception 'Product name search index is missing';
+  end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_description_trgm_idx') then
+    raise exception 'Product description search index is missing';
+  end if;
   if not has_function_privilege('anon','public.get_storefront_product_availability(uuid[])','EXECUTE')
      or not has_function_privilege('authenticated','public.get_storefront_product_availability(uuid[])','EXECUTE')
      or not has_function_privilege('service_role','public.get_storefront_product_availability(uuid[])','EXECUTE') then
