@@ -2,7 +2,15 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://looperleap.com';
 
 export default function sitemap() {
   const updated = new Date();
-  const paths = ['', '/shop', '/account', '/track-order', '/policies/terms', '/policies/privacy', '/policies/shipping', '/policies/returns'];
+  const paths = [
+    '',
+    '/shop',
+    '/policies/terms',
+    '/policies/privacy',
+    '/policies/shipping',
+    '/policies/returns',
+  ];
+
   return paths.map((path) => ({
     url: new URL(path, siteUrl).toString(),
     lastModified: updated,
