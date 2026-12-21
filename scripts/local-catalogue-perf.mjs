@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 
 export const PROFILES = Object.freeze({ '1k': 1000, '10k': 10000, '100k': 100000 });
 export const PREFIX_RE = /^llperf_[a-f0-9]{32}_$/;
@@ -119,4 +120,4 @@ async function main(){
  if(failure)throw failure;
  console.log(JSON.stringify(report,null,2));
 }
-main().catch(e=>{console.error('ERROR: '+e.message);process.exitCode=interrupted?130:1;});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e=>{console.error('ERROR: '+e.message);process.exitCode=interrupted?130:1;});
