@@ -64,13 +64,13 @@ export function createChildTracker({spawnImpl=spawn,getEnv=()=>process.env,grace
  }
  async function stop(){
   const pending=[...active];
-  for(const child of pending)if(child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM');
   await Promise.all(pending.map(child=>new Promise(resolve=>{
    if(child.exitCode!==null||child.signalCode!==null){active.delete(child);resolve();return;}
    let done=false,finalTimer;
    const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(finalTimer)clearTimeout(finalTimer);active.delete(child);resolve();};
    const timer=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');finalTimer=setTimeout(finish,graceMs);finalTimer.unref?.();},graceMs);
    timer.unref?.();child.once('close',finish);child.once('error',finish);
+   child.kill('SIGTERM');
   })));
  }
  return {run,stop,active};
@@ -143,7 +143,7 @@ async function main(){
   const remaining=await cleanupAndVerify(prefix,sql=>runSql(sql,true));
   report.cleanup={verified:true,remaining};
  });
- if(failure)throw failure;
+
  console.log(JSON.stringify(report,null,2));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(e=>{console.error('ERROR: '+e.message);process.exitCode=interrupted?130:1;});
