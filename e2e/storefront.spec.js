@@ -105,3 +105,21 @@ test.describe('Password recovery entry points', () => {
     await expect(page.getByRole('button', { name: 'Forgot admin password?' })).toBeVisible();
   });
 });
+
+test('private customer and admin routes carry noindex metadata', async ({ page }) => {
+  const privateRoutes = [
+    '/account',
+    '/cart',
+    '/checkout',
+    '/track-order',
+    '/wishlist',
+    '/admin',
+    '/reset-password',
+    '/admin/reset-password',
+  ];
+  for (const route of privateRoutes) {
+    await page.goto(route);
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    expect(robots || '', route + ' must be noindex').toContain('noindex');
+  }
+});
