@@ -44,9 +44,10 @@ const percentile = (values, p) => {
   const sorted = [...values].sort((a,b)=>a-b);
   return Number(sorted[Math.max(0, Math.ceil(p*sorted.length)-1)].toFixed(2));
 };
-const summarize = values => ({ samples: values.length, p50_ms: percentile(values,.50),
+const summarize = values => values.length ? ({ samples: values.length, p50_ms: percentile(values,.50),
   p95_ms: percentile(values,.95), p99_ms: percentile(values,.99),
-  min_ms: Number(Math.min(...values).toFixed(2)), max_ms: Number(Math.max(...values).toFixed(2)) });
+  min_ms: Number(Math.min(...values).toFixed(2)), max_ms: Number(Math.max(...values).toFixed(2)) })
+  : ({ samples: 0, p50_ms: null, p95_ms: null, p99_ms: null, min_ms: null, max_ms: null });
 const timed = statement => { const start=performance.now(); psql(statement); return performance.now()-start; };
 
 if (process.argv.includes('--self-test')) {
