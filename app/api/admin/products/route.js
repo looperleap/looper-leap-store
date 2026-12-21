@@ -41,9 +41,44 @@ export async function GET(request) {
     data = fallback.data; error = fallback.error; count = fallback.count;
   }
   if (error) return databaseErrorResponse(error);
+
+  const categories = ['Baby', 'Boys', 'Girls', 'Maternity'];
+  const [categoryResults, lowStockResult] = await Promise.all([
+    Promise.all(categories.map(category => supabaseAdmin.from('products')
+      .select('id', { count: 'exact', head: true })
+      .eq('category', category)
+      .eq('is_active', true))),
+    supabaseAdmin.from('products')
+      .select('id,name,category,stock_qty', { count: 'exact' })
+      .eq('is_active', true)
+      .lte('stock_qty', 5)
+      .order('stock_qty', { ascending: true })
+      .limit(8),
+  ]);
+  const categoryCounts = {};
+  let categoryCountsAvailable = true;
+  categoryResults.forEach((result, index) => {
+    if (result.error) {
+      categoryCountsAvailable = false;
+      console.error('Admin product category count failed:', { code: result.error.code || null });
+    } else {
+      categoryCounts[categories[index]] = Number(result.count) || 0;
+    }
+  });
+  if (lowStockResult.error) {
+    console.error('Admin low-stock summary failed:', { code: lowStockResult.error.code || null });
+  }
+
   return NextResponse.json({
-    products: data || [], total: Number(count) || 0, page, page_size: pageSize,
-    total_pages: Math.ceil((Number(count) || 0) / pageSize), gst_fields_pending: gstFieldsPending
+    products: data || [],
+    total: Number(count) || 0,
+    page,
+    page_size: pageSize,
+    total_pages: Math.ceil((Number(count) || 0) / pageSize),
+    category_counts: categoryCountsAvailable ? categoryCounts : null,
+    low_stock_count: lowStockResult.error ? null : Number(lowStockResult.count) || 0,
+    low_stock_products: lowStockResult.error ? [] : (lowStockResult.data || []),
+    gst_fields_pending: gstFieldsPending,
   }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
 }
 
