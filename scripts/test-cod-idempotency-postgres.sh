@@ -15,7 +15,7 @@ DB_TWO="looper_cod_idem_two_${GITHUB_RUN_ID:-local}_${RANDOM}_${RANDOM}"
 cleanup() {
   dropdb --if-exists --force "$DB_ONE" >/dev/null 2>&1 || true
   dropdb --if-exists --force "$DB_TWO" >/dev/null 2>&1 || true
-  rm -f /tmp/looper-cod-idem-one.out /tmp/looper-cod-idem-two.out
+  rm -f /tmp/looper-cod-idem-one.out /tmp/looper-cod-idem-two.out "${DUMP_ONE:-}" "${DUMP_TWO:-}"
 }
 trap cleanup EXIT
 
@@ -75,15 +75,18 @@ SQL
 bootstrap "$DB_ONE"
 bootstrap "$DB_TWO"
 
-schema_hash() {
-  pg_dump --schema-only --no-owner --no-acl "$1" | sha256sum | awk '{print $1}'
-}
-HASH_ONE="$(schema_hash "$DB_ONE")"
-HASH_TWO="$(schema_hash "$DB_TWO")"
+DUMP_ONE="/tmp/looper-cod-schema-one-${GITHUB_RUN_ID:-local}.sql"
+DUMP_TWO="/tmp/looper-cod-schema-two-${GITHUB_RUN_ID:-local}.sql"
+pg_dump --schema-only --no-owner --no-acl "$DB_ONE" > "$DUMP_ONE"
+pg_dump --schema-only --no-owner --no-acl "$DB_TWO" > "$DUMP_TWO"
+HASH_ONE="$(sha256sum "$DUMP_ONE" | awk '{print $1}')"
+HASH_TWO="$(sha256sum "$DUMP_TWO" | awk '{print $1}')"
 if [[ "$HASH_ONE" != "$HASH_TWO" ]]; then
   echo "Independent disposable databases produced different final schemas." >&2
   echo "DB one: $HASH_ONE" >&2
   echo "DB two: $HASH_TWO" >&2
+  echo "First schema difference (up to 240 lines):" >&2
+  diff -u "$DUMP_ONE" "$DUMP_TWO" | head -n 240 >&2 || true
   exit 1
 fi
 echo "Two independent disposable databases reached identical final schema: $HASH_ONE"
