@@ -22,7 +22,7 @@ function connection() {
   return { PGHOST: host, PGPORT: url.port || '5432', PGUSER: decodeURIComponent(url.username),
     PGPASSWORD: decodeURIComponent(url.password), PGDATABASE: database, PGSSLMODE: 'disable' };
 }
-const env = connection();
+let env;
 function psql(statement) {
   const result = spawnSync('psql', ['-X','-qAt','-v','ON_ERROR_STOP=1','-c',statement], {
     env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024
@@ -59,6 +59,7 @@ if (process.argv.includes('--help')) {
   console.log('Local-only benchmark. Requires PERF_DATABASE_URL for a disposable loopback database named looper_perf_*. The complete schema must already exist; this harness never runs migrations.');
   process.exit(0);
 }
+env = connection();
 const required=psql("select (case when to_regclass('public.products') is not null then '1' else '0' end)||(case when to_regclass('public.storefront_products') is not null then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='stock_by_size') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='image_urls') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='color') then '1' else '0' end)");
 if (required!=='11111') fail('Required schema is incomplete. Prepare a separate disposable database first; this harness does not run migrations.');
 
