@@ -23,8 +23,12 @@ export async function POST(request) {
     if (parsedBody.error) return NextResponse.json({ error: parsedBody.status === 413 ? 'Order request is too large.' : 'Invalid order request.' }, { status: parsedBody.status });
     const body = parsedBody.data;
 
-    // Release expired payment holds only after the request has passed body parsing.
-    // This cleanup is best-effort; checkout validation and atomic stock reservation follow.
+    const idempotencyKey = text(body.idempotency_key);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      return NextResponse.json({ error: 'Checkout session expired. Refresh checkout and try again.' }, { status: 400 });
+    }
+
+    // Best-effort cleanup for abandoned Razorpay reservations; COD idempotency is independent.
     await supabaseAdmin.rpc('release_expired_payment_intents');
     const address = text(body.address);
     const city = text(body.city);
@@ -119,31 +123,32 @@ export async function POST(request) {
       return NextResponse.json({ error: 'Invalid coupon code.' }, { status: 400 });
     }
 
-    // The database function locks product rows, checks the selected size stock,
-    // decrements stock and inserts the order in one transaction.
-    const rpcResult = orderPayload.coupon_code
-      ? await supabaseAdmin.rpc('place_order_with_stock_and_coupon', {
-          p_order: orderPayload,
-          p_coupon_code: orderPayload.coupon_code
-        })
-      : await supabaseAdmin.rpc('place_order_with_stock', { p_order: orderPayload });
-    const { data, error } = rpcResult;
+    // The database wrapper serializes requests by (user_id, idempotency_key),
+    // fingerprints the server-normalized payload and invokes the existing atomic
+    // stock/coupon order function exactly once.
+    const { data, error } = await supabaseAdmin.rpc('place_cod_order_idempotent', {
+      p_order: orderPayload,
+      p_idempotency_key: idempotencyKey
+    });
     if (error) {
       const conflict = /only .* left|insufficient stock|unavailable|no longer available|invalid item quantity or size/i.test(error.message || '');
       const couponFailure = /COUPON:/i.test(error.message || '');
-      const couponSchemaMissing = Boolean(orderPayload.coupon_code) && /function .*place_order_with_stock_and_coupon.*(not found|schema cache)|could not find the function/i.test(error.message || '');
+      const idempotencyConflict = /checkout details changed|idempotency/i.test(error.message || '');
+      const migrationMissing = /place_cod_order_idempotent.*(not found|schema cache)|could not find the function/i.test(error.message || '');
       // Never expose internal stock quantities or raw database messages to customers.
       return NextResponse.json({
-        error: couponSchemaMissing
-          ? 'Coupon checkout is not enabled yet. The Stage 12 database migration must be applied after backup and approval.'
-          : couponFailure
-          ? (error.message.split('COUPON:')[1] || 'Coupon is no longer valid. Please reapply it.').trim()
-          : conflict
-            ? 'Sorry, this size is currently unavailable or the requested quantity cannot be fulfilled. Please update your bag.'
-            : 'We could not place your order right now. Please try again.'
-      }, { status: couponSchemaMissing ? 503 : couponFailure ? 422 : conflict ? 409 : 500 });
+        error: migrationMissing
+          ? 'COD retry protection is not enabled in this test environment yet.'
+          : idempotencyConflict
+            ? 'Your checkout details changed. Refresh checkout to start a new order attempt.'
+            : couponFailure
+              ? (error.message.split('COUPON:')[1] || 'Coupon is no longer valid. Please reapply it.').trim()
+              : conflict
+                ? 'Sorry, this size is currently unavailable or the requested quantity cannot be fulfilled. Please update your bag.'
+                : 'We could not place your order right now. Please try again.'
+      }, { status: migrationMissing ? 503 : (idempotencyConflict || conflict) ? 409 : couponFailure ? 422 : 500 });
     }
-    return NextResponse.json({ order: data }, { status: 201 });
+    return NextResponse.json({ order: data?.order || data, replayed: Boolean(data?.replayed) }, { status: data?.replayed ? 200 : 201 });
   } catch (error) {
     console.error('Order creation failed:', error);
     return NextResponse.json({ error: 'Order failed. Please try again.' }, { status: 500 });
