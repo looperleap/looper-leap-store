@@ -235,7 +235,7 @@ export default function Admin() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Delete failed.');
       setMessage('✅ Product archived. Existing order history and images were preserved.');
-      await loadProducts();
+      await loadProducts(productPage);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
@@ -276,7 +276,7 @@ export default function Admin() {
       const wasEditing = Boolean(editingProductId);
       setNewProduct(EMPTY_PRODUCT); setNewImages([]); setEditingProductId(null);
       setMessage(wasEditing ? '✅ Product updated.' : '✅ Product created.');
-      await loadProducts();
+      await loadProducts(wasEditing ? productPage : 1);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
