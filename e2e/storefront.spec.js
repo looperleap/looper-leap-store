@@ -2,7 +2,12 @@ import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    try { localStorage.setItem('ll-analytics-consent', 'denied'); } catch {}
+    try {
+      if (!sessionStorage.getItem('__ll-ga4-test-initialized')) {
+        localStorage.setItem('ll-analytics-consent', 'denied');
+        sessionStorage.setItem('__ll-ga4-test-initialized', '1');
+      }
+    } catch {}
   });
 });
 
