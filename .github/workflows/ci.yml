@@ -1,18 +1,9 @@
 name: Storefront CI
-
 on:
   pull_request:
-    branches:
-      - main
-      - security/zero-cost-hardening
-      - feature/india-only-storefront-phase1
+    branches: [main, security/zero-cost-hardening, feature/india-only-storefront-phase1]
   push:
-    branches:
-      - security/zero-cost-hardening
-      - feature/global-storefront-phase1
-      - feature/india-only-storefront-phase1
-      - feature/mobile-image-performance-audit
-
+    branches: [security/zero-cost-hardening, feature/global-storefront-phase1, feature/india-only-storefront-phase1, feature/mobile-image-performance-audit]
 jobs:
   production-build:
     runs-on: ubuntu-latest
@@ -20,101 +11,73 @@ jobs:
     services:
       postgres:
         image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-
-      - name: Run India-only validation tests
-        run: npm test
-
-      - name: Validate local Storage backup script syntax
-        run: bash -n scripts/test-local-storage-backup-restore.sh
-
-      - name: Check migration inventory and dependency order
-        run: bash scripts/check-migration-order.sh
-
-      - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
-
-      - name: Apply full migration chain twice to disposable PostgreSQL database
-        run: bash scripts/test-full-migration-chain-postgres.sh
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: 5432
-          PGUSER: postgres
-          PGDATABASE: postgres
-          POSTGRES_PASSWORD: postgres
-
-      - name: Run Stage 01 tracking rate-limit and customer pagination PostgreSQL tests
-        run: bash scripts/test-stage01-api-protections-postgres.sh
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: 5432
-          PGUSER: postgres
-          PGDATABASE: postgres
-          POSTGRES_PASSWORD: postgres
-
-      - name: Run Razorpay reservation-first concurrency integration tests
-        run: bash scripts/test-stage10-2-postgres.sh
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: 5432
-          PGUSER: postgres
-          PGDATABASE: postgres
-          POSTGRES_PASSWORD: postgres
-
-      - name: Run GST invoice PostgreSQL integration tests
-        run: bash scripts/test-stage13-gst-postgres.sh
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: 5432
-          PGUSER: postgres
-          PGDATABASE: postgres
-          POSTGRES_PASSWORD: postgres
-
-      - name: Run order cancellation, coupon and returns PostgreSQL integration tests
-        run: bash scripts/test-stage11-14-postgres.sh
-
-      - name: Run concurrent coupon redemption and stock consistency tests
-        run: bash scripts/test-stage12-coupon-concurrency-postgres.sh
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: 5432
-          PGUSER: postgres
-          PGDATABASE: postgres
-          POSTGRES_PASSWORD: postgres
-
-      - name: Build production app
-        run: npm run build
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: bash -n scripts/test-local-storage-backup-restore.sh
+      - run: bash scripts/check-migration-order.sh
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: bash scripts/test-full-migration-chain-postgres.sh
+        env: { PGHOST: 127.0.0.1, PGPORT: 5432, PGUSER: postgres, PGDATABASE: postgres, POSTGRES_PASSWORD: postgres }
+      - run: bash scripts/test-stage01-api-protections-postgres.sh
+        env: { PGHOST: 127.0.0.1, PGPORT: 5432, PGUSER: postgres, PGDATABASE: postgres, POSTGRES_PASSWORD: postgres }
+      - run: bash scripts/test-stage10-2-postgres.sh
+        env: { PGHOST: 127.0.0.1, PGPORT: 5432, PGUSER: postgres, PGDATABASE: postgres, POSTGRES_PASSWORD: postgres }
+      - run: bash scripts/test-stage13-gst-postgres.sh
+        env: { PGHOST: 127.0.0.1, PGPORT: 5432, PGUSER: postgres, PGDATABASE: postgres, POSTGRES_PASSWORD: postgres }
+      - run: bash scripts/test-stage11-14-postgres.sh
+      - run: bash scripts/test-stage12-coupon-concurrency-postgres.sh
+        env: { PGHOST: 127.0.0.1, PGPORT: 5432, PGUSER: postgres, PGDATABASE: postgres, POSTGRES_PASSWORD: postgres }
+      - run: npm run build
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
           ADMIN_EMAILS: admin@example.com
-      
       - name: Verify service-role key is absent from browser bundles
         run: |
           if grep -R -n -E 'SUPABASE_SERVICE_ROLE_KEY|ci-placeholder-service-role-key' .next/static; then
             echo "Service-role material detected in browser bundle."
             exit 1
           fi
-
-      - name: Run isolated API runtime security tests
-        run: node scripts/test-api-runtime-security.mjs
+      - run: node scripts/test-api-runtime-security.mjs
+  browser-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Build storefront for browser tests
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://looperleap.com
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+      - name: Run browser E2E tests
+        run: npm run test:e2e
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_CUSTOMER_A_EMAIL: ${{ secrets.E2E_CUSTOMER_A_EMAIL }}
+          E2E_CUSTOMER_A_PASSWORD: ${{ secrets.E2E_CUSTOMER_A_PASSWORD }}
+          E2E_CUSTOMER_B_EMAIL: ${{ secrets.E2E_CUSTOMER_B_EMAIL }}
+          E2E_CUSTOMER_B_PASSWORD: ${{ secrets.E2E_CUSTOMER_B_PASSWORD }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+          E2E_CUSTOMER_A_ORDER_ID: ${{ secrets.E2E_CUSTOMER_A_ORDER_ID }}
+          E2E_CUSTOMER_B_ORDER_ID: ${{ secrets.E2E_CUSTOMER_B_ORDER_ID }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright-report, path: playwright-report/, retention-days: 7 }
