@@ -28,7 +28,8 @@ export async function GET() {
     }
     const result=buildMerchantItems(products,{siteUrl,shippingService,shippingPrice});
     if(result.error) return new Response(result.error,{status:503,headers:{'Cache-Control':'no-store'}});
-    if (!result.items.length) return new Response('No products with complete verified feed data are available.',{status:503,headers:{'Cache-Control':'no-store'}});\n    const xml=renderMerchantRss(result.items,siteUrl);
+    if (!result.items.length) return new Response('No products with complete verified feed data are available.',{status:503,headers:{'Cache-Control':'no-store'}});
+    const xml=renderMerchantRss(result.items,siteUrl);
     return new Response(xml,{status:200,headers:{'Content-Type':'application/rss+xml; charset=utf-8','Cache-Control':'public, s-maxage=900, stale-while-revalidate=3600','X-Feed-Product-Count':String(result.items.length),'X-Feed-Skipped-Count':String(result.skipped.length)}});
   } catch(error) {
     console.error('Merchant Center feed failed:',{code:error?.code||null});
