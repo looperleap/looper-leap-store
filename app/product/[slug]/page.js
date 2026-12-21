@@ -7,6 +7,7 @@ import StoreHeader from '@/components/StoreHeader';
 import BrandWordmark from '@/components/BrandWordmark';
 import IndiaPrice from '@/components/IndiaPrice';
 import WishlistButton from '@/components/WishlistButton';
+import JsonLd from '@/components/JsonLd';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,10 +87,6 @@ function buildProductStructuredData(product) {
   return schema;
 }
 
-function jsonLd(value) {
-  return JSON.stringify(value).replace(/</g, '\\u003c');
-}
-
 export default async function ProductPage({ params }) {
   const product = await getProduct(params.slug);
   if (!product) notFound();
@@ -108,8 +105,8 @@ export default async function ProductPage({ params }) {
 
   return (
     <main className="ll-storefront ll-product-page">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productSchema) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbSchema) }} />
+      <JsonLd data={productSchema} />
+      <JsonLd data={breadcrumbSchema} />
       <StoreHeader />
       <div className="ll-product-breadcrumb"><Link href="/">HOME</Link><span>/</span><Link href="/shop">SHOP</Link><span>/</span><span>{product.name}</span></div>
       <section className="ll-product-detail">
