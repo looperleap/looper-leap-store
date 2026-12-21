@@ -52,6 +52,8 @@ begin
   if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
 end
 $roles$;
+create schema extensions;
+create extension if not exists pgcrypto with schema extensions;
 create schema auth;
 create table auth.users (
   id uuid primary key, email text, phone text, created_at timestamptz not null default now(),
