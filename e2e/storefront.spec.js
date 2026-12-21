@@ -35,3 +35,33 @@ test.describe('India storefront public smoke tests', () => {
     await expect(drawer.getByRole('link', { name: /Girls/ }).first()).toBeVisible();
   });
 });
+
+test.describe('SEO crawl controls', () => {
+  test('robots.txt blocks private customer routes and advertises product sitemaps', async ({ request }) => {
+    const response = await request.get('/robots.txt');
+    expect(response.ok()).toBeTruthy();
+    const body = await response.text();
+    expect(body).toContain('Disallow: /account');
+    expect(body).toContain('Disallow: /cart');
+    expect(body).toContain('Disallow: /checkout');
+    expect(body).toContain('/product-sitemap/1.xml');
+    expect(body).toContain('/product-sitemap/2.xml');
+  });
+
+  test('public sitemap excludes account and order tracking pages', async ({ request }) => {
+    const response = await request.get('/sitemap.xml');
+    expect(response.ok()).toBeTruthy();
+    const body = await response.text();
+    expect(body).toContain('/shop');
+    expect(body).not.toContain('/account');
+    expect(body).not.toContain('/track-order');
+    expect(body).not.toContain('/checkout');
+  });
+
+  test('product sitemap endpoint returns valid XML', async ({ request }) => {
+    const response = await request.get('/product-sitemap/1.xml');
+    expect(response.ok()).toBeTruthy();
+    expect(response.headers()['content-type']).toContain('application/xml');
+    expect(await response.text()).toContain('<urlset');
+  });
+});
