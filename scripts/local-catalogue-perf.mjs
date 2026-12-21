@@ -1,115 +1,122 @@
 #!/usr/bin/env node
-/**
- * Local-only synthetic catalogue benchmark.
- * Requires a dedicated loopback PostgreSQL database named looper_perf_*.
- * Never creates a database, applies migrations, or contacts hosted Supabase.
- */
-import { spawn, spawnSync } from 'node:child_process';
+/** Local-only synthetic catalogue benchmark. Never creates DBs or runs migrations. */
+import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { randomUUID } from 'node:crypto';
 
-const PROFILES = [1000, 10000, 100000];
-function fail(message) { console.error('ERROR: ' + message); process.exit(2); }
-function connection() {
-  const raw = process.env.PERF_DATABASE_URL;
-  if (!raw) fail('Set PERF_DATABASE_URL to a dedicated disposable local PostgreSQL database.');
-  let url;
-  try { url = new URL(raw); } catch { fail('PERF_DATABASE_URL is invalid.'); }
-  if (!['postgres:', 'postgresql:'].includes(url.protocol)) fail('Only PostgreSQL URLs are accepted.');
-  const host = (url.hostname || '').toLowerCase();
-  if (!['localhost', '127.0.0.1', '::1'].includes(host)) fail('Refusing non-loopback database host.');
-  const database = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
-  if (!/^looper_perf_[a-z0-9_]+$/i.test(database)) fail('Database name must start with looper_perf_ and be disposable.');
-  return { PGHOST: host, PGPORT: url.port || '5432', PGUSER: decodeURIComponent(url.username),
-    PGPASSWORD: decodeURIComponent(url.password), PGDATABASE: database, PGSSLMODE: 'disable' };
+export const PROFILES = Object.freeze({ '1k': 1000, '10k': 10000, '100k': 100000 });
+export const PREFIX_RE = /^llperf_[a-f0-9]{32}_$/;
+export function parseArgs(args) {
+  const out={profile:null,recoverPrefix:null,confirmRecovery:false,selfTest:false,help:false};
+  for(let i=0;i<args.length;i++){
+    if(args[i]==='--profile'){const v=args[++i];if(!Object.hasOwn(PROFILES,v))throw Error('--profile must be 1k, 10k, or 100k');out.profile=v;}
+    else if(args[i]==='--recover-prefix'){out.recoverPrefix=args[++i];}
+    else if(args[i]==='--confirm-recovery')out.confirmRecovery=true;
+    else if(args[i]==='--self-test')out.selfTest=true;
+    else if(args[i]==='--help')out.help=true;
+    else throw Error('Unknown argument: '+args[i]);
+  }
+  if(out.recoverPrefix && (out.profile||out.selfTest))throw Error('Recovery cannot be combined with benchmark options.');
+  if(out.confirmRecovery&&!out.recoverPrefix)throw Error('--confirm-recovery requires --recover-prefix.');
+  if(out.recoverPrefix&&!PREFIX_RE.test(out.recoverPrefix))throw Error('Recovery prefix must be an exact llperf_ UUID prefix.');
+  return out;
 }
-let env;
-function psql(statement) {
-  const result = spawnSync('psql', ['-X','-qAt','-v','ON_ERROR_STOP=1','-c',statement], {
-    env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error((result.stderr || 'psql exited ' + result.status).trim());
-  return result.stdout.trim();
+export function cleanupSql(prefix) {
+  if(!PREFIX_RE.test(prefix))throw Error('Unsafe cleanup prefix.');
+  return "delete from public.products where left(slug,"+prefix.length+")='"+prefix+"'";
 }
-function psqlAsync(statement) {
+export function countSql(prefix) {
+  if(!PREFIX_RE.test(prefix))throw Error('Unsafe count prefix.');
+  return "select count(*) from public.products where left(slug,"+prefix.length+")='"+prefix+"'";
+}
+export const percentile=(v,p)=>{const a=[...v].sort((x,y)=>x-y);return Number(a[Math.max(0,Math.ceil(p*a.length)-1)].toFixed(2));};
+export const summarize=v=>v.length?({samples:v.length,p50_ms:percentile(v,.5),p95_ms:percentile(v,.95),p99_ms:percentile(v,.99),min_ms:Number(Math.min(...v).toFixed(2)),max_ms:Number(Math.max(...v).toFixed(2))}):({samples:0,p50_ms:null,p95_ms:null,p99_ms:null,min_ms:null,max_ms:null});
+
+let env, interrupted=null;
+const children=new Set();
+function connection(){
+ const raw=process.env.PERF_DATABASE_URL;if(!raw)throw Error('Set PERF_DATABASE_URL to a dedicated disposable local PostgreSQL database.');
+ const u=new URL(raw);if(!['postgres:','postgresql:'].includes(u.protocol))throw Error('Only PostgreSQL URLs are accepted.');
+ const host=u.hostname.toLowerCase();if(!['localhost','127.0.0.1','::1'].includes(host))throw Error('Refusing non-loopback database host.');
+ const db=decodeURIComponent(u.pathname.replace(/^\\/+/,''));if(!/^looper_perf_[a-z0-9_]+$/i.test(db))throw Error('Database name must start with looper_perf_.');
+ return {PGHOST:host,PGPORT:u.port||'5432',PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGDATABASE:db,PGSSLMODE:'disable'};
+}
+function runSql(sql, cleanup=false){
  return new Promise((resolve,reject)=>{
-  const child=spawn('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',statement],{env:{...process.env,...env}});
-  let stdout='',stderr='';
-  child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');
-  child.stdout.on('data',chunk=>stdout+=chunk); child.stderr.on('data',chunk=>stderr+=chunk);
-  child.on('error',reject); child.on('close',code=>code===0?resolve(stdout.trim()):reject(new Error((stderr||'psql exited '+code).trim())));
+  if(interrupted&&!cleanup)return reject(Error('Interrupted: '+interrupted));
+  const child=spawn('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',sql],{env:{...process.env,...env}});
+  children.add(child);let stdout='',stderr='',settled=false;
+  const finish=(err)=>{if(settled)return;settled=true;children.delete(child);err?reject(err):resolve(stdout.trim());};
+  child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
+  child.stdout.on('data',x=>stdout+=x);child.stderr.on('data',x=>stderr+=x);
+  child.on('error',finish);child.on('close',code=>code===0?finish():finish(Error((stderr||'psql exited '+code).trim())));
  });
 }
-const percentile = (values, p) => {
-  const sorted = [...values].sort((a,b)=>a-b);
-  return Number(sorted[Math.max(0, Math.ceil(p*sorted.length)-1)].toFixed(2));
-};
-const summarize = values => values.length ? ({ samples: values.length, p50_ms: percentile(values,.50),
-  p95_ms: percentile(values,.95), p99_ms: percentile(values,.99),
-  min_ms: Number(Math.min(...values).toFixed(2)), max_ms: Number(Math.max(...values).toFixed(2)) })
-  : ({ samples: 0, p50_ms: null, p95_ms: null, p99_ms: null, min_ms: null, max_ms: null });
-const timed = statement => { const start=performance.now(); psql(statement); return performance.now()-start; };
-
-if (process.argv.includes('--self-test')) {
-  const stats=summarize([1,2,3,4,5,6,7,8,9,10]);
-  if (stats.p50_ms!==5 || stats.p95_ms!==10 || stats.p99_ms!==10) fail('Percentile self-test failed.');
-  console.log('PASS: local performance harness percentile self-test');
-  process.exit(0);
+function stopChildren(){
+ for(const c of children)c.kill('SIGTERM');
+ const pending=[...children];
+ return Promise.all(pending.map(c=>new Promise(resolve=>{
+  if(c.exitCode!==null||c.signalCode!==null)return resolve();
+  const timer=setTimeout(()=>{if(c.exitCode===null&&c.signalCode===null)c.kill('SIGKILL');},1500);
+  c.once('close',()=>{clearTimeout(timer);resolve();});
+ })));
 }
-if (process.argv.includes('--help')) {
-  console.log('Local-only benchmark. Requires PERF_DATABASE_URL for a disposable loopback database named looper_perf_*. The complete schema must already exist; this harness never runs migrations.');
-  process.exit(0);
+function installSignals(){
+ for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{if(interrupted)return;interrupted=sig;void stopChildren();});
 }
-env = connection();
-const required=psql("select (case when to_regclass('public.products') is not null then '1' else '0' end)||(case when to_regclass('public.storefront_products') is not null then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='stock_by_size') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='image_urls') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='color') then '1' else '0' end)");
-if (required!=='11111') fail('Required schema is incomplete. Prepare a separate disposable database first; this harness does not run migrations.');
-
-const prefix='llperf_'+randomUUID().replaceAll('-','')+'_';
-// Refuse a generated prefix collision before inserting any synthetic rows.
-if (psql("select count(*) from public.products where left(slug,"+prefix.length+")='"+prefix+"'") !== '0') fail('Generated benchmark slug prefix already exists; refusing to modify existing rows.');
 const scenarios={
- listing:p=>"select id,name,slug,category,mrp,sale_price,sizes,image_url,image_urls from public.storefront_products where left(slug,length('" + p + "'))='"+p+"' and is_active order by created_at desc limit 24",
- category:p=>"select id,name,slug,category from public.storefront_products where left(slug,length('" + p + "'))='"+p+"' and category='Baby' and is_active order by created_at desc limit 24",
- search:p=>"select id,name,slug from public.storefront_products where left(slug,length('" + p + "'))='"+p+"' and name ilike '%infant cotton%' and is_active limit 24",
+ listing:p=>"select id,name,slug,category,mrp,sale_price,sizes,image_url,image_urls from public.storefront_products where left(slug,length('"+p+"'))='"+p+"' and is_active order by created_at desc limit 24",
+ category:p=>"select id,name,slug,category from public.storefront_products where left(slug,length('"+p+"'))='"+p+"' and category='Baby' and is_active limit 24",
+ search:p=>"select id,name,slug from public.storefront_products where left(slug,length('"+p+"'))='"+p+"' and name ilike '%infant cotton%' and is_active limit 24",
  detail:p=>"select id,name,slug,description,mrp,sale_price,sizes,image_url,image_urls,color,gender,age_group from public.storefront_products where slug='"+p+"000001' and is_active limit 1",
- inventory:p=>"select id,stock_qty,stock_by_size from public.products where left(slug,length('" + p + "'))='"+p+"' and is_active order by stock_qty asc limit 24",
+ inventory:p=>"select id,stock_qty,stock_by_size from public.products where left(slug,length('"+p+"'))='"+p+"' and is_active limit 24",
  mock_checkout_read:p=>"select id,slug,stock_qty,stock_by_size from public.products where slug='"+p+"000001' and is_active limit 1"
 };
-const report={database:env.PGDATABASE,host:env.PGHOST,generated_at:new Date().toISOString(),seed_prefix:prefix,
- safety:'loopback disposable database only; synthetic records only; scoped cleanup',profiles:[]};
-try {
- for (const count of [1000,10000,100000]) {
-  const profile=prefix+count+'_';
-  const importStart=performance.now();
-  psql("insert into public.products (name,slug,category,description,mrp,sale_price,stock_qty,sizes,stock_by_size,image_url,image_urls,is_active,color,gender,age_group,item_group_id,product_type,google_product_category) select 'Perf infant cotton product '||lpad(g::text,6,'0'),'"+profile+"'||lpad(g::text,6,'0'),(array['Baby','Boys','Girls','Maternity'])[((g-1)%4)+1],'Synthetic combed cotton infant apparel product for catalogue search',899,699,24,array['6-9M','9-12M','12-18M','18-24M'],'{\"6-9M\":6,\"9-12M\":6,\"12-18M\":6,\"18-24M\":6}'::jsonb,'https://example.invalid/perf/'||g||'.jpg',array['https://example.invalid/perf/'||g||'-1.jpg','https://example.invalid/perf/'||g||'-2.jpg'],(g%17<>0),(array['Blue','Green','White','Pink'])[((g-1)%4)+1],'unisex','infant','PERF-GROUP-'||g,'Infant clothing','Apparel & Accessories > Clothing' from generate_series(1,"+count+") g on conflict(slug) do nothing");
-  const importMs=performance.now()-importStart;
-  psql('analyze public.products');
-  const measured={};
-  for (const [name,makeQuery] of Object.entries(scenarios)) {
-   const statement=makeQuery(profile), samples=[]; let plan=null, errors=0;
-   for(let i=0;i<10;i++){
-    if(i===0){const raw=psql('explain (analyze,buffers,format json) '+statement);try{plan=JSON.parse(raw);}catch{plan=raw;}}
-    try { samples.push(timed(statement)); } catch { errors += 1; }
-   }
-   const mean=samples.length ? samples.reduce((a,b)=>a+b,0)/samples.length : 0;
-   measured[name]={...summarize(samples),successes:samples.length,errors,error_rate_pct:Number((errors/10*100).toFixed(2)),
-    throughput_ops_sec:mean?Number((samples.length/((samples.reduce((a,b)=>a+b,0))/1000)).toFixed(2)):0,query_plan:plan};
-  }
-  const concurrentStart=performance.now();
-  const concurrent=await Promise.all(Array.from({length:20},async()=>{const start=performance.now();try{await psqlAsync(scenarios.listing(profile));return {ms:performance.now()-start,error:false};}catch{return {ms:performance.now()-start,error:true};}}));
-  const concurrentDuration=performance.now()-concurrentStart;
-  const concurrentTimes=concurrent.filter(x=>!x.error).map(x=>x.ms);
-  const concurrentErrors=concurrent.filter(x=>x.error).length;
-  const indexSizes=psql("select coalesce(json_object_agg(indexrelname,pg_size_pretty(index_size)),'{}'::json) from (select indexrelname,pg_relation_size(indexrelid) index_size from pg_stat_user_indexes where schemaname='public' and relname='products') s");
-  const dbStats=psql("select json_build_object('database_size_bytes',pg_database_size(current_database()),'active_connections',(select count(*) from pg_stat_activity where datname=current_database()),'shared_buffers_setting',(select setting from pg_settings where name='shared_buffers'),'blks_hit',blks_hit,'blks_read',blks_read,'temp_bytes',temp_bytes,'tuples_returned',tup_returned,'tuples_fetched',tup_fetched,'tuples_inserted',tup_inserted) from pg_stat_database where datname=current_database()");
-  report.profiles.push({product_count:count,import_duration_ms:Number(importMs.toFixed(2)),
-   import_products_per_sec:Number((count/(importMs/1000)).toFixed(2)),scenarios:measured,
-   concurrent_20_read_requests:{...summarize(concurrentTimes),successes:concurrentTimes.length,errors:concurrentErrors,error_rate_pct:Number((concurrentErrors/20*100).toFixed(2)),burst_throughput_ops_sec:Number((concurrentTimes.length/(concurrentDuration/1000)).toFixed(2))},index_sizes:JSON.parse(indexSizes),database_resources:JSON.parse(dbStats),harness_process_memory_bytes:process.memoryUsage().rss});
-  console.error('Completed synthetic '+count.toLocaleString('en-IN')+' product profile.');
+async function main(){
+ const args=parseArgs(process.argv.slice(2));
+ if(args.help){console.log('Use --profile 1k|10k|100k. Recovery: --recover-prefix llperf_<32 hex>_ --confirm-recovery. Loopback looper_perf_* database only.');return;}
+ if(args.selfTest){const z=summarize([1,2,3,4,5,6,7,8,9,10]);if(z.p50_ms!==5||z.p95_ms!==10||z.p99_ms!==10)throw Error('Percentile test failed');console.log('PASS harness self-test');return;}
+ env=connection();
+ if(args.recoverPrefix){
+  if(!args.confirmRecovery)throw Error('Recovery requires explicit --confirm-recovery confirmation.');
+  const before=Number(await runSql(countSql(args.recoverPrefix)));
+  if(!Number.isSafeInteger(before))throw Error('Could not verify recovery row count.');
+  await runSql(cleanupSql(args.recoverPrefix),true);
+  const after=Number(await runSql(countSql(args.recoverPrefix),true));
+  if(after!==0)throw Error('Recovery incomplete: '+after+' matching records remain.');
+  console.log(JSON.stringify({recovery:'verified',database:env.PGDATABASE,prefix:args.recoverPrefix,deleted:before,remaining:after}));
+  return;
  }
-} finally {
- // Scoped cleanup only: no TRUNCATE and no deletion of non-harness records.
- psql("delete from public.products where left(slug,length('" + prefix + "'))='"+prefix+"'");
+ const required=await runSql("select (case when to_regclass('public.products') is not null then '1' else '0' end)||(case when to_regclass('public.storefront_products') is not null then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='stock_by_size') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='image_urls') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='color') then '1' else '0' end)");
+ if(required!=='11111')throw Error('Required schema is incomplete.');
+ const prefix='llperf_'+randomUUID().replaceAll('-','')+'_';
+ console.error('RUN DATABASE='+env.PGDATABASE+' EXACT_RECOVERY_PREFIX='+prefix);
+ if(await runSql(countSql(prefix))!=='0')throw Error('UUID prefix collision; refusing to insert.');
+ const selected=args.profile?[PROFILES[args.profile]]:[1000,10000,100000];
+ const report={database:env.PGDATABASE,host:env.PGHOST,generated_at:new Date().toISOString(),seed_prefix:prefix,profiles:[]};
+ let failure=null;
+ installSignals();
+ try{
+  for(const count of selected){
+   if(interrupted)throw Error('Interrupted by '+interrupted);
+   const p=prefix+count+'_', t=performance.now();
+   await runSql("insert into public.products (name,slug,category,description,mrp,sale_price,stock_qty,sizes,stock_by_size,image_url,image_urls,is_active,color,gender,age_group,item_group_id,product_type,google_product_category) select 'Perf infant cotton product '||lpad(g::text,6,'0'),'"+p+"'||lpad(g::text,6,'0'),(array['Baby','Boys','Girls','Maternity'])[((g-1)%4)+1],'Synthetic combed cotton infant apparel product',899,699,24,array['6-9M','9-12M','12-18M','18-24M'],'{\"6-9M\":6,\"9-12M\":6,\"12-18M\":6,\"18-24M\":6}'::jsonb,'https://example.invalid/perf/'||g||'.jpg',array['https://example.invalid/perf/'||g||'-1.jpg','https://example.invalid/perf/'||g||'-2.jpg'],true,'Green','unisex','infant','PERF-GROUP-'||g,'Infant clothing','Apparel & Accessories > Clothing' from generate_series(1,"+count+") g on conflict(slug) do nothing");
+   const importMs=performance.now()-t;await runSql('analyze public.products');const measured={};
+   for(const [name,make] of Object.entries(scenarios)){if(interrupted)throw Error('Interrupted by '+interrupted);const q=make(p),samples=[];let plan=null,errors=0;
+    for(let i=0;i<10;i++){try{if(i===0)plan=JSON.parse(await runSql('explain (analyze,buffers,format json) '+q));const st=performance.now();await runSql(q);samples.push(performance.now()-st);}catch(e){errors++;if(interrupted)throw e;}}
+    measured[name]={...summarize(samples),errors,error_rate_pct:errors*10,query_plan:plan};
+   }
+   const concurrent=await Promise.all(Array.from({length:20},async()=>{const st=performance.now();try{await runSql(scenarios.listing(p));return {ms:performance.now()-st,error:false};}catch(e){if(interrupted)throw e;return {ms:performance.now()-st,error:true};}}));
+   const ok=concurrent.filter(x=>!x.error).map(x=>x.ms);
+   report.profiles.push({product_count:count,import_duration_ms:Number(importMs.toFixed(2)),import_products_per_sec:Number((count/(importMs/1000)).toFixed(2)),scenarios:measured,concurrent_20_read_requests:{...summarize(ok),errors:20-ok.length}});
+  }
+ }catch(e){failure=e;}
+ finally{
+  await stopChildren();
+  try{await runSql(cleanupSql(prefix),true);const remaining=Number(await runSql(countSql(prefix),true));report.cleanup={verified:remaining===0,remaining};if(remaining!==0)failure=failure||Error('Cleanup left '+remaining+' records.');}
+  catch(e){report.cleanup={verified:false,error:e.message};failure=failure||e;}
+ }
+ if(failure)throw failure;
+ console.log(JSON.stringify(report,null,2));
 }
-console.log(JSON.stringify(report,null,2));
+main().catch(e=>{console.error('ERROR: '+e.message);process.exitCode=interrupted?130:1;});
