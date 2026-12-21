@@ -65,3 +65,20 @@ test.describe('SEO crawl controls', () => {
     expect(await response.text()).toContain('<urlset');
   });
 });
+
+test.describe('Category SEO metadata', () => {
+  test('Baby category has a unique India-focused title and canonical URL', async ({ page }) => {
+    await page.goto('/shop?category=Baby');
+    await expect(page).toHaveTitle(/Baby Wear & Infant Clothing in India/i);
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
+    expect(canonical).toContain('/shop?category=Baby');
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    expect(robots || '').not.toContain('noindex');
+  });
+
+  test('search result pages are excluded from indexing', async ({ page }) => {
+    await page.goto('/shop?search=cotton');
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    expect(robots || '').toContain('noindex');
+  });
+});
