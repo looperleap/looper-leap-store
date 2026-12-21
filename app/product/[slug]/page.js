@@ -78,11 +78,11 @@ function buildProductStructuredData(product) {
       priceCurrency: 'INR',
       price: priceValue.toFixed(2),
       itemCondition: 'https://schema.org/NewCondition',
-      ...(product.in_stock === null ? {} : {
+      ...(typeof product.in_stock === 'boolean' ? {
         availability: product.in_stock
           ? 'https://schema.org/InStock'
           : 'https://schema.org/OutOfStock',
-      }),
+      } : {}),
     };
   }
   return schema;
