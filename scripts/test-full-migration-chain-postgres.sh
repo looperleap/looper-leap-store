@@ -77,6 +77,8 @@ MIGRATIONS=(
   "20261220190000_storefront_is_on_sale.sql"
   "20261221100000_storefront_product_availability.sql"
   "20261221110000_product_search_trigram_indexes.sql"
+  "20261221130000_merchant_apparel_attributes.sql"
+  "20261221131000_storefront_merchant_apparel_projection.sql"
 )
 
 apply_chain() {
@@ -179,6 +181,25 @@ begin
   if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_active_stock_qty_idx') then
     raise exception 'Active stock summary index is missing';
   end if;
+  -- The two Merchant apparel migrations must follow the trigram migration and
+  -- remain safe on the second full-chain pass.
+  if not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='color' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='gender' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='age_group' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='item_group_id' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='product_type' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.products'::regclass and attname='google_product_category' and not attisdropped) then
+    raise exception 'Merchant apparel product attributes are incomplete';
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='public.products'::regclass and conname='products_merchant_gender_check')
+     or not exists (select 1 from pg_constraint where conrelid='public.products'::regclass and conname='products_merchant_age_group_check') then
+    raise exception 'Merchant apparel validation constraints are missing';
+  end if;
+  if not exists (select 1 from pg_attribute where attrelid='public.storefront_products'::regclass and attname='google_product_category' and not attisdropped)
+     or not exists (select 1 from pg_attribute where attrelid='public.storefront_products'::regclass and attname='color' and not attisdropped) then
+    raise exception 'Merchant apparel storefront projection is incomplete';
+  end if;
+
   if not exists (select 1 from pg_extension where extname='pg_trgm') then
     raise exception 'pg_trgm extension is missing';
   end if;
