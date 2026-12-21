@@ -2,6 +2,11 @@
 -- Raw stock quantities and stock_by_size remain private to server-side roles.
 begin;
 
+-- Supports the bounded low-stock summary in the Admin catalogue.
+create index if not exists products_active_stock_qty_idx
+  on public.products (stock_qty)
+  where is_active = true;
+
 create or replace function public.get_storefront_product_availability(p_product_ids uuid[])
 returns table (
   product_id uuid,

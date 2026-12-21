@@ -175,6 +175,9 @@ begin
   if not exists (select 1 from pg_class where oid='public.storefront_products'::regclass and relkind='v') then
     raise exception 'India-only public storefront projection view is missing';
   end if;
+  if not exists (select 1 from pg_indexes where schemaname='public' and indexname='products_active_stock_qty_idx') then
+    raise exception 'Active stock summary index is missing';
+  end if;
   if not has_function_privilege('anon','public.get_storefront_product_availability(uuid[])','EXECUTE')
      or not has_function_privilege('authenticated','public.get_storefront_product_availability(uuid[])','EXECUTE')
      or not has_function_privilege('service_role','public.get_storefront_product_availability(uuid[])','EXECUTE') then
