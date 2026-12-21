@@ -1,8 +1,7 @@
-export const metadata = {
-  title: 'Private page | LOOPER LEAP',
-  robots: { index: false, follow: false },
-};
+import { PRIVATE_ROUTE_METADATA } from '@/lib/private-route-metadata.mjs';
 
-export default function PrivatePageLayout({ children }) {
+export const metadata = PRIVATE_ROUTE_METADATA;
+
+export default function PrivateRouteLayout({ children }) {
   return children;
 }
