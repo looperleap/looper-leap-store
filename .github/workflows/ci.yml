@@ -27,7 +27,7 @@ jobs:
       - run: bash -n scripts/test-local-storage-backup-restore.sh
       - run: bash scripts/check-migration-order.sh
       - run: node --check scripts/local-catalogue-perf.mjs
-      - run: node scripts/local-catalogue-perf.mjs --self-test
+      - run: node scripts/local-catalogue-perf.mjs --self-test\n      - run: node --test scripts/local-catalogue-perf.test.mjs
       - run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - run: bash scripts/test-full-migration-chain-postgres.sh
         env: { PGHOST: 127.0.0.1, PGPORT: 5432, PGUSER: postgres, PGDATABASE: postgres, POSTGRES_PASSWORD: postgres }
