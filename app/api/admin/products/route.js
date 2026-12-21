@@ -174,8 +174,8 @@ export async function POST(request) {
     // overwrite an existing catalogue item. Existing admin edits include the
     // product UUID and update only that row; new products use INSERT.
     const selection = hsnCode
-      ? 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate'
-      : 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at';
+      ? 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate,color,gender,age_group,item_group_id,product_type,google_product_category'
+      : 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,color,gender,age_group,item_group_id,product_type,google_product_category';
     const mutation = typeof body.id === 'string' && body.id.trim()
       ? supabaseAdmin.from('products').update(product).eq('id', body.id.trim())
       : supabaseAdmin.from('products').insert(product);
