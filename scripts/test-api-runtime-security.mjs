@@ -48,6 +48,16 @@ const mockSupabase = createServer(async (req, res) => {
     rateCounts.set(input.p_key_hash, count);
     return send(200, { allowed: count <= Number(input.p_limit), remaining: Math.max(0, Number(input.p_limit) - count), retry_after: 900 });
   }
+  if (url.pathname === '/rest/v1/rpc/cancel_order_and_restore_stock') {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const input = JSON.parse(raw || '{}');
+    mockRpcCalls.push({ rpc: 'cancel_order_and_restore_stock', user_id: input.p_user_id, order_id: input.p_order_id });
+    if (input.p_user_id !== customerA || input.p_order_id !== orderA) {
+      return send(400, { message: 'Order not found' });
+    }
+    return send(200, { id: orderA, status: 'Cancelled' });
+  }
   if (url.pathname === '/rest/v1/orders') {
     const userFilter = url.searchParams.get('user_id');
     const idFilter = url.searchParams.get('id');
@@ -220,12 +230,57 @@ try {
   });
   assert.equal(foreignReturn.status, 404, 'Customer A cannot create a return for Customer B order');
 
+  const foreignCancellation = await request('/api/orders/cancel', {
+    method: 'POST',
+    headers: { ...customerHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ order_id: orderB, user_id: customerB }),
+  });
+  assert.equal(foreignCancellation.status, 409, 'Customer A cannot cancel Customer B order');
+  assert.equal(mockRpcCalls.at(-1)?.user_id, customerA, 'Cancellation RPC identity must come from Customer A verified session, not request body');
+
+  const ownCancellation = await request('/api/orders/cancel', {
+    method: 'POST',
+    headers: { ...customerHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ order_id: orderA, user_id: customerB }),
+  });
+  assert.equal(ownCancellation.status, 200, 'Customer A can cancel their own eligible order');
+  assert.equal(mockRpcCalls.at(-1)?.user_id, customerA, 'Forged Customer B body identity must not change cancellation RPC identity');
+
 
 
   // Admin allowlist: an authenticated customer is denied, an allowlisted
   // confirmed admin is accepted.
   const nonAdmin = await request('/api/admin/products', { headers: { authorization: 'Bearer customer-a-token' } });
   assert.equal(nonAdmin.status, 401, 'Non-admin authenticated user must be denied admin route');
+
+  const spoofedAdminHeader = await request('/api/admin/products', {
+    headers: { authorization: 'Bearer customer-a-token', 'x-user-role': 'admin' },
+  });
+  assert.equal(spoofedAdminHeader.status, 401, 'Client-supplied admin role headers must not grant access');
+
+  const spoofedAdminBody = await request('/api/admin/coupons', {
+    method: 'POST',
+    headers: { authorization: 'Bearer customer-a-token', 'content-type': 'application/json' },
+    body: JSON.stringify({ role: 'admin', admin_email: 'admin@example.com', code: 'SPOOF10', discount_type: 'percent', discount_value: 10 }),
+  });
+  assert.equal(spoofedAdminBody.status, 401, 'Request-body admin identity must not grant access');
+
+  for (const token of ['expired-token', 'malformed-token']) {
+    for (const [method, path] of [
+      ['GET', '/api/admin/products'],
+      ['GET', '/api/account/orders'],
+      ['POST', '/api/orders/cancel'],
+      ['POST', '/api/payments/verify'],
+      ['GET', '/api/returns'],
+    ]) {
+      const response = await request(path, {
+        method,
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        ...(method === 'POST' ? { body: '{}' } : {}),
+      });
+      assert.equal(response.status, 401, token + ' must be rejected by ' + method + ' ' + path);
+    }
+  }
   const admin = await request('/api/admin/products', { headers: { authorization: 'Bearer admin-token' } });
   assert.equal(admin.status, 200, 'Confirmed allowlisted admin must access admin route');
 
