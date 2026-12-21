@@ -67,6 +67,7 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: 1
           NEXT_PUBLIC_SITE_URL: https://www.looperleap.com
+          NEXT_PUBLIC_GA_MEASUREMENT_ID: G-TEST123456
       - name: Run public storefront browser tests
         run: npm run test:e2e
         env:

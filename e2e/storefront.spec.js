@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    try { localStorage.setItem('ll-analytics-consent', 'denied'); } catch {}
+  });
+});
+
 test.describe('India storefront public smoke tests', () => {
   test('homepage renders the LOOPER LEAP storefront', async ({ page }) => {
     await page.goto('/');
@@ -123,4 +129,17 @@ test('private customer and admin routes carry noindex metadata', async ({ page }
     const robots = await page.locator('meta[name="robots"]').getAttribute('content');
     expect(robots || '', route + ' must be noindex').toContain('noindex');
   }
+});
+
+test('GA4 stays disabled until consent and privacy settings can be reopened', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('script[src*="googletagmanager.com/gtag/js"]')).toHaveCount(0);
+  await page.evaluate(() => localStorage.removeItem('ll-analytics-consent'));
+  await page.reload();
+  await expect(page.getByRole('dialog', { name: 'Analytics privacy preferences' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reject analytics' }).click();
+  await expect(page.locator('script[src*="googletagmanager.com/gtag/js"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Privacy settings' }).click();
+  await expect(page.getByRole('dialog', { name: 'Analytics privacy preferences' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reject analytics' }).click();
 });
