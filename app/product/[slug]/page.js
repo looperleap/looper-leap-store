@@ -10,12 +10,106 @@ import WishlistButton from '@/components/WishlistButton';
 
 export const dynamic = 'force-dynamic';
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://looperleap.com';
+
+function productPath(slug) {
+  return '/product/' + encodeURIComponent(slug);
+}
+
+export async function generateMetadata({ params }) {
+  const product = await getProduct(params.slug);
+  if (!product) {
+    return {
+      title: 'Product unavailable',
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const description = (product.description || `Shop ${product.name} from LOOPER LEAP. Thoughtfully made everyday clothing, available in India.`).trim().slice(0, 160);
+  const url = productPath(product.slug);
+  const images = Array.isArray(product.image_urls) && product.image_urls.length
+    ? product.image_urls
+    : product.image_url ? [product.image_url] : [];
+
+  return {
+    title: product.name,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: 'website',
+      locale: 'en_IN',
+      url,
+      title: product.name + ' | LOOPER LEAP',
+      description,
+      images,
+    },
+    twitter: {
+      card: images.length ? 'summary_large_image' : 'summary',
+      title: product.name + ' | LOOPER LEAP',
+      description,
+      images,
+    },
+  };
+}
+
+function buildProductStructuredData(product) {
+  const url = new URL(productPath(product.slug), siteUrl).toString();
+  const images = Array.isArray(product.image_urls) && product.image_urls.length
+    ? product.image_urls
+    : product.image_url ? [product.image_url] : [];
+  const priceValue = Number(product.is_on_sale && product.sale_price != null ? product.sale_price : product.mrp ?? product.sale_price);
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description || product.name + ' by LOOPER LEAP',
+    brand: { '@type': 'Brand', name: 'LOOPER LEAP' },
+    category: product.category,
+    ...(images.length ? { image: images } : {}),
+    ...(Array.isArray(product.sizes) && product.sizes.length ? { size: product.sizes } : {}),
+  };
+
+  if (Number.isFinite(priceValue) && priceValue > 0) {
+    schema.offers = {
+      '@type': 'Offer',
+      url,
+      priceCurrency: 'INR',
+      price: priceValue.toFixed(2),
+      itemCondition: 'https://schema.org/NewCondition',
+      ...(product.in_stock === null ? {} : {
+        availability: product.in_stock
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+      }),
+    };
+  }
+  return schema;
+}
+
+function jsonLd(value) {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
 export default async function ProductPage({ params }) {
   const product = await getProduct(params.slug);
   if (!product) notFound();
 
+  const productUrl = new URL(productPath(product.slug), siteUrl).toString();
+  const productSchema = buildProductStructuredData(product);
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: new URL('/', siteUrl).toString() },
+      { '@type': 'ListItem', position: 2, name: 'Shop', item: new URL('/shop', siteUrl).toString() },
+      { '@type': 'ListItem', position: 3, name: product.name, item: productUrl },
+    ],
+  };
+
   return (
     <main className="ll-storefront ll-product-page">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(productSchema) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbSchema) }} />
       <StoreHeader />
       <div className="ll-product-breadcrumb"><Link href="/">HOME</Link><span>/</span><Link href="/shop">SHOP</Link><span>/</span><span>{product.name}</span></div>
       <section className="ll-product-detail">
