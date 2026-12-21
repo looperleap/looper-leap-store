@@ -25,7 +25,11 @@ The harness does not apply any migration. Database preparation is a separate con
 \`\`\`powershell
 $env:PERF_DATABASE_URL = "postgresql://USER:PASSWORD@127.0.0.1:5432/looper_perf_catalogue"
 node scripts/local-catalogue-perf.mjs --self-test
-node scripts/local-catalogue-perf.mjs
+node scripts/local-catalogue-perf.mjs --profile 1k
+node scripts/local-catalogue-perf.mjs --profile 10k
+node scripts/local-catalogue-perf.mjs --profile 100k
+# Only after a hard interruption; use the exact prefix printed to stderr
+node scripts/local-catalogue-perf.mjs --recover-prefix llperf_<32-hex-uuid>_ --confirm-recovery
 Remove-Item Env:PERF_DATABASE_URL
 \`\`\`
 

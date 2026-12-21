@@ -39,38 +39,60 @@ export function countSql(prefix) {
 export const percentile=(v,p)=>{const a=[...v].sort((x,y)=>x-y);return Number(a[Math.max(0,Math.ceil(p*a.length)-1)].toFixed(2));};
 export const summarize=v=>v.length?({samples:v.length,p50_ms:percentile(v,.5),p95_ms:percentile(v,.95),p99_ms:percentile(v,.99),min_ms:Number(Math.min(...v).toFixed(2)),max_ms:Number(Math.max(...v).toFixed(2))}):({samples:0,p50_ms:null,p95_ms:null,p99_ms:null,min_ms:null,max_ms:null});
 
-let env, interrupted=null;
-const children=new Set();
-function connection(){
- const raw=process.env.PERF_DATABASE_URL;if(!raw)throw Error('Set PERF_DATABASE_URL to a dedicated disposable local PostgreSQL database.');
+export function validateConnection(raw){
+ if(!raw)throw Error('Set PERF_DATABASE_URL to a dedicated disposable local PostgreSQL database.');
  const u=new URL(raw);if(!['postgres:','postgresql:'].includes(u.protocol))throw Error('Only PostgreSQL URLs are accepted.');
- const host=u.hostname.toLowerCase();if(!['localhost','127.0.0.1','::1'].includes(host))throw Error('Refusing non-loopback database host.');
- const db=decodeURIComponent(u.pathname.replace(/^\\/+/,''));if(!/^looper_perf_[a-z0-9_]+$/i.test(db))throw Error('Database name must start with looper_perf_.');
+ const host=u.hostname.toLowerCase().replace(/^\[|\]$/g,'');if(!['localhost','127.0.0.1','::1'].includes(host))throw Error('Refusing non-loopback database host.');
+ const db=decodeURIComponent(u.pathname.replace(/^\/+/,''));if(!/^looper_perf_[a-z0-9_]+$/i.test(db))throw Error('Database name must start with looper_perf_.');
+ if(!u.username)throw Error('A dedicated PostgreSQL username is required.');
  return {PGHOST:host,PGPORT:u.port||'5432',PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGDATABASE:db,PGSSLMODE:'disable'};
 }
-function runSql(sql, cleanup=false){
- return new Promise((resolve,reject)=>{
-  if(interrupted&&!cleanup)return reject(Error('Interrupted: '+interrupted));
-  const child=spawn('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',sql],{env:{...process.env,...env}});
-  children.add(child);let stdout='',stderr='',settled=false;
-  const finish=(err)=>{if(settled)return;settled=true;children.delete(child);err?reject(err):resolve(stdout.trim());};
-  child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
-  child.stdout.on('data',x=>stdout+=x);child.stderr.on('data',x=>stderr+=x);
-  child.on('error',finish);child.on('close',code=>code===0?finish():finish(Error((stderr||'psql exited '+code).trim())));
- });
+export function createChildTracker({spawnImpl=spawn,getEnv=()=>process.env,graceMs=1500,isInterrupted=()=>false}={}){
+ const active=new Set();
+ function run(sql,cleanup=false){
+  return new Promise((resolve,reject)=>{
+   if(isInterrupted()&&!cleanup)return reject(Error('Interrupted'));
+   let child;
+   try{child=spawnImpl('psql',['-X','-qAt','-v','ON_ERROR_STOP=1','-c',sql],{env:getEnv()});}catch(error){reject(error);return;}
+   active.add(child);let stdout='',stderr='',settled=false;
+   const finish=error=>{if(settled)return;settled=true;active.delete(child);error?reject(error):resolve(stdout.trim());};
+   child.stdout?.setEncoding?.('utf8');child.stderr?.setEncoding?.('utf8');
+   child.stdout?.on?.('data',x=>stdout+=x);child.stderr?.on?.('data',x=>stderr+=x);
+   child.once('error',error=>finish(error));
+   child.once('close',code=>code===0?finish():finish(Error((stderr||'psql exited '+code).trim())));
+  });
+ }
+ async function stop(){
+  const pending=[...active];
+  for(const child of pending)if(child.exitCode===null&&child.signalCode===null)child.kill('SIGTERM');
+  await Promise.all(pending.map(child=>new Promise(resolve=>{
+   if(child.exitCode!==null||child.signalCode!==null){active.delete(child);resolve();return;}
+   let done=false,finalTimer;
+   const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(finalTimer)clearTimeout(finalTimer);active.delete(child);resolve();};
+   const timer=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');finalTimer=setTimeout(finish,graceMs);finalTimer.unref?.();},graceMs);
+   timer.unref?.();child.once('close',finish);child.once('error',finish);
+  })));
+ }
+ return {run,stop,active};
 }
-function stopChildren(){
- for(const c of children)c.kill('SIGTERM');
- const pending=[...children];
- return Promise.all(pending.map(c=>new Promise(resolve=>{
-  if(c.exitCode!==null||c.signalCode!==null)return resolve();
-  const timer=setTimeout(()=>{if(c.exitCode===null&&c.signalCode===null)c.kill('SIGKILL');},1500);
-  c.once('close',()=>{clearTimeout(timer);resolve();});
- })));
+export function attachSignalHandlers(target,handler){
+ const listeners=[];
+ for(const signal of ['SIGINT','SIGTERM']){const listener=()=>handler(signal);target.on(signal,listener);listeners.push([signal,listener]);}
+ return ()=>{for(const [signal,listener] of listeners)target.removeListener?.(signal,listener);};
 }
-function installSignals(){
- for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>{if(interrupted)return;interrupted=sig;void stopChildren();});
+export async function runWithCleanup(work,cleanup){
+ let value,failure;
+ try{value=await work();}catch(error){failure=error;}
+ try{await cleanup();}catch(cleanupError){failure=failure?new AggregateError([failure,cleanupError],'Benchmark failed and cleanup also failed',{cause:failure}):cleanupError;}
+ if(failure)throw failure;
+ return value;
 }
+let env,interrupted=null;
+const tracker=createChildTracker({getEnv:()=>({...process.env,...env}),isInterrupted:()=>Boolean(interrupted)});
+const runSql=(sql,cleanup=false)=>tracker.run(sql,cleanup);
+const stopChildren=()=>tracker.stop();
+function connection(){return validateConnection(process.env.PERF_DATABASE_URL);}
+function installSignals(){attachSignalHandlers(process,signal=>{if(interrupted)return;interrupted=signal;void stopChildren();});}
 const scenarios={
  listing:p=>"select id,name,slug,category,mrp,sale_price,sizes,image_url,image_urls from public.storefront_products where left(slug,length('"+p+"'))='"+p+"' and is_active order by created_at desc limit 24",
  category:p=>"select id,name,slug,category from public.storefront_products where left(slug,length('"+p+"'))='"+p+"' and category='Baby' and is_active limit 24",
@@ -84,6 +106,7 @@ async function main(){
  if(args.help){console.log('Use --profile 1k|10k|100k. Recovery: --recover-prefix llperf_<32 hex>_ --confirm-recovery. Loopback looper_perf_* database only.');return;}
  if(args.selfTest){const z=summarize([1,2,3,4,5,6,7,8,9,10]);if(z.p50_ms!==5||z.p95_ms!==10||z.p99_ms!==10)throw Error('Percentile test failed');console.log('PASS harness self-test');return;}
  env=connection();
+ installSignals();
  if(args.recoverPrefix){
   if(!args.confirmRecovery)throw Error('Recovery requires explicit --confirm-recovery confirmation.');
   const before=Number(await runSql(countSql(args.recoverPrefix)));
@@ -101,9 +124,7 @@ async function main(){
  if(await runSql(countSql(prefix))!=='0')throw Error('UUID prefix collision; refusing to insert.');
  const selected=args.profile?[PROFILES[args.profile]]:[1000,10000,100000];
  const report={database:env.PGDATABASE,host:env.PGHOST,generated_at:new Date().toISOString(),seed_prefix:prefix,profiles:[]};
- let failure=null;
- installSignals();
- try{
+ await runWithCleanup(async()=>{
   for(const count of selected){
    if(interrupted)throw Error('Interrupted by '+interrupted);
    const p=prefix+count+'_', t=performance.now();
@@ -117,12 +138,11 @@ async function main(){
    const ok=concurrent.filter(x=>!x.error).map(x=>x.ms);
    report.profiles.push({product_count:count,import_duration_ms:Number(importMs.toFixed(2)),import_products_per_sec:Number((count/(importMs/1000)).toFixed(2)),scenarios:measured,concurrent_20_read_requests:{...summarize(ok),errors:20-ok.length}});
   }
- }catch(e){failure=e;}
- finally{
+ },async()=>{
   await stopChildren();
-  try{const remaining=await cleanupAndVerify(prefix,(sql)=>runSql(sql,true));report.cleanup={verified:true,remaining};}
-  catch(e){report.cleanup={verified:false,error:e.message};failure=failure||e;}
- }
+  const remaining=await cleanupAndVerify(prefix,sql=>runSql(sql,true));
+  report.cleanup={verified:true,remaining};
+ });
  if(failure)throw failure;
  console.log(JSON.stringify(report,null,2));
 }
