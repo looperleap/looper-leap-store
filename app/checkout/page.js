@@ -338,7 +338,7 @@ export default function Checkout() {
               <h3>Payment Method</h3>
               <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
                 <label style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 14, border: paymentMethod === 'COD' ? '2px solid #08b8e8' : '1px solid #dfe5e8', borderRadius: 10, background: '#fff' }}>
-                  <input type="radio" name="payment_method" value="COD" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} />
+                  <input type="radio" name="payment_method" value="COD" checked={paymentMethod === 'COD'} />
                   <span><strong>Cash on Delivery</strong><small style={{ display: 'block', color: '#667085' }}>Pay when your order is delivered.</small></span>
                 </label>
               </div>
