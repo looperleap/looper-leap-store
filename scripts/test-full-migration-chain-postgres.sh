@@ -74,6 +74,7 @@ MIGRATIONS=(
   "20261218240000_stage12_online_coupon_reservations.sql"
   "20261218250000_stage01_product_gallery_cas.sql"
   "20261219070000_public_storefront_products_view.sql"
+  "20261221150000_cod_checkout_idempotency.sql"
 )
 
 apply_chain() {
@@ -136,7 +137,7 @@ declare
 begin
   foreach required_table in array array[
     'products','orders','order_returns','coupons','coupon_redemptions',
-    'newsletter_subscribers','marketing_events','payment_intents',
+    'newsletter_subscribers','marketing_events','payment_intents','cod_checkout_requests',
     'payment_checkout_keys','payment_attempts','payment_webhook_events','invoices'
   ] loop
     if to_regclass('public.' || required_table) is null then
@@ -169,6 +170,22 @@ begin
   end if;
   if not exists (select 1 from pg_proc where oid='public.update_product_image_gallery(uuid,text,text[],text[])'::regprocedure) then
     raise exception 'update_product_image_gallery function missing';
+  end if;
+  if not exists (select 1 from pg_proc where oid='public.place_cod_order_idempotent(jsonb,uuid)'::regprocedure) then
+    raise exception 'place_cod_order_idempotent function missing';
+  end if;
+  if not (select relrowsecurity from pg_class where oid='public.cod_checkout_requests'::regclass) then
+    raise exception 'COD idempotency table RLS is not enabled';
+  end if;
+  if has_table_privilege('anon','public.cod_checkout_requests','SELECT')
+     or has_table_privilege('authenticated','public.cod_checkout_requests','SELECT')
+     or not has_table_privilege('service_role','public.cod_checkout_requests','SELECT') then
+    raise exception 'COD idempotency table grants are unsafe';
+  end if;
+  if has_function_privilege('anon','public.place_cod_order_idempotent(jsonb,uuid)','EXECUTE')
+     or has_function_privilege('authenticated','public.place_cod_order_idempotent(jsonb,uuid)','EXECUTE')
+     or not has_function_privilege('service_role','public.place_cod_order_idempotent(jsonb,uuid)','EXECUTE') then
+    raise exception 'COD idempotency RPC grants are unsafe';
   end if;
   if not exists (select 1 from pg_class where oid='public.storefront_products'::regclass and relkind='v') then
     raise exception 'India-only public storefront projection view is missing';
