@@ -15,7 +15,7 @@ DB_TWO="looper_cod_idem_two_${GITHUB_RUN_ID:-local}_${RANDOM}_${RANDOM}"
 cleanup() {
   dropdb --if-exists --force "$DB_ONE" >/dev/null 2>&1 || true
   dropdb --if-exists --force "$DB_TWO" >/dev/null 2>&1 || true
-  rm -f /tmp/looper-cod-idem-one.out /tmp/looper-cod-idem-two.out "${DUMP_ONE:-}" "${DUMP_TWO:-}"
+  rm -f /tmp/looper-cod-idem-one.out /tmp/looper-cod-idem-two.out "${DUMP_ONE:-}" "${DUMP_TWO:-}" "${NORMALIZED_ONE:-}" "${NORMALIZED_TWO:-}"
 }
 trap cleanup EXIT
 
@@ -77,19 +77,25 @@ bootstrap "$DB_TWO"
 
 DUMP_ONE="/tmp/looper-cod-schema-one-${GITHUB_RUN_ID:-local}.sql"
 DUMP_TWO="/tmp/looper-cod-schema-two-${GITHUB_RUN_ID:-local}.sql"
+NORMALIZED_ONE="${DUMP_ONE}.normalized"
+NORMALIZED_TWO="${DUMP_TWO}.normalized"
 pg_dump --schema-only --no-owner --no-acl "$DB_ONE" > "$DUMP_ONE"
 pg_dump --schema-only --no-owner --no-acl "$DB_TWO" > "$DUMP_TWO"
-HASH_ONE="$(sha256sum "$DUMP_ONE" | awk '{print $1}')"
-HASH_TWO="$(sha256sum "$DUMP_TWO" | awk '{print $1}')"
+# pg_dump 18 adds a fresh random psql \restrict token to every dump. Remove
+# only those client-side guard lines before comparing actual schema definitions.
+sed -E '/^\\(un)?restrict[[:space:]]/d' "$DUMP_ONE" > "$NORMALIZED_ONE"
+sed -E '/^\\(un)?restrict[[:space:]]/d' "$DUMP_TWO" > "$NORMALIZED_TWO"
+HASH_ONE="$(sha256sum "$NORMALIZED_ONE" | awk '{print $1}')"
+HASH_TWO="$(sha256sum "$NORMALIZED_TWO" | awk '{print $1}')"
 if [[ "$HASH_ONE" != "$HASH_TWO" ]]; then
   echo "Independent disposable databases produced different final schemas." >&2
   echo "DB one: $HASH_ONE" >&2
   echo "DB two: $HASH_TWO" >&2
   echo "First schema difference (up to 240 lines):" >&2
-  diff -u "$DUMP_ONE" "$DUMP_TWO" | head -n 240 >&2 || true
+  diff -u "$NORMALIZED_ONE" "$NORMALIZED_TWO" | head -n 240 >&2 || true
   exit 1
 fi
-echo "Two independent disposable databases reached identical final schema: $HASH_ONE"
+echo "Two independent disposable databases reached identical normalized final schema: $HASH_ONE"
 
 psql -X -v ON_ERROR_STOP=1 -d "$DB_ONE" <<'SQL'
 insert into auth.users(id,email) values
