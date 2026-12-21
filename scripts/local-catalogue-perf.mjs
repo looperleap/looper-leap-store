@@ -33,6 +33,14 @@ export async function cleanupAndVerify(prefix, run) {
  if(!Number.isSafeInteger(remaining)||remaining!==0)throw Error('Cleanup verification failed: '+remaining+' records remain.');
  return remaining;
 }
+export async function recoverPrefix(prefix, run) {
+  const before=Number(await run(countSql(prefix)));
+  if(!Number.isSafeInteger(before)||before<0)throw Error('Could not verify recovery row count.');
+  await run(cleanupSql(prefix));
+  const after=Number(await run(countSql(prefix)));
+  if(!Number.isSafeInteger(after)||after!==0)throw Error('Recovery incomplete: '+after+' matching records remain.');
+  return {deleted:before,remaining:after};
+}
 export function countSql(prefix) {
   if(!PREFIX_RE.test(prefix))throw Error('Unsafe count prefix.');
   return "select count(*) from public.products where left(slug,"+prefix.length+")='"+prefix+"'";
@@ -110,12 +118,8 @@ async function main(){
  installSignals();
  if(args.recoverPrefix){
   if(!args.confirmRecovery)throw Error('Recovery requires explicit --confirm-recovery confirmation.');
-  const before=Number(await runSql(countSql(args.recoverPrefix)));
-  if(!Number.isSafeInteger(before))throw Error('Could not verify recovery row count.');
-  await runSql(cleanupSql(args.recoverPrefix),true);
-  const after=Number(await runSql(countSql(args.recoverPrefix),true));
-  if(after!==0)throw Error('Recovery incomplete: '+after+' matching records remain.');
-  console.log(JSON.stringify({recovery:'verified',database:env.PGDATABASE,prefix:args.recoverPrefix,deleted:before,remaining:after}));
+  const result=await recoverPrefix(args.recoverPrefix,sql=>runSql(sql));
+  console.log(JSON.stringify({recovery:'verified',database:env.PGDATABASE,prefix:args.recoverPrefix,...result}));
   return;
  }
  const required=await runSql("select (case when to_regclass('public.products') is not null then '1' else '0' end)||(case when to_regclass('public.storefront_products') is not null then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='stock_by_size') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='image_urls') then '1' else '0' end)||(case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='products' and column_name='color') then '1' else '0' end)");

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { parseArgs, cleanupSql, countSql, cleanupAndVerify, PREFIX_RE, summarize, validateConnection, createChildTracker, attachSignalHandlers, runWithCleanup } from './local-catalogue-perf.mjs';
+import { parseArgs, cleanupSql, countSql, cleanupAndVerify, recoverPrefix, PREFIX_RE, summarize, validateConnection, createChildTracker, attachSignalHandlers, runWithCleanup } from './local-catalogue-perf.mjs';
 const prefix='llperf_0123456789abcdef0123456789abcdef_';
 test('profile selection is independent and rejects invalid profiles',()=>{for(const p of ['1k','10k','100k'])assert.equal(parseArgs(['--profile',p]).profile,p);assert.throws(()=>parseArgs(['--profile','all']));});
 test('database validation accepts only loopback looper_perf databases',()=>{
@@ -37,6 +37,17 @@ test('partial insertion followed by benchmark failure runs cleanup and preserves
 test('cleanup failure is reported alongside original benchmark failure',async()=>{
  const original=Error('query failed'),cleanupError=Error('cleanup connection failed');
  await assert.rejects(()=>runWithCleanup(async()=>{throw original;},async()=>{throw cleanupError;}),error=>error instanceof AggregateError&&error.errors[0]===original&&error.errors[1]===cleanupError);
+});
+test('recovery deletes only the exact UUID prefix and verifies zero rows',async()=>{
+ let rows=4;const statements=[];
+ const result=await recoverPrefix(prefix,async sql=>{statements.push(sql);if(sql.startsWith('delete')){rows=0;return '';}return String(rows);});
+ assert.deepEqual(result,{deleted:4,remaining:0});assert.equal(rows,0);assert.equal(statements.length,3);
+ assert.ok(statements.every(sql=>sql.includes("left(slug,40)='llperf_0123456789abcdef0123456789abcdef_'")));
+});
+test('normal benchmark failure still runs scoped cleanup',async()=>{
+ let cleanupCalled=false;
+ await assert.rejects(()=>runWithCleanup(async()=>{throw Error('simulated pre-insert failure');},async()=>{cleanupCalled=true;}),/simulated pre-insert failure/);
+ assert.equal(cleanupCalled,true);
 });
 test('cleanup verification reports residual rows instead of false success',async()=>{
  await assert.rejects(()=>cleanupAndVerify(prefix,async sql=>sql.startsWith('delete')?'':'1'),/Cleanup verification failed/);
