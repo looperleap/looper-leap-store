@@ -103,7 +103,7 @@ try {
   report.profiles.push({product_count:count,import_duration_ms:Number(importMs.toFixed(2)),
    import_products_per_sec:Number((count/(importMs/1000)).toFixed(2)),scenarios:measured,
    concurrent_20_read_requests:{...summarize(concurrentTimes),successes:concurrentTimes.length,errors:concurrentErrors,error_rate_pct:Number((concurrentErrors/20*100).toFixed(2)),burst_throughput_ops_sec:Number((concurrentTimes.length/(concurrentDuration/1000)).toFixed(2))},index_sizes:JSON.parse(indexSizes),database_resources:JSON.parse(dbStats),harness_process_memory_bytes:process.memoryUsage().rss});
-  console.log('Completed synthetic '+count.toLocaleString('en-IN')+' product profile.');
+  console.error('Completed synthetic '+count.toLocaleString('en-IN')+' product profile.');
  }
 } finally {
  // Scoped cleanup only: no TRUNCATE and no deletion of non-harness records.
