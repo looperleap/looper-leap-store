@@ -11,7 +11,7 @@ export async function GET() {
   const supabase=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
   const products=[], pageSize=48;
   try {
-    for(let page=0;page<1042;page++){
+    for(let page=0;page<2084;page++){
       const from=page*pageSize;
       const {data,error}=await supabase.from('storefront_products')
         .select('id,name,slug,category,description,mrp,sale_price,sizes,image_url,is_active')
