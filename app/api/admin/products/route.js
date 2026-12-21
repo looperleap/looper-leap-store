@@ -21,6 +21,11 @@ export async function GET(request) {
   }
 
   const params = new URL(request.url).searchParams;
+  const categories = ['Baby', 'Boys', 'Girls', 'Maternity'];
+  const category = params.get('category');
+  if (category && !categories.includes(category)) {
+    return NextResponse.json({ error: 'Invalid product category filter' }, { status: 400 });
+  }
   const page = params.has('page') ? Number(params.get('page')) : 1;
   const pageSize = params.has('page_size') ? Number(params.get('page_size')) : 100;
   if (!Number.isSafeInteger(page) || page < 1 || page > 100000 ||
@@ -30,20 +35,23 @@ export async function GET(request) {
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
   const columns = 'id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at,hsn_code,gst_rate';
-  let { data, error, count } = await supabaseAdmin.from('products')
-    .select(columns, { count: 'exact' }).order('created_at', { ascending: false }).range(from, to);
+  let productQuery = supabaseAdmin.from('products')
+    .select(columns, { count: 'exact' }).order('created_at', { ascending: false });
+  if (category) productQuery = productQuery.eq('category', category);
+  let { data, error, count } = await productQuery.range(from, to);
   let gstFieldsPending = false;
   if (error && /hsn_code|gst_rate|schema cache/i.test(error.message || '')) {
     gstFieldsPending = true;
-    const fallback = await supabaseAdmin.from('products')
+    let fallbackQuery = supabaseAdmin.from('products')
       .select('id,name,slug,category,description,mrp,sale_price,fabric_details,care_instructions,stock_qty,stock_by_size,sizes,image_url,image_urls,is_active,is_featured,created_at', { count: 'exact' })
-      .order('created_at', { ascending: false }).range(from, to);
+      .order('created_at', { ascending: false });
+    if (category) fallbackQuery = fallbackQuery.eq('category', category);
+    const fallback = await fallbackQuery.range(from, to);
     data = fallback.data; error = fallback.error; count = fallback.count;
   }
   if (error) return databaseErrorResponse(error);
 
-  const categories = ['Baby', 'Boys', 'Girls', 'Maternity'];
-  const [categoryResults, lowStockResult] = await Promise.all([
+  const [categoryResults, lowStockResult, catalogueTotalResult] = await Promise.all([
     Promise.all(categories.map(category => supabaseAdmin.from('products')
       .select('id', { count: 'exact', head: true })
       .eq('category', category)
@@ -54,6 +62,9 @@ export async function GET(request) {
       .lte('stock_qty', 5)
       .order('stock_qty', { ascending: true })
       .limit(8),
+    category
+      ? supabaseAdmin.from('products').select('id', { count: 'exact', head: true })
+      : Promise.resolve({ count: Number(count) || 0, error: null }),
   ]);
   const categoryCounts = {};
   let categoryCountsAvailable = true;
@@ -72,6 +83,7 @@ export async function GET(request) {
   return NextResponse.json({
     products: data || [],
     total: Number(count) || 0,
+    catalogue_total: catalogueTotalResult.error ? null : Number(catalogueTotalResult.count) || 0,
     page,
     page_size: pageSize,
     total_pages: Math.ceil((Number(count) || 0) / pageSize),

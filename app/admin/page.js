@@ -54,6 +54,7 @@ export default function Admin() {
   const [productLoading, setProductLoading] = useState(false);
   const [productPage, setProductPage] = useState(1);
   const [productTotal, setProductTotal] = useState(0);
+  const [filteredProductTotal, setFilteredProductTotal] = useState(0);
   const [productTotalPages, setProductTotalPages] = useState(1);
   const [categoryCounts, setCategoryCounts] = useState(null);
   const [lowStockProducts, setLowStockProducts] = useState([]);
@@ -85,18 +86,21 @@ export default function Admin() {
     return () => { active = false; };
   }, []);
 
-  const loadProducts = useCallback(async (page = 1) => {
+  const loadProducts = useCallback(async (page = 1, category = null) => {
     setProductLoading(true);
     try {
       const session = (await getSupabaseBrowserClient().auth.getSession()).data.session;
       if (!session?.access_token) throw new Error('Admin session expired. Please sign in again.');
-      const response = await fetch(`/api/admin/products?page=${page}&page_size=100`, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
+      const query = new URLSearchParams({ page: String(page), page_size: '100' });
+      if (category) query.set('category', category);
+      const response = await fetch(`/api/admin/products?${query.toString()}`, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: 'no-store' });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not load products.');
       const rows = result.products || [];
       setProducts(rows);
       setProductPage(Number(result.page) || page);
-      setProductTotal(Number(result.total) || 0);
+      setFilteredProductTotal(Number(result.total) || 0);
+      setProductTotal(Number(result.catalogue_total ?? result.total) || 0);
       setProductTotalPages(Math.max(1, Number(result.total_pages) || 1));
       setCategoryCounts(result.category_counts || null);
       setLowStockCount(result.low_stock_count == null ? null : Number(result.low_stock_count));
@@ -206,7 +210,7 @@ export default function Admin() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Stock update failed.');
       setMessage('✅ ' + product.name + ' updated.');
-      await loadProducts(productPage);
+      await loadProducts(productPage, categoryFilter === 'All' ? null : categoryFilter);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
@@ -276,7 +280,8 @@ export default function Admin() {
       const wasEditing = Boolean(editingProductId);
       setNewProduct(EMPTY_PRODUCT); setNewImages([]); setEditingProductId(null);
       setMessage(wasEditing ? '✅ Product updated.' : '✅ Product created.');
-      await loadProducts(wasEditing ? productPage : 1);
+      setCategoryFilter('All');
+      await loadProducts(wasEditing ? productPage : 1, null);
     } catch (error) { setMessage('❌ ' + error.message); }
     finally { setBusy(false); }
   }
@@ -342,6 +347,7 @@ export default function Admin() {
       is_active: product.is_active !== false,
     });
     setNewImages([]);
+    setCategoryFilter('All');
     setActive('Products');
     setMessage(`Editing ${product.name}. The published URL slug is locked to preserve existing links.`);
   }
@@ -381,12 +387,12 @@ export default function Admin() {
   }[active];
 
   const card = (label, value, note) => <div key={label} style={{ ...panel, padding: 18 }}><div style={muted}>{label}</div><div style={{ fontSize: 27, fontWeight: 900, margin: '7px 0' }}>{value}</div><div style={muted}>{note}</div></div>;
-  const renderProductPagination = () => (
+  const renderProductPagination = (category = null) => (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '12px 0' }}>
-      <span style={muted}>Page {productPage} of {productTotalPages} · {productTotal.toLocaleString('en-IN')} products · 100 per page</span>
+      <span style={muted}>Page {productPage} of {productTotalPages} · {filteredProductTotal.toLocaleString('en-IN')} matching products · 100 per page</span>
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" onClick={() => loadProducts(productPage - 1)} disabled={productLoading || productPage <= 1} style={{ ...primary, background: '#fff', color: '#172536' }}>Previous</button>
-        <button type="button" onClick={() => loadProducts(productPage + 1)} disabled={productLoading || productPage >= productTotalPages} style={primary}>Next</button>
+        <button type="button" onClick={() => loadProducts(productPage - 1, category)} disabled={productLoading || productPage <= 1} style={{ ...primary, background: '#fff', color: '#172536' }}>Previous</button>
+        <button type="button" onClick={() => loadProducts(productPage + 1, category)} disabled={productLoading || productPage >= productTotalPages} style={primary}>Next</button>
       </div>
     </div>
   );
@@ -401,14 +407,14 @@ export default function Admin() {
         <aside style={{ background: '#fff', borderRight: '1px solid #e5ebf2', padding: 14 }}>
           <div style={{ ...muted, fontWeight: 800, padding: '8px 10px 12px', letterSpacing: 1 }}>MANAGEMENT</div>
           <nav style={{ display: 'grid', gap: 5 }}>
-            {NAV.map(([label, symbol]) => <button key={label} onClick={() => { setActive(label); setMessage(''); }} style={{ border: 0, textAlign: 'left', padding: '12px 11px', borderRadius: 10, cursor: 'pointer', fontWeight: active === label ? 850 : 600, background: active === label ? '#e5f8fe' : 'transparent', color: active === label ? '#007da3' : '#526174' }}>{symbol}　{label}</button>)}
+            {NAV.map(([label, symbol]) => <button key={label} onClick={() => { setActive(label); setMessage(''); if (label === 'Products') { setCategoryFilter('All'); loadProducts(1, null); } }} style={{ border: 0, textAlign: 'left', padding: '12px 11px', borderRadius: 10, cursor: 'pointer', fontWeight: active === label ? 850 : 600, background: active === label ? '#e5f8fe' : 'transparent', color: active === label ? '#007da3' : '#526174' }}>{symbol}　{label}</button>)}
           </nav>
           <div style={{ ...panel, padding: 12, marginTop: 24, background: '#f8fbfd' }}><div style={{ fontWeight: 800, fontSize: 12 }}>LOOPER LEAP</div><div style={muted}>Admin workspace</div></div>
         </aside>
         <section style={{ padding: '24px clamp(14px,3vw,32px)', minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap', marginBottom: 20 }}>
             <div><h1 style={{ margin: 0, fontSize: 29 }}>{heading[0]}</h1><p style={{ ...muted, marginTop: 5 }}>{heading[1]}</p></div>
-            <button onClick={() => { loadProducts(productPage); loadOrders(); loadCustomers(); }} style={primary} disabled={productLoading || orderLoading}>↻ Refresh data</button>
+            <button onClick={() => { loadProducts(productPage, categoryFilter === 'All' ? null : categoryFilter); loadOrders(); loadCustomers(); }} style={primary} disabled={productLoading || orderLoading}>↻ Refresh data</button>
           </div>
           {message && <div role="status" style={{ ...panel, marginBottom: 16, padding: 12, background: '#fff9e8', borderColor: '#f4df9a', fontWeight: 700 }}>{message}</div>}
 
@@ -481,13 +487,13 @@ export default function Admin() {
               {editingProductId && <button type="button" onClick={cancelProductEdit} disabled={busy} style={{ ...primary, width: '100%', marginTop: 8, background: '#fff', color: '#172536' }}>Cancel editing</button>}
             </form>
             <div style={panel}><h3 style={{ marginTop: 0 }}>Product catalogue ({productTotal.toLocaleString('en-IN')})</h3>{products.map(p => <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, borderTop: '1px solid #edf1f5', padding: '11px 0' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Stock {p.stock_qty} · {p.is_active === false ? 'Archived' : 'Active'}</div></div><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><button onClick={() => editProduct(p)} style={{ ...primary, padding: '7px 10px', background: '#e8f5fb', color: '#075b78' }}>Edit</button><button onClick={() => setActive('Inventory')} style={{ ...primary, padding: '7px 10px' }}>Manage</button></div></div>)}</div>
-            {renderProductPagination()}
+            {renderProductPagination(null)}
           </div>}
 
           {active === 'Inventory' && <div style={{ display: 'grid', gap: 14 }}><div style={panel}><h3 style={{ marginTop: 0 }}>Size-wise stock levels</h3><p style={muted}>Enter the available quantity separately for every size. Saving updates the total stock automatically.</p><label style={{ ...muted, display: "block", maxWidth: 260, marginBottom: 12 }}>Filter category<select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)} style={field}><option value="All">All categories</option>{CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label>{productLoading ? <p>Loading products…</p> : products.filter(product => categoryFilter === "All" || product.category === categoryFilter).map(p => <div key={p.id} style={{ padding: '15px 0', borderTop: '1px solid #edf1f5' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div><b>{p.name}</b><div style={muted}>{p.category} · {money(p.sale_price)} · Total stock: {p.stock_qty}</div></div><label style={muted}>Category<select value={categoryDrafts[p.slug] || p.category} onChange={e => setCategoryDrafts(c => ({ ...c, [p.slug]: e.target.value }))} style={field}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label></div>{(Array.isArray(p.sizes) ? p.sizes : []).length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(105px,1fr))', gap: 9, marginTop: 12 }}>{p.sizes.map(size => <label key={size} style={muted}>{size} Qty<input type="number" min="0" step="1" value={sizeStockDrafts[p.slug]?.[size] ?? ''} placeholder={p.stock_by_size ? '0' : 'Set qty'} onChange={e => setSizeStockDrafts(current => ({ ...current, [p.slug]: { ...(current[p.slug] || {}), [size]: e.target.value } }))} style={field} /></label>)}</div> : <p style={muted}>Add sizes to this product before setting size-wise stock.</p>}<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}><button onClick={() => { const values = sizeStockDrafts[p.slug] || {}; if ((p.sizes || []).some(size => values[size] === '' || values[size] === undefined || !Number.isInteger(Number(values[size])) || Number(values[size]) < 0)) { setMessage('❌ Enter a whole-number stock quantity for every size.'); return; } saveStock({ ...p, stock_by_size: values, stock_qty: Object.values(values).reduce((sum, qty) => sum + Number(qty), 0) }); }} disabled={busy || !(p.sizes || []).length} style={primary}>Save size stock</button>{p.is_featured ? <span style={{ ...muted, alignSelf: 'center', color: '#087a48', fontWeight: 800 }}>✓ Category cover</span> : <button onClick={() => setCategoryCover(p)} disabled={busy} style={{ ...primary, background: '#ffc900', color: '#172536' }}>Set as Category Cover</button>}</div><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}><label style={muted}>HSN code<input value={hsnDrafts[p.slug] ?? p.hsn_code ?? ''} onChange={e => setHsnDrafts(current => ({ ...current, [p.slug]: e.target.value.replace(/\D/g, '').slice(0, 8) }))} style={field} placeholder="4, 6 or 8 digits" /></label><label style={muted}>GST rate (%)<input type="number" min="0" max="28" step="0.01" value={gstDrafts[p.slug] ?? p.gst_rate ?? ''} onChange={e => setGstDrafts(current => ({ ...current, [p.slug]: e.target.value }))} style={field} placeholder="As per HSN" /></label></div><button onClick={() => { const hsn = hsnDrafts[p.slug] ?? p.hsn_code ?? ''; const rate = gstDrafts[p.slug] ?? p.gst_rate ?? ''; if (!isValidHsnCode(hsn) || !isValidGstRate(rate)) { setMessage('❌ Enter a 4, 6 or 8 digit HSN code and an applicable Indian GST rate.'); return; } saveStock({ ...p, hsn_code: hsn, gst_rate: Number(rate) }); }} disabled={busy} style={{ ...primary, marginTop: 8 }}>Save HSN & GST</button>
-            <div style={{ marginTop: 12 }}><ProductImageManager slug={p.slug}  initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={() => loadProducts(productPage)} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', marginTop: 9 }}>Archive product</button></div></div>)}</div>{renderProductPagination()}</div>}
+            <div style={{ marginTop: 12 }}><ProductImageManager slug={p.slug}  initialImages={p.image_urls?.length ? p.image_urls : (p.image_url ? [p.image_url] : [])} onUploaded={() => loadProducts(productPage, categoryFilter === 'All' ? null : categoryFilter)} /><button onClick={() => deleteProduct(p)} disabled={busy} style={{ ...primary, background: '#fff0f0', marginTop: 9 }}>Archive product</button></div></div>)}</div>{renderProductPagination(categoryFilter === 'All' ? null : categoryFilter)}</div>}
 
-          {active === 'Categories' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{CATEGORIES.map(c => <div key={c} style={panel}><div style={muted}>CATEGORY</div><h2>{c}</h2><div style={{ fontSize: 28, fontWeight: 900 }}>{categoryCounts ? Number(categoryCounts[c] || 0).toLocaleString('en-IN') : '—'}</div><div style={muted}>Active products</div><button style={{ ...primary, marginTop: 12 }} onClick={() => { setCategoryFilter(c); setActive('Inventory'); }}>View stock</button></div>)}</div>}
+          {active === 'Categories' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 }}>{CATEGORIES.map(c => <div key={c} style={panel}><div style={muted}>CATEGORY</div><h2>{c}</h2><div style={{ fontSize: 28, fontWeight: 900 }}>{categoryCounts ? Number(categoryCounts[c] || 0).toLocaleString('en-IN') : '—'}</div><div style={muted}>Active products</div><button style={{ ...primary, marginTop: 12 }} onClick={() => { setCategoryFilter(c); setActive('Inventory'); loadProducts(1, c); }}>View stock</button></div>)}</div>}
 
           {active === 'Customers' && <div style={panel}>
             <h3 style={{ marginTop: 0 }}>Registered customers · {customerTotal}</h3>
