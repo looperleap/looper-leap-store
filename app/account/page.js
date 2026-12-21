@@ -27,7 +27,6 @@ export default function AccountPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [otp, setOtp] = useState('');
   const [user, setUser] = useState(null);
   const [address, setAddress] = useState(emptyAddress);
   const [message, setMessage] = useState('');
@@ -118,41 +117,23 @@ export default function AccountPage() {
     }
   }
 
-  async function sendRecoveryOtp(event) {
+  async function sendRecoveryLink(event) {
     event.preventDefault();
     setBusy(true);
     setMessage('');
     try {
-      const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim().toLowerCase());
+      const { error } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: `${window.location.origin}/reset-password` }
+      );
       if (error) throw error;
-      setResetStep('otp');
-      setMessage('A password reset code has been sent to your email address.');
-    } catch (error) { setMessage(error.message || 'Could not send reset code.'); }
-    finally { setBusy(false); }
-  }
-
-  async function verifyOtpAndReset(event) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage('');
-    try {
-      if (password.length < 8) throw new Error('Create a password with at least 8 characters.');
-      if (password !== confirmPassword) throw new Error('Password and Confirm Password do not match.');
-      const supabase = getSupabaseBrowserClient();
-      const { error: verifyError } = await supabase.auth.verifyOtp({
-        email: email.trim().toLowerCase(), token: otp.trim(), type: 'recovery',
-      });
-      if (verifyError) throw verifyError;
-      const { error: updateError } = await supabase.auth.updateUser({ password });
-      if (updateError) throw updateError;
-      setMode('login');
-      setResetStep('email');
-      setOtp('');
-      setPassword('');
-      setConfirmPassword('');
-      setMessage('Password reset successfully. Please sign in with your new password.');
-    } catch (error) { setMessage(error.message || 'Could not reset password.'); }
-    finally { setBusy(false); }
+      setResetStep('link-sent');
+      setMessage('A password reset link has been sent. Open the email and click Reset password to choose a new password.');
+    } catch (error) {
+      setMessage(error.message || 'Could not send reset link.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function saveProfile(event) {
@@ -232,7 +213,7 @@ export default function AccountPage() {
             <p style={{ margin: '0 0 27px', color: '#737a75', fontSize: 13, lineHeight: 1.7 }}>
               {mode === 'signup' ? 'Register for a simple and secure LOOPER LEAP shopping experience.' :
                 mode === 'login' ? 'Sign in with your registered email and account password.' :
-                'We will send a one-time reset code to your registered email address.'}
+                'We will send a secure password reset link to your registered email address.'}
             </p>
 
             {mode !== 'forgot' && (
@@ -269,18 +250,15 @@ export default function AccountPage() {
 
             {mode === 'forgot' ? (
               resetStep === 'email' ? (
-                <form onSubmit={sendRecoveryOtp}>
+                <form onSubmit={sendRecoveryLink}>
                   <label style={labelStyle}>Registered email address{input(email, e => setEmail(e.target.value), 'you@example.com', { type: 'email', autoComplete: 'email', required: true })}</label>
-                  <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Sending code…' : 'Send reset code'}</button>
+                  <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Sending link…' : 'Send reset link'}</button>
                 </form>
               ) : (
-                <form onSubmit={verifyOtpAndReset}>
-                  <label style={labelStyle}>Email verification code{input(otp, e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 8)), 'Enter the code from your email', { inputMode: 'numeric', autoComplete: 'one-time-code', required: true })}</label>
-                  <label style={labelStyle}>New password{input(password, e => setPassword(e.target.value), 'Create a new password', { type: 'password', minLength: 8, autoComplete: 'new-password', required: true })}</label>
-                  <label style={labelStyle}>Confirm new password{input(confirmPassword, e => setConfirmPassword(e.target.value), 'Re-enter your new password', { type: 'password', minLength: 8, autoComplete: 'new-password', required: true })}</label>
-                  <button type="submit" disabled={busy} style={submitStyle}>{busy ? 'Verifying…' : 'Verify code & reset password'}</button>
-                  <button type="button" onClick={() => { setResetStep('email'); setOtp(''); setMessage(''); }} style={{ ...submitStyle, marginTop: 10, background: '#fff', borderColor: '#deded9' }}>Send a new code</button>
-                </form>
+                <div>
+                  <p style={{ color: '#68716b', fontSize: 13, lineHeight: 1.7 }}>Check your inbox and spam folder. Open the message from Supabase and click <b>Reset password</b>. The link will open a secure page where you can create your new password.</p>
+                  <button type="button" onClick={() => { setResetStep('email'); setMessage(''); }} style={{ ...submitStyle, marginTop: 10, background: '#fff', borderColor: '#deded9' }}>Send another reset link</button>
+                </div>
               )
             ) : (
               <form onSubmit={submit}>
