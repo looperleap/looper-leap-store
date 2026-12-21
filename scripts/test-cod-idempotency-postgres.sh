@@ -216,7 +216,7 @@ begin
   result_coupon := public.place_cod_order_idempotent(changed,coupon_k);
   if (result_coupon->'order'->>'discount_amount')::numeric <> 20
      or (select usage_count from public.coupons where code='CODSAVE10') <> 1
-     or (select count(*) from public.coupon_redemptions where order_id=(result_coupon->'order'->>'id')::uuid) <> 1 then
+     or (select count(*) from public.coupon_redemptions cr where cr.order_id=(result_coupon->'order'->>'id')::uuid) <> 1 then
     raise exception 'Coupon COD order did not apply one discount/redemption';
   end if;
   result_two := public.place_cod_order_idempotent(changed,coupon_k);
