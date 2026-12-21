@@ -29,6 +29,61 @@ function safeParam(value, max = 80) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+const categorySeo = {
+  Baby: {
+    title: 'Baby Wear & Infant Clothing in India',
+    description: 'Shop soft everyday baby wear and infant clothing from LOOPER LEAP. Explore comfortable cotton styles for little ones across India.',
+  },
+  Kids: {
+    title: 'Kids Clothing Collection in India',
+    description: 'Explore thoughtfully made kids clothing from LOOPER LEAP, with everyday comfort, playful styles and delivery across India.',
+  },
+  Boys: {
+    title: 'Boys Wear & Clothing in India',
+    description: 'Discover comfortable boys wear from LOOPER LEAP, including everyday tops, T-shirts, bottoms and coordinated clothing sets.',
+  },
+  Girls: {
+    title: 'Girls Wear & Clothing in India',
+    description: 'Explore girls clothing from LOOPER LEAP, with comfortable everyday styles, playful designs and cotton collections.',
+  },
+  Maternity: {
+    title: 'Maternity Clothing Collection in India',
+    description: 'Discover comfortable maternity clothing from LOOPER LEAP, thoughtfully selected for everyday wear across India.',
+  },
+};
+
+export function generateMetadata({ searchParams }) {
+  const requestedCategory = safeParam(searchParams?.category, 32);
+  const category = departments.includes(requestedCategory) ? requestedCategory : 'All';
+  const hasNonCategoryFilters = Boolean(
+    searchParams?.search || searchParams?.style || searchParams?.collection ||
+    searchParams?.sale || (searchParams?.sort && searchParams.sort !== 'newest') ||
+    (searchParams?.page && String(searchParams.page) !== '1')
+  );
+  const canonical = category === 'All'
+    ? '/shop'
+    : '/shop?category=' + encodeURIComponent(category);
+  const seo = categorySeo[category];
+  const title = seo?.title || 'Shop the LOOPER LEAP India Collection';
+  const description = seo?.description || 'Explore LOOPER LEAP baby and kids clothing collections. Shop the India store in INR with delivery across India.';
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    robots: hasNonCategoryFilters
+      ? { index: false, follow: true }
+      : { index: true, follow: true },
+    openGraph: {
+      type: 'website',
+      locale: 'en_IN',
+      url: canonical,
+      title: title + ' | LOOPER LEAP',
+      description,
+    },
+  };
+}
+
 function buildPageUrl(values, page) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
