@@ -50,7 +50,7 @@ begin
   -- changes between the first request and the retry. The API re-reads prices
   -- server-side before reaching this function; these fields are never trusted
   -- from the browser as financial values.
-  v_fingerprint := encode(digest(
+  v_fingerprint := encode(extensions.digest(
     jsonb_build_object(
       'user_id', v_user_id,
       'customer_name', p_order->'customer_name',
