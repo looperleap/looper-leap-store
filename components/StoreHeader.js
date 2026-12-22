@@ -13,11 +13,12 @@ const departments = [
 
 export default function StoreHeader() {
   const [openMenu, setOpenMenu] = useState('');
+  const [search, setSearch] = useState('');
   return (
     <>
       <div className="ll-announcement"><span>WELCOME TO OUR WORLD</span><b>•</b><span>EVERYDAY COMFORT, THOUGHTFULLY MADE</span></div>
       <header className="ll-header ll-retail-header">
-        <button className="ll-mobile-menu" type="button" aria-label="Open categories" onClick={() => setOpenMenu(openMenu === 'mobile' ? '' : 'mobile')}>☰</button>
+        <button className="ll-mobile-menu" type="button" aria-label="Open categories" aria-expanded={openMenu === 'mobile'} onClick={() => setOpenMenu(openMenu === 'mobile' ? '' : 'mobile')}>☰</button>
         <Link className="ll-wordmark" href="/"><BrandWordmark /></Link>
         <nav aria-label="Main navigation">
           {departments.map((item) => <button key={item.name} type="button" className={openMenu === item.name ? 'active' : ''} onClick={() => setOpenMenu(openMenu === item.name ? '' : item.name)}>{item.name}<span>⌄</span></button>)}
@@ -25,8 +26,14 @@ export default function StoreHeader() {
           <Link href="/shop?collection=trending">TRENDING</Link>
           <Link href="/shop?sale=true">SALE</Link>
         </nav>
+        <form className="ll-header-search" action="/shop" method="GET" role="search">
+          <label className="ll-visually-hidden" htmlFor="ll-header-search-input">Search products</label>
+          <input id="ll-header-search-input" type="search" name="search" value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search clothing, styles and more" autoComplete="off" />
+          <button type="submit" aria-label="Submit product search">⌕</button>
+        </form>
         <div className="ll-header-actions">
-          <Link href="/shop" aria-label="Search products">⌕ <span className="ll-action-label">SEARCH</span></Link>
           <Link href="/wishlist" aria-label="Wishlist">♡ <span className="ll-action-label">WISHLIST</span></Link>
           <Link href="/account">♙ <span className="ll-action-label">ACCOUNT / LOGIN</span></Link>
           <Link className="ll-bag" href="/cart">BAG ↗</Link>
