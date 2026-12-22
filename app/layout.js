@@ -10,6 +10,11 @@ export const metadata = {
   },
   description: 'Discover thoughtfully made Baby, Boys, Girls and Maternity clothing from LOOPER LEAP. Shop the India collection in INR with delivery across India.',
   applicationName: 'LOOPER LEAP',
+  icons: {
+    icon: [{ url: '/brand/looper-leap-neon-wordmark.webp', type: 'image/webp' }],
+    shortcut: ['/brand/looper-leap-neon-wordmark.webp'],
+    apple: [{ url: '/brand/looper-leap-neon-wordmark.webp', type: 'image/webp' }],
+  },
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
