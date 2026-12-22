@@ -1,10 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
 <defs>
- <filter id="cyan" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8" result="b"/><feFlood flood-color="#00bde9" flood-opacity=".85"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
- <filter id="gold" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feFlood flood-color="#ffd400" flood-opacity=".8"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="blueGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8" result="b"/><feColorMatrix in="b" type="matrix" values="0 0 0 0 0.0 0 0 0 0 0.72 0 0 0 0 0.95 0 0 0 0.8 0" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="yellowGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7" result="b"/><feColorMatrix in="b" type="matrix" values="0 0 0 0 1 0 0 0 0 0.78 0 0 0 0 0 0 0 0 0.72 0" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
-<rect width="512" height="512" rx="64" fill="#fff"/>
+<rect width="512" height="512" rx="76" fill="#fff"/>
 <g font-family="Arial,Helvetica,sans-serif" font-weight="900" text-anchor="middle" letter-spacing="-5">
-<text x="256" y="235" font-size="104" fill="#00b9e8" stroke="#007fae" stroke-width="2" paint-order="stroke" filter="url(#cyan)">LOOPER</text>
-<text x="256" y="355" font-size="112" fill="#ffd400" stroke="#d99e00" stroke-width="2" paint-order="stroke" filter="url(#gold)">LEAP</text>
-</g><text x="454" y="112" font-family="Arial,sans-serif" font-size="34" font-weight="900" fill="#111">™</text></svg>
+ <text x="256" y="235" font-size="104" fill="#00b9e8" stroke="#007fae" stroke-width="2" paint-order="stroke" filter="url(#blueGlow)">LOOPER</text>
+ <text x="256" y="355" font-size="112" fill="#ffd400" stroke="#d99e00" stroke-width="2" paint-order="stroke" filter="url(#yellowGlow)">LEAP</text>
+</g>
+<text x="454" y="112" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="900" fill="#111">™</text>
+</svg>

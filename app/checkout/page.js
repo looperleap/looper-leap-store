@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import BrandWordmark from '@/components/BrandWordmark';
 import StoreHeader from '@/components/StoreHeader';
@@ -28,7 +28,10 @@ export default function Checkout() {
   const [couponQuote, setCouponQuote] = useState(null);
   const [couponMessage, setCouponMessage] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('COD');
+  // Launch policy: COD is the only customer-visible payment method. Razorpay
+  // integration code below is intentionally retained for future sandbox activation.
+  const paymentMethod = 'COD';
+  const submitLock = useRef(false);
   const [razorpayReady, setRazorpayReady] = useState(false);
   const [paymentAttemptKey, setPaymentAttemptKey] = useState('');
 
@@ -49,6 +52,18 @@ export default function Checkout() {
       setItems(JSON.parse(localStorage.getItem('looper-cart') || '[]'));
     } catch {
       setItems([]);
+    }
+    // Remove legacy PII-bearing retry signatures immediately on checkout load,
+    // while retaining the opaque key so an in-flight lost-response retry remains safe.
+    try {
+      const savedAttempt = JSON.parse(localStorage.getItem('looper-cod-checkout-attempt') || 'null');
+      if (savedAttempt?.key) {
+        localStorage.setItem('looper-cod-checkout-attempt', JSON.stringify({ key: savedAttempt.key }));
+      } else if (savedAttempt) {
+        localStorage.removeItem('looper-cod-checkout-attempt');
+      }
+    } catch {
+      localStorage.removeItem('looper-cod-checkout-attempt');
     }
     return () => { active = false; };
   }, []);
@@ -110,6 +125,8 @@ export default function Checkout() {
 
   async function placeOrder(e) {
     e.preventDefault();
+    // Synchronous guard prevents two rapid submit events before React re-renders.
+    if (submitLock.current) return;
     setMessage('');
     if (!items.length) { setMessage('Your shopping bag is empty.'); return; }
     if (!isValidIndianMobile(form.phone) || !isValidIndianPincode(form.pincode)) {
@@ -120,6 +137,7 @@ export default function Checkout() {
     }
     if (!accessToken) { setMessage('Please sign in again before checkout.'); return; }
 
+    submitLock.current = true;
     setLoading(true);
     try {
       if (paymentMethod === 'ONLINE') {
@@ -167,20 +185,36 @@ export default function Checkout() {
         return;
       }
 
+      const codPayload = {
+        customer_name: form.name, phone: form.phone, email: form.email,
+        address: form.address, city: form.city, state: form.state, pincode: form.pincode,
+        items, payment_method: 'COD', coupon_code: couponQuote?.code || null,
+      };
+      // Persist the key with its exact payload signature so a lost response/reload
+      // retries the same database request instead of creating a second order.
+      // Store only the opaque retry key in browser storage; never persist address,
+      // phone, email, customer name or a reversible payload signature there.
+      let savedAttempt = null;
+      try { savedAttempt = JSON.parse(localStorage.getItem('looper-cod-checkout-attempt') || 'null'); } catch {}
+      const idempotencyKey = savedAttempt?.key || (window.crypto?.randomUUID ? window.crypto.randomUUID() : '');
+      if (!idempotencyKey) throw new Error('Secure order retry protection is unavailable in this browser. Please use an updated browser.');
+      // Upgrade legacy records that may contain the old PII-bearing signature.
+      localStorage.setItem('looper-cod-checkout-attempt', JSON.stringify({ key: idempotencyKey }));
       const response = await fetch('/api/orders', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken },
-        body: JSON.stringify({
-          customer_name: form.name, phone: form.phone, email: form.email,
-          address: form.address, city: form.city, state: form.state, pincode: form.pincode,
-          items, payment_method: 'COD', coupon_code: couponQuote?.code || null,
-        }),
+        body: JSON.stringify({ ...codPayload, idempotency_key: idempotencyKey }),
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Order failed.');
-      localStorage.removeItem('looper-cart'); setItems([]); setCouponQuote(null); setCouponCode(''); setSuccess(true);
+      if (!response.ok) {
+        // A 409 means the same key was retried with changed intent or stale stock.
+        // Clear it so the next deliberate submission can start a fresh attempt.
+        if (response.status === 409) localStorage.removeItem('looper-cod-checkout-attempt');
+        throw new Error(result.error || 'Order failed.');
+      }
+      localStorage.removeItem('looper-cart'); localStorage.removeItem('looper-cod-checkout-attempt'); setItems([]); setCouponQuote(null); setCouponCode(''); setSuccess(true);
       setMessage('Your order has been placed successfully! Order ID: ' + (result.order?.id || 'Confirmed'));
     } catch (error) { setMessage(error.message || 'Something went wrong.'); }
-    finally { setLoading(false); }
+    finally { setLoading(false); submitLock.current = false; }
   }
 
   return (
@@ -321,12 +355,8 @@ export default function Checkout() {
               <h3>Payment Method</h3>
               <div style={{ display: 'grid', gap: 10, marginBottom: 20 }}>
                 <label style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 14, border: paymentMethod === 'COD' ? '2px solid #08b8e8' : '1px solid #dfe5e8', borderRadius: 10, background: '#fff' }}>
-                  <input type="radio" name="payment_method" value="COD" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} />
+                  <input type="radio" name="payment_method" value="COD" checked={paymentMethod === 'COD'} />
                   <span><strong>Cash on Delivery</strong><small style={{ display: 'block', color: '#667085' }}>Pay when your order is delivered.</small></span>
-                </label>
-                <label style={{ display: 'flex', gap: 10, alignItems: 'center', padding: 14, border: paymentMethod === 'ONLINE' ? '2px solid #08b8e8' : '1px solid #dfe5e8', borderRadius: 10, background: '#fff' }}>
-                  <input type="radio" name="payment_method" value="ONLINE" checked={paymentMethod === 'ONLINE'} onChange={() => setPaymentMethod('ONLINE')} />
-                  <span><strong>Secure Online Payment</strong><small style={{ display: 'block', color: '#667085' }}>{razorpayReady ? 'UPI, cards and supported payment methods via Razorpay.' : 'Loading secure payment checkout…'}</small></span>
                 </label>
               </div>
 

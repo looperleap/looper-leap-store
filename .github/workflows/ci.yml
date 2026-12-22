@@ -2,6 +2,7 @@ name: Storefront CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
       - security/zero-cost-hardening
@@ -10,9 +11,11 @@ on:
       - security/zero-cost-hardening
       - feature/global-storefront-phase1
       - feature/india-only-storefront-phase1
+      - feature/india-cod-launch-release
 
 jobs:
   production-build:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -53,6 +56,15 @@ jobs:
 
       - name: Apply full migration chain twice to disposable PostgreSQL database
         run: bash scripts/test-full-migration-chain-postgres.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: postgres
+          PGDATABASE: postgres
+          POSTGRES_PASSWORD: postgres
+
+      - name: Run COD idempotency tests on two independent disposable PostgreSQL databases
+        run: bash scripts/test-cod-idempotency-postgres.sh
         env:
           PGHOST: 127.0.0.1
           PGPORT: 5432
@@ -116,3 +128,74 @@ jobs:
 
       - name: Run isolated API runtime security tests
         run: node scripts/test-api-runtime-security.mjs
+
+  storefront-browser-e2e:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+
+      - name: Build production app for browser smoke tests
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ''
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
+          ADMIN_EMAILS: admin@example.com
+
+      - name: Start production server
+        run: |
+          npm start -- --hostname 127.0.0.1 --port 3000 > /tmp/looper-leap-next.log 2>&1 &
+          echo $! > /tmp/looper-leap-next.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/looper-leap-next.log
+          exit 1
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ''
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
+          ADMIN_EMAILS: admin@example.com
+
+      - name: Test responsive header, search, navigation and horizontal overflow
+        run: node scripts/test-storefront-browser.cjs
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          NEXT_PUBLIC_SUPABASE_URL: ''
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
+          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
+          ADMIN_EMAILS: admin@example.com
+
+      - name: Upload responsive screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: looper-leap-responsive-browser-screenshots
+          path: browser-artifacts/
+          if-no-files-found: warn
+
+      - name: Stop production server
+        if: always()
+        run: |
+          if [ -f /tmp/looper-leap-next.pid ]; then
+            kill "$(cat /tmp/looper-leap-next.pid)" || true
+          fi

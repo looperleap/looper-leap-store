@@ -32,7 +32,7 @@ export default async function Home() {
       <section className="ll-global-hero">
         <div className="ll-global-hero-copy">
           <p className="ll-eyebrow">THE LITTLE EVERYDAY EDIT</p>
-          <h1>Little comfort.<br /><em>Big personality.</em></h1>
+          <h1>Little comfort. <em>Big personality.</em></h1>
           <p>Thoughtfully made everyday clothing for little ones. Discover soft essentials, playful sets and considered details from LOOPER LEAP.</p>
           <Link href="/shop" className="ll-global-hero-cta">EXPLORE THE COLLECTION <span>↗</span></Link>
           <div className="ll-global-hero-note"><span>THE LEADER OF ELITE</span><i /> EVERYDAY COMFORT, THOUGHTFULLY MADE</div>
