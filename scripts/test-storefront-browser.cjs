@@ -49,7 +49,9 @@ fs.mkdirSync(artifacts, { recursive: true });
       if (width <= 1150) {
         await page.getByRole('button', { name: 'Open categories' }).click();
         await page.locator('.ll-mobile-drawer').waitFor({ state: 'visible' });
-        await page.getByRole('button', { name: 'Close categories menu' }).click();
+        // Click the backdrop outside both the header and drawer, not its center which is covered by the drawer.
+        await page.mouse.click(width - 8, 820);
+        await page.locator('.ll-mobile-drawer').waitFor({ state: 'hidden' });
       } else {
         await page.getByRole('navigation', { name: 'Main navigation' }).waitFor({ state: 'visible' });
       }
