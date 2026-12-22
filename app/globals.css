@@ -1489,3 +1489,7 @@ footer,
   .ll-retail-header{display:grid!important;grid-template-columns:minmax(170px,205px) minmax(390px,1fr) minmax(190px,245px) minmax(155px,195px)!important;column-gap:clamp(12px,1.6vw,24px)!important}
   .ll-retail-header nav{min-width:0}
 }
+
+@media(max-width:1150px){
+  .ll-retail-header .ll-mobile-drawer{display:grid!important}
+}
