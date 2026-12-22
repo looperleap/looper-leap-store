@@ -29,6 +29,7 @@ fs.mkdirSync(artifacts, { recursive: true });
         const logo = header.querySelector('.ll-wordmark').getBoundingClientRect();
         const search = header.querySelector('.ll-header-search').getBoundingClientRect();
         const actions = header.querySelector('.ll-header-actions').getBoundingClientRect();
+        const menu = header.querySelector('.ll-mobile-menu').getBoundingClientRect();
         return {
           viewport: window.innerWidth,
           documentWidth: document.documentElement.scrollWidth,
@@ -36,6 +37,8 @@ fs.mkdirSync(artifacts, { recursive: true });
           logo: { left: logo.left, right: logo.right, top: logo.top, bottom: logo.bottom },
           search: { left: search.left, right: search.right, top: search.top, bottom: search.bottom },
           actions: { left: actions.left, right: actions.right, top: actions.top, bottom: actions.bottom },
+          menu: { left: menu.left, right: menu.right, top: menu.top, bottom: menu.bottom },
+          headerRowAligned: width <= 1150 ? (menu.right <= logo.left + 1 && logo.right <= actions.left + 1 && Math.abs(menu.top - logo.top) < 16 && Math.abs(logo.top - actions.top) < 16) : true,
           searchVisible: search.width > 0 && search.height > 0,
           menuVisible: getComputedStyle(header.querySelector('.ll-mobile-menu')).display !== 'none'
         };
@@ -43,6 +46,7 @@ fs.mkdirSync(artifacts, { recursive: true });
 
       if (layout.documentWidth > width + 1) throw new Error('Horizontal overflow at ' + width + 'px: ' + JSON.stringify(layout));
       if (!layout.searchVisible) throw new Error('Header search is not visible at ' + width + 'px');
+      if (!layout.headerRowAligned) throw new Error('Header menu, logo and action icons overlap or wrap at ' + width + 'px: ' + JSON.stringify(layout));
       if (width <= 1150 && !layout.menuVisible) throw new Error('Mobile/tablet menu button is hidden at ' + width + 'px');
       if (width > 1150 && layout.menuVisible) throw new Error('Desktop menu button should be hidden at ' + width + 'px');
 
