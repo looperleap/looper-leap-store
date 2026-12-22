@@ -24,7 +24,7 @@ fs.mkdirSync(artifacts, { recursive: true });
       await page.locator('.ll-retail-header').waitFor({ state: 'visible' });
       await page.locator('.ll-header-search input').waitFor({ state: 'visible' });
 
-      const layout = await page.evaluate(() => {
+      const layout = await page.evaluate((viewportWidth) => {
         const header = document.querySelector('.ll-retail-header');
         const logo = header.querySelector('.ll-wordmark').getBoundingClientRect();
         const search = header.querySelector('.ll-header-search').getBoundingClientRect();
@@ -38,11 +38,11 @@ fs.mkdirSync(artifacts, { recursive: true });
           search: { left: search.left, right: search.right, top: search.top, bottom: search.bottom },
           actions: { left: actions.left, right: actions.right, top: actions.top, bottom: actions.bottom },
           menu: { left: menu.left, right: menu.right, top: menu.top, bottom: menu.bottom },
-          headerRowAligned: width <= 1150 ? (menu.right <= logo.left + 1 && logo.right <= actions.left + 1 && Math.abs(menu.top - logo.top) < 16 && Math.abs(logo.top - actions.top) < 16) : true,
+          headerRowAligned: viewportWidth <= 1150 ? (menu.right <= logo.left + 1 && logo.right <= actions.left + 1 && Math.abs(menu.top - logo.top) < 16 && Math.abs(logo.top - actions.top) < 16) : true,
           searchVisible: search.width > 0 && search.height > 0,
           menuVisible: getComputedStyle(header.querySelector('.ll-mobile-menu')).display !== 'none'
         };
-      });
+      }, width);
 
       if (layout.documentWidth > width + 1) throw new Error('Horizontal overflow at ' + width + 'px: ' + JSON.stringify(layout));
       if (!layout.searchVisible) throw new Error('Header search is not visible at ' + width + 'px');
