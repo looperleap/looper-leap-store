@@ -1493,3 +1493,8 @@ footer,
 @media(max-width:1150px){
   .ll-retail-header .ll-mobile-drawer{display:grid!important}
 }
+
+@media(max-width:1150px){
+  .ll-home .ll-retail-header{display:flex!important;flex-wrap:wrap!important;justify-content:space-between!important;align-items:center!important}
+  .ll-home .ll-retail-header nav{display:none!important}
+}
