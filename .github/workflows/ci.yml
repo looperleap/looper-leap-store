@@ -153,8 +153,8 @@ jobs:
       - name: Build production app for browser smoke tests
         run: npm run build
         env:
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          NEXT_PUBLIC_SUPABASE_URL: ''
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
           ADMIN_EMAILS: admin@example.com
 
@@ -171,8 +171,8 @@ jobs:
           cat /tmp/looper-leap-next.log
           exit 1
         env:
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          NEXT_PUBLIC_SUPABASE_URL: ''
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
           ADMIN_EMAILS: admin@example.com
 
@@ -180,8 +180,8 @@ jobs:
         run: node scripts/test-storefront-browser.cjs
         env:
           BASE_URL: http://127.0.0.1:3000
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+          NEXT_PUBLIC_SUPABASE_URL: ''
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ''
           SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
           ADMIN_EMAILS: admin@example.com
 
