@@ -1390,3 +1390,50 @@ footer,
   .ll-retail-header .ll-bag{padding:9px 10px!important}
   .ll-retail-header .ll-menu-backdrop{inset:80px 0 0}
 }
+
+
+/* Mobile homepage typography and first-screen balance */
+@media(max-width:640px){
+  .ll-global-hero{
+    padding:38px 18px 34px;
+    gap:24px;
+  }
+  .ll-global-hero-copy h1{
+    max-width:100%;
+    margin:16px 0 18px;
+    font-size:clamp(38px,10.5vw,44px);
+    line-height:1.04;
+    letter-spacing:-.045em;
+    overflow-wrap:normal;
+    word-break:normal;
+  }
+  .ll-global-hero-copy>p:not(.ll-eyebrow){
+    max-width:100%;
+    font-size:15px;
+    line-height:1.75;
+  }
+  .ll-global-hero-cta{
+    min-height:54px;
+    justify-content:space-between;
+    width:min(100%,360px);
+    padding:16px 18px;
+    font-size:10px;
+    letter-spacing:.12em;
+  }
+  .ll-global-hero-note{
+    gap:9px 10px;
+    margin-top:26px;
+    font-size:8px;
+    line-height:1.6;
+  }
+  .ll-global-hero-art{
+    min-height:250px;
+  }
+  .ll-global-hero-frame{
+    width:82%;
+    min-height:235px;
+  }
+  .ll-global-hero-frame>img{
+    min-height:235px;
+  }
+}
