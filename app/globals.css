@@ -1698,3 +1698,26 @@ footer,
  .ll-retail-header>.ll-header-search{grid-area:search!important;width:100%!important;max-width:none!important;height:40px!important}
  .ll-retail-header>.ll-header-search input{font-size:12px!important}
 }
+
+
+/* Desktop header v2: brand/actions on row one; categories/search on row two.
+   This avoids compressing seven category links beside search and account controls. */
+@media(min-width:1151px){
+ .ll-home .ll-retail-header{
+  display:grid!important;
+  grid-template-areas:"brand tools" "nav search"!important;
+  grid-template-columns:minmax(0,1fr) minmax(250px,310px)!important;
+  grid-template-rows:48px 42px!important;
+  align-content:center!important;
+  align-items:center!important;
+  column-gap:clamp(18px,2.5vw,36px)!important;
+  row-gap:8px!important;
+  min-height:112px!important;
+  height:auto!important;
+  padding:12px clamp(24px,4vw,60px)!important;
+ }
+ .ll-home .ll-retail-header>.ll-wordmark{grid-area:brand!important}
+ .ll-home .ll-retail-header>.ll-header-actions{grid-area:tools!important;justify-self:end!important;width:auto!important}
+ .ll-home .ll-retail-header>nav{grid-area:nav!important;display:flex!important;justify-content:flex-start!important;gap:clamp(14px,1.7vw,25px)!important;overflow:visible!important;white-space:nowrap!important;font-size:11px!important}
+ .ll-home .ll-retail-header>.ll-header-search{grid-area:search!important;width:100%!important;max-width:310px!important;justify-self:end!important;height:40px!important}
+}
