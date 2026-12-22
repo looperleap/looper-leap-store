@@ -1550,7 +1550,7 @@ footer,
 .ll-storefront .ll-header-brand{grid-area:brand;min-width:0;justify-self:start;line-height:1.1}
 .ll-storefront .ll-header-brand .brand-wordmark-main{font-size:clamp(25px,2.2vw,34px)!important}
 .ll-storefront .ll-primary-nav{grid-area:nav;display:flex;align-items:center;justify-content:center;gap:clamp(16px,2.3vw,34px);width:100%;min-width:0;padding:9px 0 2px;border-top:1px solid #f0f2f4;font-size:clamp(11px,.9vw,13px)!important;line-height:1.35;white-space:nowrap}
-.ll-storefront .ll-primary-nav button,.ll-storefront .ll-primary-nav>a{font:800 inherit;letter-spacing:.025em}
+.ll-storefront .ll-primary-nav button,.ll-storefront .ll-primary-nav>a{font:inherit;font-weight:800;letter-spacing:.025em}
 .ll-storefront .ll-primary-nav button{border:0;background:transparent;color:inherit;padding:8px 0}
 .ll-storefront .ll-header-search{grid-area:search;display:flex;align-items:center;min-width:0;width:100%;height:42px;border:1px solid #dce4e9;border-radius:3px;background:#fff}
 .ll-storefront .ll-header-search input{width:100%;min-width:0;height:100%;border:0;outline:0;background:transparent;padding:0 13px;color:#263747;font:600 12px 'Nunito',Arial,sans-serif}
