@@ -1814,3 +1814,37 @@ footer,
  .ll-storefront .ll-product-card-info{padding:9px!important}
  .ll-storefront .ll-product-card-info h3{font-size:12px!important}
 }
+
+
+/* Final wordmark alignment: preserve the approved logo colours and header layout. */
+.ll-retail-header>.ll-header-brand{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-self:start!important;
+  padding:0!important;
+  margin:0!important;
+  line-height:1!important;
+}
+.ll-retail-header>.ll-header-brand .brand-wordmark{
+  display:inline-flex!important;
+  align-items:flex-start!important;
+  justify-content:flex-start!important;
+  margin:0!important;
+  padding:0!important;
+  letter-spacing:-.032em!important;
+  line-height:1!important;
+}
+.ll-retail-header>.ll-header-brand .brand-wordmark-main{
+  display:inline-flex!important;
+  align-items:baseline!important;
+  justify-content:flex-start!important;
+  gap:.19em!important;
+  margin:0!important;
+  padding:0!important;
+  line-height:1!important;
+}
+.ll-retail-header>.ll-header-brand .brand-wordmark sup{
+  margin:1px 0 0 4px!important;
+  line-height:1!important;
+  align-self:flex-start!important;
+}
