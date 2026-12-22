@@ -1483,3 +1483,9 @@ footer,
   .ll-header-search input{font-size:13px!important}
 }
 .ll-header-search input:focus-visible,.ll-header-search button:focus-visible,.ll-mobile-menu:focus-visible{outline:2px solid #168fc8!important;outline-offset:2px}
+
+/* Apply the same desktop header grid to homepage, collection, product and cart pages. */
+@media(min-width:1151px){
+  .ll-retail-header{display:grid!important;grid-template-columns:minmax(170px,205px) minmax(390px,1fr) minmax(190px,245px) minmax(155px,195px)!important;column-gap:clamp(12px,1.6vw,24px)!important}
+  .ll-retail-header nav{min-width:0}
+}
