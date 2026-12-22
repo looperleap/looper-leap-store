@@ -73,6 +73,20 @@ fs.mkdirSync(artifacts, { recursive: true });
     await page.screenshot({ path: path.join(artifacts, 'shop-search-390px.png'), fullPage: true });
     console.log('PASS header search submits the product query to /shop');
 
+    for (const route of ['/cart', '/checkout']) {
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const response = await page.goto(baseURL + route, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        if (!response || !response.ok()) throw new Error(route + ' HTTP response failed at ' + width + 'px');
+        await page.locator('.ll-retail-header').waitFor({ state: 'visible' });
+        await page.locator('.ll-header-search input').waitFor({ state: 'visible' });
+        const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+        if (pageWidth > width + 1) throw new Error(route + ' horizontal overflow at ' + width + 'px: ' + pageWidth);
+        await page.screenshot({ path: path.join(artifacts, route.slice(1) + '-' + width + 'px.png'), fullPage: true });
+        console.log('PASS ' + route + ' viewport ' + width + 'px: documentWidth=' + pageWidth);
+      }
+    }
+
     if (failures.length) throw new Error('Browser errors:\n' + failures.join('\n'));
     console.log('PASS browser checks completed for all viewports; screenshots saved to browser-artifacts/');
   } finally {
