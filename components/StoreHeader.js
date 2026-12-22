@@ -19,8 +19,8 @@ export default function StoreHeader() {
       <div className="ll-announcement"><span>WELCOME TO OUR WORLD</span><b>•</b><span>EVERYDAY COMFORT, THOUGHTFULLY MADE</span></div>
       <header className="ll-header ll-retail-header">
         <button className="ll-mobile-menu" type="button" aria-label="Open categories" aria-expanded={openMenu === 'mobile'} onClick={() => setOpenMenu(openMenu === 'mobile' ? '' : 'mobile')}>☰</button>
-        <Link className="ll-wordmark" href="/"><BrandWordmark /></Link>
-        <nav aria-label="Main navigation">
+        <Link className="ll-wordmark ll-header-brand" href="/"><BrandWordmark /></Link>
+        <nav className="ll-primary-nav" aria-label="Main navigation">
           {departments.map((item) => <button key={item.name} type="button" className={openMenu === item.name ? 'active' : ''} onClick={() => setOpenMenu(openMenu === item.name ? '' : item.name)}>{item.name}<span>⌄</span></button>)}
           <Link href="/shop?sort=newest">NEW IN</Link>
           <Link href="/shop?collection=trending">TRENDING</Link>
@@ -33,7 +33,7 @@ export default function StoreHeader() {
             placeholder="Search clothing, styles and more" autoComplete="off" />
           <button type="submit" aria-label="Submit product search">⌕</button>
         </form>
-        <div className="ll-header-actions">
+        <div className="ll-header-actions ll-header-tools">
           <Link href="/wishlist" aria-label="Wishlist">♡ <span className="ll-action-label">WISHLIST</span></Link>
           <Link href="/account">♙ <span className="ll-action-label">ACCOUNT / LOGIN</span></Link>
           <Link className="ll-bag" href="/cart">BAG ↗</Link>
