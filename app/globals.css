@@ -1721,3 +1721,18 @@ footer,
  .ll-home .ll-retail-header>nav{grid-area:nav!important;display:flex!important;justify-content:flex-start!important;gap:clamp(14px,1.7vw,25px)!important;overflow:visible!important;white-space:nowrap!important;font-size:11px!important}
  .ll-home .ll-retail-header>.ll-header-search{grid-area:search!important;width:100%!important;max-width:310px!important;justify-self:end!important;height:40px!important}
 }
+
+
+/* Refine the fallback LL monogram only; keep the approved hero/header layout unchanged. */
+.ll-global-hero-mark{
+  display:inline-block!important;
+  font-family:Georgia,'Times New Roman',serif!important;
+  font-size:clamp(108px,15vw,205px)!important;
+  font-weight:500!important;
+  line-height:1.08!important;
+  letter-spacing:-.045em!important;
+  font-kerning:normal!important;
+  white-space:nowrap!important;
+  padding:0 .055em .04em .01em!important;
+  transform:translateX(-.015em)!important;
+}
